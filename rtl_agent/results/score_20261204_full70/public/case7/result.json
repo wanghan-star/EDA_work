@@ -1,0 +1,2671 @@
+{
+  "top": "verified_adder_64bit",
+  "input": "/f/Projects/EDA_work/rtl_agent/cases/public/case7/rtl.v",
+  "kind": "sequential",
+  "status": "optimized",
+  "tier": "strict",
+  "policy": {
+    "accept": "bounded",
+    "allow_relaxed": true
+  },
+  "error": "",
+  "metric": "full",
+  "baseline": {
+    "area": 2525.67,
+    "delay": 659.13,
+    "depth": 18,
+    "seq_area": 1915.2,
+    "ltp": 69,
+    "synth_flow": {
+      "area": 2471.14,
+      "delay": 651.79,
+      "depth": 18,
+      "seq_area": 1915.2
+    },
+    "course_area": 485.716,
+    "course_ltp": 68,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 34,
+      "AND3_X1": 13,
+      "AOI211_X1": 2,
+      "AOI21_X1": 37,
+      "DFFR_X1": 360,
+      "INV_X1": 11,
+      "MUX2_X1": 37,
+      "NAND2_X1": 85,
+      "NAND3_X1": 4,
+      "NOR2_X1": 34,
+      "NOR3_X1": 2,
+      "OAI211_X1": 4,
+      "OAI21_X1": 62,
+      "OAI22_X1": 4,
+      "OR2_X1": 26,
+      "OR3_X1": 6,
+      "XNOR2_X1": 88,
+      "XOR2_X1": 54
+    }
+  },
+  "optimized": {
+    "area": 2449.328,
+    "delay": 614.71,
+    "depth": 15,
+    "seq_area": 0,
+    "ltp": 62,
+    "synth_flow": {
+      "area": 2438.422,
+      "delay": 659.78,
+      "depth": 18,
+      "seq_area": 0
+    },
+    "course_area": 426.93,
+    "course_ltp": 58,
+    "course_hier_area": null,
+    "cells": {},
+    "candidate": "c26"
+  },
+  "verification": {
+    "ok": true,
+    "relaxed": false,
+    "stage": "done",
+    "message": "",
+    "mismatch": null,
+    "evidence": "sim: 15000 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+    "sim": {
+      "ok": true,
+      "relaxed_ok": false,
+      "course_passed": [
+        "course-tb:case7_tb.v"
+      ],
+      "error": "",
+      "mismatch": null,
+      "bad_outputs": [],
+      "n_vectors": 15000,
+      "seconds": 13.94
+    },
+    "formal": {
+      "kind": "seq",
+      "status": "proved",
+      "depth": 4,
+      "message": "temporal induction succeeded (length 4)",
+      "seconds": 15.02,
+      "trace_len": 0
+    },
+    "seconds": 30.93
+  },
+  "usage": {
+    "calls": 4,
+    "logical_calls": 4,
+    "prompt_tokens": 12941,
+    "completion_tokens": 7940,
+    "reasoning_tokens": 0,
+    "cached_tokens": 9856,
+    "total_tokens": 20881,
+    "llm_seconds": 54.5
+  },
+  "runtime_s": 270.9,
+  "stop_reason": "no further gain",
+  "graph_trace": [
+    [
+      "setup",
+      16.75
+    ],
+    [
+      "arithmetic",
+      0.06
+    ],
+    [
+      "evaluate_arithmetic",
+      78.69
+    ],
+    [
+      "generate",
+      14.81
+    ],
+    [
+      "evaluate",
+      4.98
+    ],
+    [
+      "refine",
+      12.21
+    ],
+    [
+      "evaluate_refine",
+      2.38
+    ],
+    [
+      "resynth",
+      39.7
+    ],
+    [
+      "evaluate_resynth",
+      66.3
+    ],
+    [
+      "finalize",
+      0.0
+    ]
+  ],
+  "candidates": [
+    {
+      "id": "c01",
+      "origin": "arithmetic:fused_all",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "verified",
+      "problem": "",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2412.354,
+        "delay": 659.13,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 76,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\addb[1]",
+          "$auto$rtlil.cc:3492:MuxGate$1827"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.45,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2470.874,
+          "delay": 658.47,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "$_AND_": 100,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 46,
+            "$_OR_": 52,
+            "$_XNOR_": 4,
+            "$_XOR_": 119
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1838"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.45,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.65
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 11.47,
+          "trace_len": 0
+        },
+        "seconds": 13.52
+      }
+    },
+    {
+      "id": "c02",
+      "origin": "arithmetic:fused_0",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2486.3, delay 666.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\adda[1] -> $auto$rtlil.cc:3492:MuxGate$2205 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2486.302,
+        "delay": 666.55,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 71,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$2205"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.22,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2471.406,
+          "delay": 651.79,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "$_AND_": 100,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 46,
+            "$_OR_": 52,
+            "$_XNOR_": 4,
+            "$_XOR_": 119
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1808"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.22,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.74
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 10.12,
+          "trace_len": 0
+        },
+        "seconds": 11.87
+      }
+    },
+    {
+      "id": "c03",
+      "origin": "arithmetic:fused_1",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2488.4, delay 756.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\b2_ff1[2] -> $auto$rtlil.cc:3492:MuxGate$2209 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2488.43,
+        "delay": 756.49,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 70,
+        "cells": {
+          "AND2_X1": 33,
+          "AND3_X1": 12,
+          "AOI211_X1": 4,
+          "AOI21_X1": 33,
+          "AOI221_X1": 2,
+          "AOI22_X1": 1,
+          "DFFR_X1": 360,
+          "INV_X1": 18,
+          "MUX2_X1": 49,
+          "NAND2_X1": 65,
+          "NAND3_X1": 4,
+          "NOR2_X1": 32,
+          "NOR3_X1": 4,
+          "OAI211_X1": 2,
+          "OAI21_X1": 48,
+          "OAI22_X1": 5,
+          "OR2_X1": 22,
+          "OR3_X1": 9,
+          "XNOR2_X1": 70,
+          "XOR2_X1": 52
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\b2_ff1[2]",
+          "$auto$rtlil.cc:3492:MuxGate$2209"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.26,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2470.874,
+          "delay": 677.24,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_AND_": 100,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 46,
+            "$_OR_": 52,
+            "$_XNOR_": 4,
+            "$_XOR_": 119
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1808"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.26,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.63
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 10.8,
+          "trace_len": 0
+        },
+        "seconds": 12.22
+      }
+    },
+    {
+      "id": "c04",
+      "origin": "arithmetic:fused_2",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2483.6, delay 733.4 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\b2_ff1[2] -> $auto$rtlil.cc:3492:MuxGate$2209 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2483.642,
+        "delay": 733.39,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 72,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b2_ff1[2]",
+          "$auto$rtlil.cc:3492:MuxGate$2209"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.45,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2470.874,
+          "delay": 658.47,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "$_AND_": 100,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 46,
+            "$_OR_": 52,
+            "$_XNOR_": 4,
+            "$_XOR_": 119
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1808"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.45,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.86
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 11.03,
+          "trace_len": 0
+        },
+        "seconds": 13.13
+      }
+    },
+    {
+      "id": "c05",
+      "origin": "arithmetic:cla4_all",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2457.0, delay 716.9 ps, depth 17), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\a4_ff3[0] -> $auto$rtlil.cc:3492:MuxGate$4017 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2457.042,
+        "delay": 716.85,
+        "depth": 17,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 65,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a4_ff3[0]",
+          "$auto$rtlil.cc:3492:MuxGate$4017"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.69,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2452.786,
+          "delay": 659.53,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 6,
+            "$_AND_": 112,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 61,
+            "$_NOR_": 6,
+            "$_OR_": 46,
+            "$_XNOR_": 13,
+            "$_XOR_": 110
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$3826"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.69,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 6.12
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 14.15,
+          "trace_len": 0
+        },
+        "seconds": 24.38
+      }
+    },
+    {
+      "id": "c06",
+      "origin": "arithmetic:cla4_0",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2502.8, delay 706.3 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\a2_ff1[0] -> $auto$rtlil.cc:3492:MuxGate$2867 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2502.794,
+        "delay": 706.34,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 68,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a2_ff1[0]",
+          "$auto$rtlil.cc:3492:MuxGate$2867"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.11,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2454.914,
+          "delay": 642.77,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 2,
+            "$_AND_": 102,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 53,
+            "$_NOR_": 2,
+            "$_OR_": 50,
+            "$_XNOR_": 7,
+            "$_XOR_": 116
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[2]",
+            "$auto$rtlil.cc:3492:MuxGate$2398"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.11,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 2.52
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 12.12,
+          "trace_len": 0
+        },
+        "seconds": 17.64
+      }
+    },
+    {
+      "id": "c07",
+      "origin": "arithmetic:cla4_1",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2498.8, delay 756.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\b2_ff1[2] -> $auto$rtlil.cc:3492:MuxGate$2881 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2498.804,
+        "delay": 756.49,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 65,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b2_ff1[2]",
+          "$auto$rtlil.cc:3492:MuxGate$2881"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.99,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2453.052,
+          "delay": 659.53,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 2,
+            "$_AND_": 102,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 53,
+            "$_NOR_": 2,
+            "$_OR_": 50,
+            "$_XNOR_": 7,
+            "$_XOR_": 116
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$2404"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.99,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 2.81
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 12.18,
+          "trace_len": 0
+        },
+        "seconds": 18.16
+      }
+    },
+    {
+      "id": "c08",
+      "origin": "arithmetic:cla4_2",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2497.2, delay 726.3 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\b2_ff1[2] -> $auto$rtlil.cc:3492:MuxGate$2879 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2497.208,
+        "delay": 726.31,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 69,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b2_ff1[2]",
+          "$auto$rtlil.cc:3492:MuxGate$2879"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.99,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2453.052,
+          "delay": 659.53,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 2,
+            "$_AND_": 102,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 53,
+            "$_NOR_": 2,
+            "$_OR_": 50,
+            "$_XNOR_": 7,
+            "$_XOR_": 116
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$2398"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.99,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 2.53
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 13.81,
+          "trace_len": 0
+        },
+        "seconds": 19.2
+      }
+    },
+    {
+      "id": "c09",
+      "origin": "arithmetic:cla8_all",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "verified",
+      "problem": "",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2475.928,
+        "delay": 654.69,
+        "depth": 17,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 61,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\addb[1]",
+          "$auto$rtlil.cc:3492:MuxGate$6897"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 5.52,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2421.132,
+          "delay": 663.49,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 18,
+            "$_AND_": 150,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 86,
+            "$_NOR_": 16,
+            "$_OR_": 40,
+            "$_XNOR_": 30,
+            "$_XOR_": 93
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\adda[1]",
+            "$auto$rtlil.cc:3492:MuxGate$6400"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 5.52,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 10.22
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 19.82,
+          "trace_len": 0
+        },
+        "seconds": 36.78
+      }
+    },
+    {
+      "id": "c10",
+      "origin": "arithmetic:cla8_0",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2515.6, delay 666.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\adda[1] -> $auto$rtlil.cc:3492:MuxGate$3833 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2515.562,
+        "delay": 666.55,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 61,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$3833"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.56,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2454.914,
+          "delay": 659.53,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 6,
+            "$_AND_": 112,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 57,
+            "$_NOR_": 2,
+            "$_OR_": 50,
+            "$_XNOR_": 11,
+            "$_XOR_": 112
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$3300"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.56,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 3.71
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 11.78,
+          "trace_len": 0
+        },
+        "seconds": 18.15
+      }
+    },
+    {
+      "id": "c11",
+      "origin": "arithmetic:cla8_1",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2506.5, delay 666.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\adda[1] -> $auto$rtlil.cc:3492:MuxGate$3837 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2506.518,
+        "delay": 666.55,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 67,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$3837"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.13,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2455.978,
+          "delay": 642.77,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "$_ANDNOT_": 6,
+            "$_AND_": 117,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 60,
+            "$_NOR_": 4,
+            "$_OR_": 49,
+            "$_XNOR_": 12,
+            "$_XOR_": 111
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[2]",
+            "$auto$rtlil.cc:3492:MuxGate$3296"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.13,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 3.86
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 11.44,
+          "trace_len": 0
+        },
+        "seconds": 17.86
+      }
+    },
+    {
+      "id": "c12",
+      "origin": "arithmetic:cla8_2",
+      "parent": null,
+      "depth": 0,
+      "strategy": "arithmetic",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 2507.6, delay 666.5 ps, depth 18), but the timing is worse than the baseline (area 2525.7, delay 659.1 ps, depth 18). Keep the logic but shorten the critical path \\adda[1] -> $auto$rtlil.cc:3492:MuxGate$3839 (fewer/faster cells between registers).",
+      "plan": "Unsigned carry fusion / block lookahead; original parameters and state retained",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2507.582,
+        "delay": 666.55,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 67,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$3839"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.29,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2455.18,
+          "delay": 659.53,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 76,
+          "cells": {
+            "AND2_X1": 26,
+            "AND3_X1": 7,
+            "AOI211_X1": 4,
+            "AOI21_X1": 55,
+            "AOI22_X1": 1,
+            "DFFR_X1": 360,
+            "INV_X1": 38,
+            "MUX2_X1": 42,
+            "NAND2_X1": 90,
+            "NAND3_X1": 3,
+            "NOR2_X1": 46,
+            "NOR3_X1": 6,
+            "OAI211_X1": 3,
+            "OAI21_X1": 56,
+            "OAI22_X1": 5,
+            "OR2_X1": 16,
+            "XNOR2_X1": 60,
+            "XOR2_X1": 24
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$3292"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.29,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 4.1
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 11.58,
+          "trace_len": 0
+        },
+        "seconds": 18.44
+      }
+    },
+    {
+      "id": "c13",
+      "origin": "init:conservative",
+      "parent": null,
+      "depth": 0,
+      "strategy": "conservative",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 12 (t=125000ps, reset_first)] output `result`: expected 10964393745967297821(0x98295a0525e5351d), got 25416079613580031261(0x160b80dbf967c351d).\nInputs: clk=1, rst_n=1, i_en=0, adda=18446744073709551615(0xffffffffffffffff), addb=6969622146227137985(0x60b9126a54906dc1).\nExpected outputs: result=10964393745967297821(0x98295a0525e5351d).\nYour outputs: result=25416079613580031261(0x160b80dbf967c351d).\nAnother failing case cycle 16: inputs clk=1, rst_n=1, i_en=1, adda=8025592911776718069(0x6f60a23b5a581cf5), addb=2883719684833201615(0x280507c65648cdcf); expected result=13927951701364741966(0xc14a064768a4974e), o_en=1; yours result=10909451110636754766(0x976627fbfffe974e), o_en=1.\nAnother failing case cycle 17: inputs clk=1, rst_n=1, i_en=0, adda=2883719684833201615(0x280507c65648cdcf), addb=3; expected result=36893488147419103230(0x1fffffffffffffffe), o_en=1; yours result=2883898058902077438(0x2805aa01494bfffe), o_en=1.\n(Sequential design: the difference may come from state built up in earlier cycles.)",
+      "plan": "- Delete a2_ff1..b4_ff3 (192 bits): they only feed the adders, and each adder's operands are just adda/addb slices delayed to align with the enable; instead register the 16-bit sum slices only (already done) and feed adders directly from adda/addb slices gated by the same enable timing.\n- Since each slice is captured exactly 3 cycles after i_en, replace the three-deep operand pipelines with direct adda/addb slices at the capture stage; the enable chain (stage1/2/3) already provides the correct timing.\n- Keep s1_ff1/s1_ff2/s1_ff3, s2_ff1/s2_ff2, s3_ff1 shift registers (needed for alignment) but note s1_ff1/s1_ff2 and s2_ff1 are only used to build the delays — keep them as-is (they are required for the 3/2/1-cycle alignment).\n- Keep control structure, resets, and X behaviour identical; only remove the redundant operand pipeline registers.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 1502.368,
+        "delay": 733.39,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 67,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\addb[34]",
+          "$auto$rtlil.cc:3492:MuxGate$2041"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.41,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 1390.382,
+          "delay": 656.72,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 74,
+          "cells": {
+            "$_AND_": 19,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 100,
+            "$_NAND_": 187,
+            "$_OR_": 22,
+            "$_XNOR_": 19,
+            "$_XOR_": 89
+          },
+          "n_ff": 168,
+          "ltp_path": [
+            "\\addb[16]",
+            "$auto$rtlil.cc:3492:MuxGate$1441"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.41,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result']",
+        "mismatch": {
+          "kind": "value",
+          "time": 125000,
+          "signal": "result",
+          "gold": "1001100000101001010110100000010100100101111001010011010100011101",
+          "opt": "10110000010111000000011011011111110010110011111000011010100011101",
+          "inputs": {
+            "clk": "1",
+            "rst_n": "1",
+            "i_en": "0",
+            "adda": "1111111111111111111111111111111111111111111111111111111111111111",
+            "addb": "110000010111001000100100110101001010100100100000110110111000001"
+          },
+          "inputs_prev": {
+            "clk": "0",
+            "rst_n": "1",
+            "i_en": "0",
+            "adda": "1111111111111111111111111111111111111111111111111111111111111111",
+            "addb": "110000010111001000100100110101001010100100100000110110111000001"
+          },
+          "outputs_gold": {
+            "result": "1001100000101001010110100000010100100101111001010011010100011101"
+          },
+          "outputs_opt": {
+            "result": "10110000010111000000011011011111110010110011111000011010100011101"
+          },
+          "stimulus": "reset_first",
+          "cycle": 12,
+          "more": [
+            {
+              "time": 165000,
+              "inputs": {
+                "clk": "1",
+                "rst_n": "1",
+                "i_en": "1",
+                "adda": "110111101100000101000100011101101011010010110000001110011110101",
+                "addb": "10100000000101000001111100011001010110010010001100110111001111"
+              },
+              "outputs_gold": {
+                "result": "1100000101001010000001100100011101101000101001001001011101001110",
+                "o_en": "1"
+              },
+              "outputs_opt": {
+                "result": "1001011101100110001001111111101111111111111111101001011101001110",
+                "o_en": "1"
+              },
+              "cycle": 16
+            },
+            {
+              "time": 175000,
+              "inputs": {
+                "clk": "1",
+                "rst_n": "1",
+                "i_en": "0",
+                "adda": "10100000000101000001111100011001010110010010001100110111001111",
+                "addb": "11"
+              },
+              "outputs_gold": {
+                "result": "11111111111111111111111111111111111111111111111111111111111111110",
+                "o_en": "1"
+              },
+              "outputs_opt": {
+                "result": "10100000000101101010100000000101001001010010111111111111111110",
+                "o_en": "1"
+              },
+              "cycle": 17
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 125000,
+            "signal": "result",
+            "gold": "1001100000101001010110100000010100100101111001010011010100011101",
+            "opt": "10110000010111000000011011011111110010110011111000011010100011101",
+            "inputs": {
+              "clk": "1",
+              "rst_n": "1",
+              "i_en": "0",
+              "adda": "1111111111111111111111111111111111111111111111111111111111111111",
+              "addb": "110000010111001000100100110101001010100100100000110110111000001"
+            },
+            "inputs_prev": {
+              "clk": "0",
+              "rst_n": "1",
+              "i_en": "0",
+              "adda": "1111111111111111111111111111111111111111111111111111111111111111",
+              "addb": "110000010111001000100100110101001010100100100000110110111000001"
+            },
+            "outputs_gold": {
+              "result": "1001100000101001010110100000010100100101111001010011010100011101"
+            },
+            "outputs_opt": {
+              "result": "10110000010111000000011011011111110010110011111000011010100011101"
+            },
+            "stimulus": "reset_first",
+            "cycle": 12,
+            "more": [
+              {
+                "time": 165000,
+                "inputs": {
+                  "clk": "1",
+                  "rst_n": "1",
+                  "i_en": "1",
+                  "adda": "110111101100000101000100011101101011010010110000001110011110101",
+                  "addb": "10100000000101000001111100011001010110010010001100110111001111"
+                },
+                "outputs_gold": {
+                  "result": "1100000101001010000001100100011101101000101001001001011101001110",
+                  "o_en": "1"
+                },
+                "outputs_opt": {
+                  "result": "1001011101100110001001111111101111111111111111101001011101001110",
+                  "o_en": "1"
+                },
+                "cycle": 16
+              },
+              {
+                "time": 175000,
+                "inputs": {
+                  "clk": "1",
+                  "rst_n": "1",
+                  "i_en": "0",
+                  "adda": "10100000000101000001111100011001010110010010001100110111001111",
+                  "addb": "11"
+                },
+                "outputs_gold": {
+                  "result": "11111111111111111111111111111111111111111111111111111111111111110",
+                  "o_en": "1"
+                },
+                "outputs_opt": {
+                  "result": "10100000000101101010100000000101001001010010111111111111111110",
+                  "o_en": "1"
+                },
+                "cycle": 17
+              }
+            ]
+          },
+          "bad_outputs": [
+            "result"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.12
+        },
+        "formal": null,
+        "seconds": 0.95
+      }
+    },
+    {
+      "id": "c14",
+      "origin": "init:sequential",
+      "parent": null,
+      "depth": 0,
+      "strategy": "sequential",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 16 (t=165000ps, reset_first)] output `result`: expected 13927951701364741966(0xc14a064768a4974e), got 36893488144879753038(0x1ffffffff68a4974e).\nInputs: clk=1, rst_n=1, i_en=1, adda=8025592911776718069(0x6f60a23b5a581cf5), addb=2883719684833201615(0x280507c65648cdcf).\nExpected outputs: result=13927951701364741966(0xc14a064768a4974e).\nYour outputs: result=36893488144879753038(0x1ffffffff68a4974e).\nAnother failing case cycle 17: inputs clk=1, rst_n=1, i_en=0, adda=2883719684833201615(0x280507c65648cdcf), addb=3; expected result=36893488147419103230(0x1fffffffffffffffe), o_en=1; yours result=10909688622328315902(0x9766fffffffffffe), o_en=1.\nAnother failing case cycle 19: inputs clk=1, rst_n=1, i_en=1, adda=14122059646131625096(0xc3fba26d208ddc88), addb=8524063932863329629(0x764b8efc0909b55d); expected result=10909312596609919684(0x9765aa01b0a0eac4), o_en=1; yours result=14122067980785347268(0xc3fbaa01b0a0eac4), o_en=1.\n(Sequential design: the difference may come from state built up in earlier cycles.)",
+      "plan": "- The pipeline is a 64-bit ripple carry adder split into 4 16-bit stages, each stage's sum/carry captured at a different cycle; the a/b input registers are pure delay lines that only feed the stage adders at the right cycle.\n- Delete the a/b delay registers entirely: instead capture the full 64-bit adda/addb into a single 64-bit register pair at i_en time, and compute each stage's sum directly from the captured operands at the correct cycle. This removes 12*16 = 192 FF bits of pure delay lines (a2_ff1..b4_ff3) and replaces them with 2*64 = 128 FF bits that also serve as the operand source, netting -64 FF bits and removing the wide mux/adder input fan-in.\n- Actually simpler and smaller: keep the original stage structure but note the a/b delay chains are just shifting the same input slice; replace the 12 separate 16-bit shift registers with the 2 captured 64-bit operands (a_reg,b_reg) loaded on i_en, and index the slices at each stage. This keeps cycle-exact behaviour because stage k uses adda/addb slice k exactly 1,2,3 cycles after i_en, matching the original delay.\n- Keep s1..s4, c1..c4, s1_ff1..3, s2_ff1..2, s3_ff1, stage1..3, o_en registers unchanged in count (they define the output timing); only the operand delay lines are collapsed.\n- Preserve async reset polarity and the if/else hold structure so X-before-reset semantics match.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2191.308,
+        "delay": 771.37,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 66,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b_reg[34]",
+          "$auto$rtlil.cc:3492:MuxGate$2377"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.16,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2138.64,
+          "delay": 659.6,
+          "depth": 18,
+          "seq_area": 1404.48,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "AND2_X1": 32,
+            "AND3_X1": 3,
+            "AOI211_X1": 2,
+            "AOI21_X1": 64,
+            "AOI22_X1": 2,
+            "DFFR_X1": 264,
+            "INV_X1": 34,
+            "MUX2_X1": 137,
+            "NAND2_X1": 94,
+            "NAND3_X1": 1,
+            "NOR2_X1": 58,
+            "NOR3_X1": 2,
+            "OAI21_X1": 69,
+            "OAI22_X1": 4,
+            "OR2_X1": 19,
+            "XNOR2_X1": 59,
+            "XOR2_X1": 20
+          },
+          "n_ff": 264,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1769"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.16,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result']",
+        "mismatch": {
+          "kind": "value",
+          "time": 165000,
+          "signal": "result",
+          "gold": "1100000101001010000001100100011101101000101001001001011101001110",
+          "opt": "11111111111111111111111111111111101101000101001001001011101001110",
+          "inputs": {
+            "clk": "1",
+            "rst_n": "1",
+            "i_en": "1",
+            "adda": "110111101100000101000100011101101011010010110000001110011110101",
+            "addb": "10100000000101000001111100011001010110010010001100110111001111"
+          },
+          "inputs_prev": {
+            "clk": "0",
+            "rst_n": "1",
+            "i_en": "1",
+            "adda": "110111101100000101000100011101101011010010110000001110011110101",
+            "addb": "10100000000101000001111100011001010110010010001100110111001111"
+          },
+          "outputs_gold": {
+            "result": "1100000101001010000001100100011101101000101001001001011101001110"
+          },
+          "outputs_opt": {
+            "result": "11111111111111111111111111111111101101000101001001001011101001110"
+          },
+          "stimulus": "reset_first",
+          "cycle": 16,
+          "more": [
+            {
+              "time": 175000,
+              "inputs": {
+                "clk": "1",
+                "rst_n": "1",
+                "i_en": "0",
+                "adda": "10100000000101000001111100011001010110010010001100110111001111",
+                "addb": "11"
+              },
+              "outputs_gold": {
+                "result": "11111111111111111111111111111111111111111111111111111111111111110",
+                "o_en": "1"
+              },
+              "outputs_opt": {
+                "result": "1001011101100110111111111111111111111111111111111111111111111110",
+                "o_en": "1"
+              },
+              "cycle": 17
+            },
+            {
+              "time": 195000,
+              "inputs": {
+                "clk": "1",
+                "rst_n": "1",
+                "i_en": "1",
+                "adda": "1100001111111011101000100110110100100000100011011101110010001000",
+                "addb": "111011001001011100011101111110000001001000010011011010101011101"
+              },
+              "outputs_gold": {
+                "result": "1001011101100101101010100000000110110000101000001110101011000100",
+                "o_en": "1"
+              },
+              "outputs_opt": {
+                "result": "1100001111111011101010100000000110110000101000001110101011000100",
+                "o_en": "1"
+              },
+              "cycle": 19
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 165000,
+            "signal": "result",
+            "gold": "1100000101001010000001100100011101101000101001001001011101001110",
+            "opt": "11111111111111111111111111111111101101000101001001001011101001110",
+            "inputs": {
+              "clk": "1",
+              "rst_n": "1",
+              "i_en": "1",
+              "adda": "110111101100000101000100011101101011010010110000001110011110101",
+              "addb": "10100000000101000001111100011001010110010010001100110111001111"
+            },
+            "inputs_prev": {
+              "clk": "0",
+              "rst_n": "1",
+              "i_en": "1",
+              "adda": "110111101100000101000100011101101011010010110000001110011110101",
+              "addb": "10100000000101000001111100011001010110010010001100110111001111"
+            },
+            "outputs_gold": {
+              "result": "1100000101001010000001100100011101101000101001001001011101001110"
+            },
+            "outputs_opt": {
+              "result": "11111111111111111111111111111111101101000101001001001011101001110"
+            },
+            "stimulus": "reset_first",
+            "cycle": 16,
+            "more": [
+              {
+                "time": 175000,
+                "inputs": {
+                  "clk": "1",
+                  "rst_n": "1",
+                  "i_en": "0",
+                  "adda": "10100000000101000001111100011001010110010010001100110111001111",
+                  "addb": "11"
+                },
+                "outputs_gold": {
+                  "result": "11111111111111111111111111111111111111111111111111111111111111110",
+                  "o_en": "1"
+                },
+                "outputs_opt": {
+                  "result": "1001011101100110111111111111111111111111111111111111111111111110",
+                  "o_en": "1"
+                },
+                "cycle": 17
+              },
+              {
+                "time": 195000,
+                "inputs": {
+                  "clk": "1",
+                  "rst_n": "1",
+                  "i_en": "1",
+                  "adda": "1100001111111011101000100110110100100000100011011101110010001000",
+                  "addb": "111011001001011100011101111110000001001000010011011010101011101"
+                },
+                "outputs_gold": {
+                  "result": "1001011101100101101010100000000110110000101000001110101011000100",
+                  "o_en": "1"
+                },
+                "outputs_opt": {
+                  "result": "1100001111111011101010100000000110110000101000001110101011000100",
+                  "o_en": "1"
+                },
+                "cycle": 19
+              }
+            ]
+          },
+          "bad_outputs": [
+            "result"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.17
+        },
+        "formal": null,
+        "seconds": 1.05
+      }
+    },
+    {
+      "id": "c15",
+      "origin": "init:storage",
+      "parent": null,
+      "depth": 0,
+      "strategy": "storage",
+      "status": "no-gain",
+      "problem": "[metrics] area 2525.7, delay 659.1 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "- The a/b delay lines are only there to align words in time: a2_ff1/b2_ff1 = a2/b2 delayed 1; a3_ff2/b3_ff2 = a3/b3 delayed 2; a4_ff3/b4_ff3 = a4/b4 delayed 3. So each word's adder must see its input 3 clocks after the i_en that started it — implement as one shared 3-stage delay line per input word (a and b each 3x16 bits) instead of separate per-word chains: same 3-cycle skew, same bits, fewer registers (a3_ff1, a4_ff1, a4_ff2, b3_ff1, b4_ff1, b4_ff2 are removed; a2_ff1 etc. are the shared line's stages).\n- s1/s2/s3/s4 delay lines: s1 needs 3 extra, s2 2, s3 1, s4 0. Keep exactly those (s1_ff1..3, s2_ff1..2, s3_ff1) — they are already minimal for the required output skew.\n- Merge the enable pipeline: stage1/2/3 are just i_en delayed 1/2/3; keep them (they gate the adders) but they are only 3 bits.\n- Keep the four 16-bit adders with carry-in; the carry c1..c4 chain is inherent to the 64-bit ripple and must stay.\n- Do not change reset style, polarity, or the X-before-reset behaviour of any register.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2525.67,
+        "delay": 659.13,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 69,
+        "cells": {
+          "AND2_X1": 34,
+          "AND3_X1": 13,
+          "AOI211_X1": 2,
+          "AOI21_X1": 37,
+          "DFFR_X1": 360,
+          "INV_X1": 11,
+          "MUX2_X1": 37,
+          "NAND2_X1": 85,
+          "NAND3_X1": 4,
+          "NOR2_X1": 34,
+          "NOR3_X1": 2,
+          "OAI211_X1": 4,
+          "OAI21_X1": 62,
+          "OAI22_X1": 4,
+          "OR2_X1": 26,
+          "OR3_X1": 6,
+          "XNOR2_X1": 88,
+          "XOR2_X1": 54
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\addb[1]",
+          "$auto$rtlil.cc:3492:MuxGate$2299"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.34,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2471.14,
+          "delay": 651.79,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "AND2_X1": 33,
+            "AND3_X1": 4,
+            "AOI211_X1": 2,
+            "AOI21_X1": 62,
+            "AOI22_X1": 2,
+            "DFFR_X1": 360,
+            "INV_X1": 34,
+            "MUX2_X1": 42,
+            "NAND2_X1": 94,
+            "NAND3_X1": 1,
+            "NOR2_X1": 57,
+            "NOR3_X1": 2,
+            "OAI21_X1": 70,
+            "OAI22_X1": 4,
+            "OR2_X1": 19,
+            "OR3_X1": 1,
+            "XNOR2_X1": 58,
+            "XOR2_X1": 19
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1693"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.34,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c16",
+      "origin": "refine#1(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "refine",
+      "status": "not-better",
+      "problem": "",
+      "plan": "- Keep the exact 4-stage pipeline structure and all register widths (they are required for bit-exact cycle behaviour).\n- Remove the redundant `c1 <= c1; s1 <= s1;` else branches (no-op hold) — replace with plain enable so no extra mux feedback logic is inferred; the enable already exists.\n- Merge the three separate always blocks that shift a/b and s registers into fewer blocks to allow the synthesizer to share nothing but reduce control overhead — actually keep separate to preserve exact timing; instead drop the explicit self-assignments.\n- No arithmetic restructuring: the adds are already minimal (16-bit adders with carry-in folded as +1/+c), and CLA attempts were slower.\n- Net effect: identical logic, fewer redundant hold muxes.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2412.354,
+        "delay": 659.13,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 76,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\addb[1]",
+          "$auto$rtlil.cc:3492:MuxGate$1819"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.19,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2470.874,
+          "delay": 658.47,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "$_AND_": 100,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 46,
+            "$_OR_": 52,
+            "$_XNOR_": 4,
+            "$_XOR_": 119
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\addb[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1830"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.19,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c17",
+      "origin": "resynth:deep(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2585.5, delay 625.3 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (deep) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2585.52,
+        "delay": 625.29,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 73,
+        "cells": {
+          "AND2_X1": 16,
+          "AND3_X1": 4,
+          "AOI21_X1": 53,
+          "AOI22_X1": 3,
+          "DFFR_X1": 360,
+          "INV_X1": 67,
+          "MUX2_X1": 31,
+          "NAND2_X1": 141,
+          "NAND3_X1": 20,
+          "NOR2_X1": 54,
+          "NOR3_X1": 18,
+          "OAI211_X1": 3,
+          "OAI21_X1": 76,
+          "OR2_X1": 9,
+          "OR3_X1": 8,
+          "XNOR2_X1": 66,
+          "XOR2_X1": 55
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4312"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 7.16,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2545.62,
+          "delay": 667.33,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 71,
+          "cells": {
+            "AND2_X1": 50,
+            "AND3_X1": 17,
+            "AOI21_X1": 45,
+            "AOI22_X1": 3,
+            "DFFR_X1": 360,
+            "INV_X1": 44,
+            "MUX2_X1": 41,
+            "NAND2_X1": 88,
+            "NAND3_X1": 3,
+            "NOR2_X1": 47,
+            "NOR3_X1": 5,
+            "OAI211_X1": 1,
+            "OAI21_X1": 64,
+            "OR2_X1": 5,
+            "OR3_X1": 7,
+            "XNOR2_X1": 82,
+            "XOR2_X1": 45
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a2_ff1[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4322"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 7.16,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c18",
+      "origin": "resynth:deep_s7(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2588.2, delay 655.3 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (deep_s7) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2588.18,
+        "delay": 655.26,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 74,
+        "cells": {
+          "AND2_X1": 15,
+          "AND3_X1": 4,
+          "AOI211_X1": 1,
+          "AOI21_X1": 55,
+          "AOI22_X1": 3,
+          "DFFR_X1": 360,
+          "INV_X1": 68,
+          "MUX2_X1": 32,
+          "NAND2_X1": 143,
+          "NAND3_X1": 21,
+          "NOR2_X1": 52,
+          "NOR3_X1": 16,
+          "OAI211_X1": 3,
+          "OAI21_X1": 71,
+          "OR2_X1": 13,
+          "OR3_X1": 8,
+          "XNOR2_X1": 65,
+          "XOR2_X1": 56
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\adda[2]",
+          "$auto$rtlil.cc:3492:MuxGate$4395"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 9.69,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2547.748,
+          "delay": 677.88,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 72,
+          "cells": {
+            "$_AND_": 138,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_MUX_": 3,
+            "$_NAND_": 50,
+            "$_NOT_": 3,
+            "$_OR_": 44,
+            "$_XNOR_": 2,
+            "$_XOR_": 170
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a2_ff1[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4395"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 9.69,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c19",
+      "origin": "resynth:deep_l(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2585.5, delay 625.3 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (deep_l) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2585.52,
+        "delay": 625.29,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 73,
+        "cells": {
+          "AND2_X1": 16,
+          "AND3_X1": 4,
+          "AOI21_X1": 53,
+          "AOI22_X1": 3,
+          "DFFR_X1": 360,
+          "INV_X1": 67,
+          "MUX2_X1": 31,
+          "NAND2_X1": 141,
+          "NAND3_X1": 20,
+          "NOR2_X1": 54,
+          "NOR3_X1": 18,
+          "OAI211_X1": 3,
+          "OAI21_X1": 76,
+          "OR2_X1": 9,
+          "OR3_X1": 8,
+          "XNOR2_X1": 66,
+          "XOR2_X1": 55
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4312"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 8.5,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2545.62,
+          "delay": 667.33,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 71,
+          "cells": {
+            "AND2_X1": 50,
+            "AND3_X1": 17,
+            "AOI21_X1": 45,
+            "AOI22_X1": 3,
+            "DFFR_X1": 360,
+            "INV_X1": 44,
+            "MUX2_X1": 41,
+            "NAND2_X1": 88,
+            "NAND3_X1": 3,
+            "NOR2_X1": 47,
+            "NOR3_X1": 5,
+            "OAI211_X1": 1,
+            "OAI21_X1": 64,
+            "OR2_X1": 5,
+            "OR3_X1": 7,
+            "XNOR2_X1": 82,
+            "XOR2_X1": 45
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a2_ff1[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4322"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 8.5,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c20",
+      "origin": "resynth:deep_bd(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2555.5, delay 628.4 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (deep_bd) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2555.462,
+        "delay": 628.42,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 74,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4358"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 10.6,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2545.088,
+          "delay": 670.44,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 71,
+          "cells": {
+            "$_AND_": 138,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_MUX_": 3,
+            "$_NAND_": 49,
+            "$_NOT_": 3,
+            "$_OR_": 45,
+            "$_XNOR_": 3,
+            "$_XOR_": 169
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a2_ff1[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4392"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 10.6,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c21",
+      "origin": "resynth:syn3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2605.5, delay 780.3 ps, depth 15 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (syn3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2605.47,
+        "delay": 780.26,
+        "depth": 15,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 59,
+        "cells": {
+          "AND2_X1": 18,
+          "AND3_X1": 13,
+          "AND4_X1": 2,
+          "AOI211_X1": 10,
+          "AOI21_X1": 42,
+          "AOI221_X1": 1,
+          "AOI22_X1": 5,
+          "DFFR_X1": 360,
+          "INV_X1": 34,
+          "MUX2_X1": 38,
+          "NAND2_X1": 102,
+          "NAND3_X1": 26,
+          "NAND4_X1": 2,
+          "NOR2_X1": 55,
+          "NOR3_X1": 11,
+          "NOR4_X1": 3,
+          "OAI211_X1": 14,
+          "OAI21_X1": 66,
+          "OAI221_X1": 1,
+          "OAI22_X1": 9,
+          "OR2_X1": 23,
+          "OR3_X1": 8,
+          "XNOR2_X1": 73,
+          "XOR2_X1": 44
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\rtlopt_default_config.a3_ff2[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4842"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 9.58,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2548.28,
+          "delay": 696.48,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 67,
+          "cells": {
+            "AND2_X1": 35,
+            "AND3_X1": 13,
+            "AOI211_X1": 3,
+            "AOI21_X1": 42,
+            "AOI221_X1": 2,
+            "AOI22_X1": 3,
+            "DFFR_X1": 360,
+            "INV_X1": 24,
+            "MUX2_X1": 51,
+            "NAND2_X1": 77,
+            "NAND3_X1": 15,
+            "NOR2_X1": 49,
+            "NOR3_X1": 5,
+            "NOR4_X1": 1,
+            "OAI211_X1": 12,
+            "OAI21_X1": 42,
+            "OAI221_X1": 1,
+            "OAI22_X1": 5,
+            "OR2_X1": 11,
+            "OR3_X1": 10,
+            "XNOR2_X1": 71,
+            "XOR2_X1": 53
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\adda[1]",
+            "$auto$rtlil.cc:3492:MuxGate$4948"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 9.58,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c22",
+      "origin": "resynth:syn4(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2556.3, delay 713.8 ps, depth 17 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (syn4) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2556.26,
+        "delay": 713.76,
+        "depth": 17,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 63,
+        "cells": {
+          "AND2_X1": 24,
+          "AND3_X1": 9,
+          "AND4_X1": 2,
+          "AOI211_X1": 7,
+          "AOI21_X1": 46,
+          "AOI221_X1": 4,
+          "AOI22_X1": 1,
+          "DFFR_X1": 360,
+          "INV_X1": 11,
+          "MUX2_X1": 50,
+          "NAND2_X1": 86,
+          "NAND3_X1": 10,
+          "NOR2_X1": 58,
+          "NOR3_X1": 8,
+          "NOR4_X1": 1,
+          "OAI211_X1": 7,
+          "OAI21_X1": 40,
+          "OAI221_X1": 6,
+          "OAI22_X1": 3,
+          "OR2_X1": 15,
+          "OR4_X1": 1,
+          "XNOR2_X1": 66,
+          "XOR2_X1": 70
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\rtlopt_default_config.a4_ff3[3]",
+          "$auto$rtlil.cc:3492:MuxGate$5192"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 13.12,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2569.826,
+          "delay": 731.21,
+          "depth": 16,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 61,
+          "cells": {
+            "$_ANDNOT_": 24,
+            "$_AND_": 194,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_MUX_": 4,
+            "$_NAND_": 116,
+            "$_NOR_": 15,
+            "$_NOT_": 5,
+            "$_ORNOT_": 13,
+            "$_OR_": 76,
+            "$_XNOR_": 24,
+            "$_XOR_": 118
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a4_ff3[2]",
+            "$auto$rtlil.cc:3492:MuxGate$5302"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 13.12,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c23",
+      "origin": "resynth:syn2_dch(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2563.2, delay 812.9 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (syn2_dch) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2563.176,
+        "delay": 812.93,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 62,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\rtlopt_default_config.b4_ff3[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4906"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 11.84,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2560.25,
+          "delay": 662.58,
+          "depth": 18,
+          "seq_area": 1915.2,
+          "hier_area": null,
+          "ltp": 63,
+          "cells": {
+            "AND2_X1": 29,
+            "AND3_X1": 11,
+            "AND4_X1": 1,
+            "AOI211_X1": 5,
+            "AOI21_X1": 44,
+            "AOI221_X1": 1,
+            "AOI22_X1": 1,
+            "DFFR_X1": 360,
+            "INV_X1": 20,
+            "MUX2_X1": 50,
+            "NAND2_X1": 99,
+            "NAND3_X1": 18,
+            "NAND4_X1": 1,
+            "NOR2_X1": 51,
+            "NOR3_X1": 6,
+            "OAI211_X1": 11,
+            "OAI21_X1": 37,
+            "OAI22_X1": 4,
+            "OR2_X1": 16,
+            "OR3_X1": 8,
+            "XNOR2_X1": 68,
+            "XOR2_X1": 60
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.b2_ff1[3]",
+            "$auto$rtlil.cc:3492:MuxGate$5010"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 11.84,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c24",
+      "origin": "resynth:dc2x3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 2552.5, delay 658.0 ps, depth 18 is not better than the baseline area 2525.7, delay 659.1 ps, depth 18",
+      "plan": "ABC logic re-synthesis (dc2x3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2552.536,
+        "delay": 657.96,
+        "depth": 18,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 73,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\addb[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4383"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 9.28,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2548.812,
+          "delay": 663.13,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 72,
+          "cells": {
+            "$_AND_": 147,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_MUX_": 2,
+            "$_NAND_": 49,
+            "$_NOR_": 1,
+            "$_NOT_": 2,
+            "$_OR_": 49,
+            "$_XNOR_": 8,
+            "$_XOR_": 158
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\rtlopt_default_config.a2_ff1[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4425"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 9.28,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c25",
+      "origin": "resynth:dc2x3(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "not-better",
+      "problem": "",
+      "plan": "ABC logic re-synthesis (dc2x3) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2475.13,
+        "delay": 643.75,
+        "depth": 18,
+        "seq_area": 1915.2,
+        "hier_area": null,
+        "ltp": 77,
+        "cells": {
+          "AND2_X1": 32,
+          "AND3_X1": 2,
+          "AOI211_X1": 1,
+          "AOI21_X1": 63,
+          "AOI22_X1": 2,
+          "DFFR_X1": 360,
+          "INV_X1": 34,
+          "MUX2_X1": 39,
+          "NAND2_X1": 102,
+          "NAND3_X1": 1,
+          "NOR2_X1": 60,
+          "NOR3_X1": 1,
+          "OAI21_X1": 73,
+          "OAI22_X1": 3,
+          "OR2_X1": 21,
+          "XNOR2_X1": 59,
+          "XOR2_X1": 20
+        },
+        "n_ff": 360,
+        "ltp_path": [
+          "\\adda[1]",
+          "$auto$rtlil.cc:3492:MuxGate$4151"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 6.94,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2474.332,
+          "delay": 645.99,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "$_AND_": 107,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 43,
+            "$_OR_": 55,
+            "$_XNOR_": 7,
+            "$_XOR_": 113
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\adda[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4163"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 6.94,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c26",
+      "origin": "resynth:syn2_dch(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "verified",
+      "problem": "",
+      "plan": "ABC logic re-synthesis (syn2_dch) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 2449.328,
+        "delay": 614.71,
+        "depth": 15,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 62,
+        "cells": {},
+        "n_ff": 0,
+        "ltp_path": [
+          "\\adda[2]",
+          "$auto$rtlil.cc:3492:MuxGate$4458"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 8.55,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 2438.422,
+          "delay": 659.78,
+          "depth": 18,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 73,
+          "cells": {
+            "$_ANDNOT_": 4,
+            "$_AND_": 136,
+            "$_DFFE_PN0P_": 68,
+            "$_DFF_PN0_": 292,
+            "$_NAND_": 49,
+            "$_NOR_": 8,
+            "$_ORNOT_": 1,
+            "$_OR_": 58,
+            "$_XNOR_": 14,
+            "$_XOR_": 101
+          },
+          "n_ff": 360,
+          "ltp_path": [
+            "\\adda[2]",
+            "$auto$rtlil.cc:3492:MuxGate$4462"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 8.55,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case7_tb.v; formal: PROVED (temporal induction succeeded (length 4))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case7_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 11.59
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "proved",
+          "depth": 4,
+          "message": "temporal induction succeeded (length 4)",
+          "seconds": 16.53,
+          "trace_len": 0
+        },
+        "seconds": 35.03
+      }
+    }
+  ],
+  "reproducibility": {
+    "input_sha256": "78ddd3f77dac5c273a906698773f19087d4a915c0a003857137188da4c26b8cb",
+    "python": "3.10.12",
+    "yosys_version": "0.70",
+    "liberty_sha256": "8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1",
+    "llm_model": "deepseek-v4.1-flash",
+    "budget": {
+      "metric": "full",
+      "course_guard": true,
+      "call_limit": null,
+      "arithmetic": true,
+      "allow_mem": false,
+      "allow_relaxed": true,
+      "accept": "bounded",
+      "rescue_calls": 4,
+      "resynth": "full",
+      "resynth_seconds": 30,
+      "max_calls": 6,
+      "max_refine": 1,
+      "max_repair": 1,
+      "time_limit": 900,
+      "n_init": 2,
+      "patience": 1,
+      "min_gain": 0.005
+    },
+    "formal_required": "bounded",
+    "output_sha256": "83fca86a2fe01e75b295905d76e7c78dbc1a0ccbf34469652e2825d72342583f"
+  },
+  "robust_gain": false,
+  "gain": {
+    "area_pct": -3.02,
+    "delay_pct": -6.74,
+    "ltp_pct": -10.14
+  }
+}

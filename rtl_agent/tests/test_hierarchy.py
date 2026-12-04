@@ -40,9 +40,9 @@ endmodule
 """
 
 
-def guard_state(base_course, info_subs=("sub",)):
+def guard_state(base_course, info_subs=("sub",), metric="demo"):
     st = optimizer.OptState.__new__(optimizer.OptState)
-    st.budget = optimizer.Budget()
+    st.budget = optimizer.Budget(metric=metric)
     st.base = NS(ok=True, area=72.6, ltp=39)
     st.base_course = base_course
     st.info = NS(submodules=list(info_subs))
@@ -58,6 +58,8 @@ class CourseGuardTests(unittest.TestCase):
         self.assertTrue(st.course_guarded())
         st.budget.course_guard = False
         self.assertFalse(st.course_guarded())
+        # the final (full) metric scores the flattened design: no literal-module guard
+        self.assertFalse(guard_state(same, metric="full").course_guarded())
 
     def test_flattened_gain_that_regresses_literal_reading_is_rejected(self):
         st = guard_state(NS(ok=True, area=54.264, ltp=36, hier_area=67.032))

@@ -1,6 +1,6 @@
 """Prompt templates. Kept compact: every token is scored."""
 
-SYSTEM = """You are a senior RTL/logic-synthesis engineer. You rewrite Verilog so that it synthesizes to the smallest area (primary goal) and fewest logic levels (secondary goal) while staying exactly equivalent.
+SYSTEM_DEMO = """You are a senior RTL/logic-synthesis engineer. You rewrite Verilog so that it synthesizes to the smallest area (primary goal) and fewest logic levels (secondary goal) while staying exactly equivalent.
 
 How designs are scored (Yosys + ABC, Nangate45): read_verilog -sv; hierarchy; proc; opt; techmap; opt; abc -liberty; stat -liberty; ltp
 - AREA counts combinational cells only. Flip-flops are NOT counted, so registers are free, and logic that Yosys folds into a flop's enable or synchronous reset is free too (write `if (srst) q <= K; else if (en) q <= d;`).
@@ -22,6 +22,34 @@ Optimization playbook:
 - Sequential: registers are free: keep extra state or precomputed flags in flops instead of recomputing; move muxing into enables/sync resets; simplify counter/FSM decoding (re-encode if it shrinks logic) as long as outputs stay identical every cycle.
 - Value ranges: find the values a register can really reach (e.g. a counter that only runs 0..8 needs 4 bits, a remainder is always below the divisor) and narrow registers, adders and comparisons to that range; comparisons against constants then shrink too. Unreachable bits must not be observable at any output."""
 
+SYSTEM_FULL = """You are a senior RTL/logic-synthesis engineer. You rewrite Verilog so that it synthesizes to the smallest total area while its longest-path delay does not get worse (shorter is a bonus), staying exactly equivalent.
+
+How designs are scored (Yosys + ABC, Nangate45 liberty): read_verilog -sv; flatten; proc/opt (or synth); dfflibmap -liberty; abc -liberty; stat -liberty; static timing analysis.
+- AREA counts ALL cells, flip-flops included: DFF 4.52, DFF with async reset or set 5.32, with both 6.38 um^2. One register bit costs as much as 4-6 gates, and an enable or synchronous reset adds a mux/AND gate in front of every bit (MUX2 1.86). Removing, narrowing or sharing register bits is the biggest lever in sequential designs.
+- DELAY = the longest combinational path in ps between inputs, flip-flops and outputs (liberty cell delays; flip-flops cut paths). It must not exceed the baseline, and the number of cells on it must not grow.
+- Cell areas (um^2): INV .53, NAND2/NOR2 .80, AND2/OR2/AOI21/OAI21 1.06, AOI22/OAI22 1.33, XOR2/XNOR2 1.60, MUX2 1.86, half adder 2.66, full adder 4.26. XOR/MUX cells and high-fanout nets are slow.
+
+Hard rules (violations are rejected by formal + simulation checks):
+1. Same top module name, same port names/directions/widths/signedness, same parameters and defaults. Submodules may be inlined (the evaluation flattens); put all modules in the one code block.
+2. Bit- and cycle-exact on every output at every time step, including during/after reset. Keep the same clock edges and reset style/polarity. Do not add or remove resets, do not change latency, no initial blocks.
+3. 4-state X semantics: inputs are always driven with 0/1, so purely combinational logic of inputs has no X issue. X only comes from registers before reset and from explicit X assignments. Registers start as X and the simulation may clock the design before reset: `if (c)` with c=X takes the else branch, while `c ? a : b`, `&&`, `|`, arithmetic propagate X. For register updates whose condition can be X before reset, keep the original if/else structure. Keep explicit X assignments (e.g. 4'hx) and registers without reset as they are.
+4. Synthesizable Verilog-2005 (SystemVerilog only if the original uses it). No delays (#), no system tasks.
+5. Simulation waveforms are compared event by event: write combinational logic with `assign` or `always @(*)` (never explicit sensitivity lists like `always @(a, b)`, they read stale values), and give each output a single assignment per evaluation (no default-then-override on outputs) unless the original does exactly that.
+
+Optimization playbook:
+- Registers: delete state that can never influence an output; merge registers that always hold the same value (or its complement); narrow registers to the values they can really take (a counter that only runs 0..8 needs 4 bits); store a cheaper encoding (binary instead of one-hot, one shared counter instead of several); drop enables/clears that never change the stored value. Never add registers.
+- The run_demo front end does NO resource sharing: every +, -, *, /, %, <, >, == you write becomes its own circuit, even in mutually exclusive branches. Write ONE operator and mux its operands instead (e.g. add/sub as x + (y ^ {W{sub}}) + sub).
+- Arithmetic: share one adder/subtractor/comparator between exclusive branches; get a>=b from the borrow of a-b; drop redundant compares; narrow widths to the real value range; fold +1 into a carry-in; constant multiply/divide -> shifts/adds. Keep carry chains on the critical path fast (lookahead) and ripple elsewhere.
+- Logic: factor common terms; turn priority if/else chains with exclusive conditions into parallel logic; collapse mux trees; delete dead or duplicated branches.
+- Value ranges: find the values a register can really reach (a remainder is always below the divisor, a flag is only set in one state) and narrow registers, adders and comparisons to that range. Unreachable bits must not be observable at any output."""
+
+SYSTEM = SYSTEM_DEMO          # backwards compatible name; use system(metric)
+
+
+def system(metric="full"):
+    return SYSTEM_FULL if metric == "full" else SYSTEM_DEMO
+
+
 FORMAT = """Answer format (no other text):
 ANALYSIS: at most 8 terse lines stating exactly what every output computes in every case of the ORIGINAL (all branches, equal/zero/overflow/sign corner cases, reset and X behaviour). Do not assume it is a textbook circuit; derive it from the code.
 PLAN: 2-5 terse bullets naming the concrete changes and why they preserve that behaviour.
@@ -31,15 +59,15 @@ STRATEGIES = {
     "conservative": "Focus: keep the original control structure and branch conditions; only remove provably redundant logic, share duplicated operators and narrow widths. A smaller safe gain beats a risky rewrite.",
     "datapath": "Focus: rethink the arithmetic/datapath algorithm (sharing, width narrowing, cheaper equivalent formulation).",
     "logic": "Focus: simplify control and selection logic (redundant conditions, mux trees, common sub-expressions, exclusive cases).",
-    "sequential": "Focus: exploit free flip-flops: precomputed/registered flags, enable/sync-reset folding, cheaper counter/FSM encoding, fewer logic levels between registers.",
+    "sequential": "Focus: registers. Count the flip-flop bits of the original and remove every bit that is redundant, unreachable, duplicated or wider than its value range; use cheaper counter/FSM encodings; keep the logic between registers no deeper than before.",
     "minimal": "Focus: derive the simplest possible equivalent implementation from the exact input/output behaviour, then write it as compact RTL.",
     # rescue strategies (used when nothing verified gave a gain yet)
-    "pipeline": "Focus: pipelined/registered datapaths. Registers are free: compute operand-only functions (e.g. group carry generate/propagate, comparisons, decoded flags) one stage EARLIER from values that are already available and pass them along in extra registers with the same enables, so the logic between registers on the critical chain becomes shallow; use small ripple-carry logic where the path is not critical. Keep every output identical in every cycle.",
+    "pipeline": "Focus: pipelined/registered datapaths. Look at what each pipeline register really needs to carry: values that are already available in another register, or that can be recomputed cheaply from it, need no register of their own; partial results can often be carried in fewer bits than the operands they came from. Keep the logic between registers no deeper than before and every output identical in every cycle.",
     "storage": "Focus: storage structures. If an addressed register array is used like a stack/queue/shift line, consider a shift-register organisation (no address decode, no wide read mux) or keeping the next output pre-selected in a register; remove internal state that can never reach an output. Keep outputs (including X values) identical every cycle.",
     "fsm": "Focus: control/FSM. Re-encode states (one-hot or output-encoded) so that outputs and frequently decoded conditions come directly from flops; merge equivalent states and counters; simplify next-state logic. Keep outputs identical every cycle, including before reset if the original drives them through if/else.",
 }
 
-RESCUE_SEQ = ["pipeline", "logic", "minimal", "storage", "fsm"]
+RESCUE_SEQ = ["sequential", "pipeline", "logic", "minimal", "storage", "fsm"]
 RESCUE_COMB = ["minimal", "logic", "datapath"]
 
 
@@ -48,25 +76,56 @@ def cells_line(cells, limit=12):
     return ", ".join(f"{n.replace('_X1', '')}x{c}" for n, c in items[:limit])
 
 
+def _metrics_line(r):
+    line = f"{r.describe()}"
+    if getattr(r, "metric", "demo") == "full" and r.seq_area:
+        line += f" (flip-flops {r.seq_area:.1f} um^2 = {100 * r.seq_area / max(r.area, 1e-9):.0f}% of the area)"
+    return line
+
+
+def _path_line(r, prefix):
+    if not r.ltp_path:
+        return ""
+    if getattr(r, "metric", "demo") == "full":
+        return f"{prefix} critical path starts at {r.ltp_path[0]} and ends at {r.ltp_path[-1]}."
+    return f"{prefix} longest path (ltp) runs through: " + " -> ".join(r.ltp_path) + "."
+
+
+def registers_line(info, base, limit=16):
+    """Flip-flop inventory: under the full metric every register bit costs ~4.5-6.4 um^2."""
+    regs = getattr(info, "registers", None)
+    if not regs or getattr(base, "metric", "demo") != "full":
+        return ""
+    shown = ", ".join(f"{n}:{w}" for n, w in regs[:limit]) + (", ..." if len(regs) > limit else "")
+    total = sum(w for _n, w in regs)
+    share = f" = {base.seq_area:.1f} um^2, {100 * base.seq_area / max(base.area, 1e-9):.0f}% of the area" \
+        if base.seq_area else ""
+    return (f"Registers (signal:bits): {shown}; {total} flip-flop bits in total{share}. Removing or "
+            f"narrowing register bits is the largest saving available.")
+
+
 def initial_user(src, top, base, info, event_sensitive, strategy, history=None):
     facts = info.summary()
     s = [f"Original RTL (top `{top}`):", "```verilog", src.strip(), "```",
-         f"Baseline: area={base.area:.1f}, ltp={base.ltp}. Cells: {cells_line(base.cells)}.",
+         f"Baseline: {_metrics_line(base)}. Cells: {cells_line(base.cells)}.",
          f"Facts: {facts}."]
-    if base.ltp_path:
-        s.append("Longest path (ltp) runs through: " + " -> ".join(base.ltp_path) + ".")
+    s.append(registers_line(info, base))
+    s.append(_path_line(base, "Its"))
     if event_sensitive:
         s.append(f"Waveform events are compared exactly. Outputs {', '.join(event_sensitive)} are assigned "
                  f"procedurally with intermediate values in the original: keep their assignment statements "
                  f"(order, default assignments, blocking/non-blocking style) unchanged.")
-    if info.submodules:
+    if info.submodules and getattr(base, "metric", "demo") != "full":
         s.append(f"Hierarchy: submodules {', '.join(info.submodules)}. The scoring script does not "
                  f"flatten and reports a single module, so inlining them looks like a regression: "
                  f"keep them and their instances, optimize inside the modules.")
+    elif info.submodules:
+        s.append(f"Hierarchy: submodules {', '.join(info.submodules)}; the evaluation flattens, so you "
+                 f"may inline or restructure them.")
     if history:
         s.append("Earlier attempts (all failed or gave no gain, do something different): "
                  + "; ".join(history[-8:]) + ".")
-    s.append(f"Goal: area < {base.area:.1f} and ltp <= {base.ltp} (lower is better for both).")
+    s.append(f"Goal: {base.goal()} (lower is better for both).")
     s.append(STRATEGIES.get(strategy, ""))
     s.append(FORMAT)
     return "\n".join(x for x in s if x)
@@ -74,19 +133,18 @@ def initial_user(src, top, base, info, event_sensitive, strategy, history=None):
 
 def refine_user(best_src, top, base, best, history, info, event_sensitive):
     s = [f"This verified-equivalent version of `{top}` is the current best "
-         f"(area={best.area:.1f}, ltp={best.ltp}; baseline area={base.area:.1f}, ltp={base.ltp}).",
+         f"({_metrics_line(best)}; baseline {base.describe()}).",
          "```verilog", best_src.strip(), "```",
          f"Cells: {cells_line(best.cells)}."]
-    if best.ltp_path:
-        s.append("Its longest path (ltp) runs through: " + " -> ".join(best.ltp_path) + ".")
+    s.append(_path_line(best, "Its"))
     if history:
         s.append("Attempts so far: " + "; ".join(history[-6:]) + ".")
     if event_sensitive:
         s.append(f"Keep the procedural assignment structure of outputs {', '.join(event_sensitive)}.")
-    s.append(f"Find further reductions (area first, ltp must stay <= {base.ltp}). "
+    s.append(f"Find further reductions (area first; keep {base.goal().split(' with ', 1)[-1]}). "
              "Target the most expensive cells listed. If nothing safe remains, return the same code.")
     s.append(FORMAT)
-    return "\n".join(s)
+    return "\n".join(x for x in s if x)
 
 
 REPAIR_FORMAT = """Answer format (no other text):

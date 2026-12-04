@@ -34,6 +34,12 @@ SCRIPTS = {
     "dc2x3": ["strash", "&get -n", "&dc2", "&dc2", "&dc2", "&put"],
     # delay-oriented (choices + balancing)
     "syn2_dch": ["strash", "&get -n", "&syn2", "&dch -f", "&b -d -s", "&put"],
+    # area search followed by level-preserving clean-up (keeps the mapped critical path short)
+    "deep_l": ["strash", "&get -n", "&deepsyn -I 1 -J 150 -T {T}", "&put", "balance -l", "rewrite -l",
+               "refactor -l"],
+    # ABC's heavier AIG synthesis scripts
+    "syn3": ["strash", "&get -n", "&syn3", "&put"],
+    "syn4": ["strash", "&get -n", "&syn4", "&put"],
 }
 # Older ABC builds (e.g. Ubuntu 22.04's berkeley-abc for Yosys 0.9) ship without abc.rc, so the
 # aliases &deepsyn calls internally (compress2rs -> b/rs/rw/...) are unknown and the pass crashes.
@@ -56,18 +62,28 @@ def abc_needs_aliases(cfg):
     return _ALIAS_PROBE[key]
 
 
-def abc_script_text(cfg, script, seconds):
+def abc_script_text(cfg, script, seconds, x_safe=True):
     """ABC script for one portfolio entry, adapted to the installed Yosys/ABC generation."""
     body = [ln.replace("{T6}", str(seconds * 2)).replace("{T}", str(seconds)) for ln in SCRIPTS[script]]
     pre = ABC_ALIASES if abc_needs_aliases(cfg) else []
-    # Yosys < 0.10 reads an unmapped custom-script result back as $lut cells (`4'h8 >> {a,b}`);
-    # an explicit `map` onto the -g gate library restores ordinary gates there.
-    post = [] if cfg.modern_yosys() else ["map"]
+    # Without a final mapping step Yosys (0.9 and 0.70 alike) reads the custom-script result back as
+    # $lut cells, written as `4'he >> {a, b}`.  Besides being unreadable, a shift by an amount that
+    # contains X is all-X in Verilog, so `4'he >> {X, 1}` is X where `X | 1` is 1: register state
+    # that is still X during reset then leaks into the outputs (LIFO EMPTY after its first reset
+    # edge).  `map` onto the -g gate library restores ordinary, properly X-resolving gates.  Purely
+    # combinational designs never see X (inputs are 0/1), and there the unmapped AIG re-synthesizes
+    # better in the evaluation flow (case3: 421.3 um^2 / 1139 ps unmapped vs 424.3 / 1220 mapped).
+    post = ["map"] if x_safe or not cfg.modern_yosys() else []
     return "\n".join(pre + body + post) + "\n"
 
 
-DEFAULT_SET = ("deep", "deep_s7", "deep_j400", "deep_s7_j400", "deep_i3", "deep_bd", "deep_s7_bds",
-               "dc2x3", "syn2_dch")
+# Portfolio for the full metric (registers + longest-path delay), chosen by measuring every script on
+# the 8 public cases under both evaluation front ends (Yosys 0.70): deep_l / syn3 / deep_bd / syn4 /
+# syn2_dch / deep_s7 / deep produced the verified gains; the long J=400 / -I 3 variants only
+# duplicated deep/deep_s7 at 2-3x the run time.
+DEFAULT_SET = ("deep", "deep_s7", "deep_l", "deep_bd", "syn3", "syn4", "syn2_dch", "dc2x3")
+LEGACY_SET = ("deep", "deep_s7", "deep_j400", "deep_s7_j400", "deep_i3", "deep_bd", "deep_s7_bds",
+              "dc2x3", "syn2_dch")       # demo-metric portfolio (comb area + ltp)
 
 
 def _param_header(src, top):
@@ -239,7 +255,7 @@ def per_module(text, fn):
     return "".join(fn(p) or p if p.lstrip().startswith("module") else p for p in parts)
 
 
-def resynth(cfg, files, top, workdir, script="deep", seconds=10, orig_src="", hier=False):
+def resynth(cfg, files, top, workdir, script="deep", seconds=10, orig_src="", hier=False, x_safe=True):
     """Returns (verilog_text or None, message).
 
     hier=True keeps the module hierarchy, so the unflattened course script (which reports the
@@ -259,7 +275,7 @@ def resynth(cfg, files, top, workdir, script="deep", seconds=10, orig_src="", hi
         if not subs or rest is None:
             return None, "no hierarchy to keep"
     abc_file = os.path.join(workdir, f"{script}.abc")
-    write_text(abc_file, abc_script_text(cfg, script, seconds))
+    write_text(abc_file, abc_script_text(cfg, script, seconds, x_safe))
     out_v = os.path.join(workdir, f"{script}.v")
     # NOTE: must be a script file: with `yosys -p`, the comma list of `abc -g` gets split into commands
     ys_file = os.path.join(workdir, f"{script}.ys")

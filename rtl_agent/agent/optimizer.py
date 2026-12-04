@@ -14,12 +14,13 @@ from concurrent.futures import ThreadPoolExecutor
 from . import prompts
 from .graph import StateGraph, END
 from .llm import LLMClient, LLMError, Usage
-from .synth import analyze, synth_eval, course_eval
+from .synth import analyze, course_eval, evaluate, gain_ok, area_gain, timing_kept, metric_score, rank_key
 from .util import log, read_text, write_text, write_json
 from .verify import Verifier
 from .verilog_utils import extract_verilog, sanity_issues, count_lines
 
 W_AREA, W_DELAY = 0.5, 0.3
+BASELINE_KEY = (2, 1, W_AREA + W_DELAY)   # rank of "no candidate yet" (the original design)
 
 
 class Candidate:
@@ -42,13 +43,20 @@ class Candidate:
         self.repairable = False
 
     def score(self, base):
+        """Course-weighted 0.5*A/A0 + 0.3*D/D0 (lower is better)."""
+        return metric_score(self.synth, base)
+
+    def key(self, base):
+        """Rank: area-reducing gains first, then delay-only gains, then everything else."""
         if not self.synth or not self.synth.ok:
-            return float("inf")
-        return W_AREA * self.synth.area / base.area + W_DELAY * self.synth.ltp / max(1, base.ltp)
+            return (3, 1, float("inf"))
+        if not gain_ok(self.synth, base):
+            return (2, 1, self.score(base))
+        return rank_key(self.synth, base)
 
     def summary(self):
         if self.synth and self.synth.ok:
-            return f"{self.origin}: area {self.synth.area:.1f}, ltp {self.synth.ltp} -> {self.status}"
+            return f"{self.origin}: {self.synth.describe()} -> {self.status}"
         return f"{self.origin}: {self.status}"
 
     def to_dict(self):
@@ -63,7 +71,8 @@ class Budget:
     def __init__(self, max_calls=12, max_refine=3, max_repair=2, time_limit=1500, n_init=2,
                  patience=1, min_gain=0.005, resynth="full", resynth_seconds=30, allow_mem=False,
                  rescue_calls=4, allow_relaxed=True, accept="bounded", arithmetic=True, call_limit=None,
-                 course_guard=True):
+                 course_guard=True, metric="full"):
+        self.metric = metric              # "full" (registers + longest-path delay) or "demo" (run_demo.sh)
         self.course_guard = course_guard
         self.call_limit = call_limit
         self.arithmetic = arithmetic
@@ -127,10 +136,16 @@ class OptState:
             return W_AREA + W_DELAY          # baseline normalised score
         return self.best.score(self.base)
 
+    def best_key(self):
+        return BASELINE_KEY if self.best is None else self.best.key(self.base)
+
     def course_guarded(self):
-        """Hierarchical inputs: the unflattened course script reports one module, not the design.
-        Candidates must then not regress on that literal reading either."""
+        """Hierarchical inputs under the demo metric: run_demo.sh reports one module, not the design.
+        Candidates must then not regress on that literal reading either.  (The full metric evaluates
+        the whole flattened design, like the final acceptance, so the guard does not apply there.)"""
         b, c = self.base, self.base_course
+        if getattr(self.budget, "metric", "demo") != "demo":
+            return False
         if not self.budget.course_guard or not (b and c and c.ok):
             return False
         return bool(self.info and self.info.submodules) or c.area != b.area or c.ltp != b.ltp
@@ -193,14 +208,16 @@ def node_setup(st):
         return
     st.info = info
     with ThreadPoolExecutor(2) as ex:
-        f1 = ex.submit(synth_eval, st.cfg, [st.rtl_file], st.top)
+        f1 = ex.submit(evaluate, st.cfg, [st.rtl_file], st.top, st.budget.metric)
         f2 = ex.submit(course_eval, st.cfg, [st.rtl_file], st.top)
         st.base, st.base_course = f1.result(), f2.result()
     if not st.base.ok:
         st.error = f"baseline synthesis failed: {st.base.error}"
         return
-    log(f"baseline {st.top}: area={st.base.area:.3f} ltp={st.base.ltp} "
-        f"(course-literal area={st.base_course.area} ltp={st.base_course.ltp}); {info.summary()}", "setup")
+    alt = getattr(st.base, "alt", None)
+    log(f"baseline {st.top} [{st.budget.metric} metric]: {st.base.describe()}"
+        + (f"; synth flow: {alt.describe()}" if alt is not None and alt.ok else "")
+        + f" (demo script: area={st.base_course.area} ltp={st.base_course.ltp}); {info.summary()}", "setup")
     st.verifier = Verifier(st.cfg, info, [st.rtl_file], os.path.join(st.workdir, "verify"),
                            accept=st.budget.accept, course_tbs=st.course_tbs)
     ok, err = st.verifier.prepare()
@@ -219,7 +236,9 @@ def node_setup(st):
 def _strategies(st):
     if st.info.is_sequential:
         # measured verified-gain rate per strategy: storage 25%, conservative/datapath ~17%, sequential 5%
-        order = ["conservative", "storage", "datapath", "logic", "minimal"]
+        # flip-flops carry area under the full metric: try register reduction early
+        order = (["conservative", "sequential", "storage", "datapath", "logic", "minimal"]
+                 if st.budget.metric == "full" else ["conservative", "storage", "datapath", "logic", "minimal"])
         n = st.budget.n_init + 1          # sequential designs benefit most from extra diversity
     else:
         order = ["conservative", "datapath", "logic", "minimal"]
@@ -246,7 +265,7 @@ def node_generate(st):
     for i, s in enumerate(strategies):
         c = st.new_cand(f"init:{s}", strategy=s)
         user = prompts.initial_user(st.src, st.top, st.base, st.info, st.verifier.event_sensitive, s)
-        c.messages = [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": user}]
+        c.messages = [{"role": "system", "content": prompts.system(st.budget.metric)}, {"role": "user", "content": user}]
         c.thinking = st.thinking_for("init", i)
         cands.append(c)
     with ThreadPoolExecutor(min(len(cands), st.cfg.jobs)) as ex:
@@ -291,14 +310,21 @@ def _prepare(st, c):
     # a candidate that synthesizes far slower than the original (e.g. an exploding unrolled loop)
     # is abandoned early instead of blocking the round for the global 600 s limit
     limit = max(60, int(8 * (st.base.seconds or 0)))
-    c.synth = synth_eval(st.cfg, [c.file], st.top, timeout=limit)
+    c.synth = evaluate(st.cfg, [c.file], st.top, st.budget.metric, timeout=limit)
     if not c.synth.ok and "[TIMEOUT]" in (c.synth.error or ""):
         c.synth.error = f"synthesis exceeded {limit}s (original needs {st.base.seconds:.0f}s); avoid constructs that unroll into huge logic"
     if not c.synth.ok:
         c.status, c.repairable = "synth-error", True
         c.problem = f"[yosys] {c.synth.error}"
         return
-    a, d = c.synth.area, c.synth.ltp
+    new_cells = set(getattr(c.synth, "unmapped", [])) - set(getattr(st.base, "unmapped", []))
+    if new_cells:
+        # their area would be missing from the metric: never a legitimate saving
+        c.status, c.repairable = "synth-error", True
+        c.problem = (f"[yosys] your design needs cells the library cannot map ({', '.join(sorted(new_cells))}); "
+                     "use ordinary edge-triggered registers like the original")
+        return
+    a = c.synth.area
     n_mem = sum(n for t, n in c.synth.cells.items() if t.startswith("$mem"))
     n_mem0 = sum(n for t, n in st.base.cells.items() if t.startswith("$mem"))
     if n_mem > n_mem0 and not st.budget.allow_mem:
@@ -309,15 +335,16 @@ def _prepare(st, c):
                      "flow does not map memories, which hides their logic instead of reducing it. Implement "
                      "storage as registers like the original (constant-index or reset-loop style).")
         return
-    if d > st.base.ltp and a < st.base.area:
-        c.status, c.repairable = "ltp-worse", True
-        c.problem = (f"[metrics] area {a:.1f} is good but ltp={d} exceeds the baseline ltp={st.base.ltp}. "
-                     f"Your longest path runs through: {' -> '.join(c.synth.ltp_path) or '?'}. "
-                     f"Shorten that chain (fewer cell levels between registers).")
+    if area_gain(c.synth, st.base) and not timing_kept(c.synth, st.base):
+        c.status, c.repairable = "timing-worse", True
+        c.problem = (f"[metrics] {c.synth.describe()}: the area is good but the timing is worse than the "
+                     f"baseline ({st.base.describe()}). Critical path: "
+                     f"{' -> '.join(c.synth.ltp_path) or '?'}. Shorten that path (fewer, faster cells "
+                     f"between registers/ports, less fanout on it).")
         return
-    if a >= st.base.area or d > st.base.ltp:
+    if not gain_ok(c.synth, st.base):
         c.status = "no-gain"
-        c.problem = f"[metrics] area {a:.1f} / ltp {d} is not better than baseline {st.base.area:.1f} / {st.base.ltp}"
+        c.problem = f"[metrics] {c.synth.describe()} is not better than the baseline {st.base.describe()}"
         return
     if st.course_guarded():
         c.course = course_eval(st.cfg, [c.file], st.top, timeout=limit)
@@ -338,32 +365,33 @@ def node_evaluate(st):
         return
     with ThreadPoolExecutor(min(len(pend), st.cfg.jobs)) as ex:
         list(ex.map(lambda c: _prepare(st, c), pend))
-    thr = st.best_score()
+    thr = st.best_key()
     best_area = st.best.synth.area if st.best else st.base.area
     to_verify = [c for c in pend
-                 if (c.status == "synth-ok" and c.score(st.base) < thr - 1e-9)
-                 or (c.status == "ltp-worse" and c.synth.area < best_area
+                 if (c.status == "synth-ok" and c.key(st.base) < thr)
+                 or (c.status == "timing-worse" and c.synth.area < best_area
                      and (c.strategy != "arithmetic" or st.budget.resynth != "off"))]
     # Seed/effort variants of ABC often converge to the same netlist; on big designs every
     # verification costs minutes, so verify one candidate per synthesized signature.
     seen = set()
     for c in sorted(to_verify, key=lambda c: c.score(st.base)):
-        sig = (c.status, c.synth.area, c.synth.ltp, tuple(sorted(c.synth.cells.items())))
+        sig = (c.status, c.synth.area, c.synth.delay, c.synth.depth, tuple(sorted(c.synth.cells.items())))
         if c.strategy in ("resynth", "arithmetic") and sig in seen:
             to_verify.remove(c)
-            c.status, c.problem = "duplicate", "same area/ltp/cell mix as a candidate already verified"
+            c.status, c.problem = "duplicate", "same area/delay/cell mix as a candidate already verified"
         seen.add(sig)
     for c in pend:
-        if c.status in ("synth-ok", "ltp-worse") and c not in to_verify:
+        if c.status in ("synth-ok", "timing-worse") and c not in to_verify:
             c.status = "not-better"
             c.repairable = False
     with ThreadPoolExecutor(max(1, min(len(to_verify), st.cfg.jobs))) as ex:
         list(ex.map(lambda c: _verify(st, c), to_verify))
-    for c in sorted(to_verify, key=lambda c: c.score(st.base)):
-        if c.status == "verified" and c.score(st.base) < st.best_score() - 1e-9:
+    for c in sorted(to_verify, key=lambda c: c.key(st.base)):
+        if c.status == "verified" and c.key(st.base) < st.best_key():
             st.best = c
-            log(f"new best {c.id} ({c.origin}): area {c.synth.area:.3f} "
-                f"({100 * (c.synth.area / st.base.area - 1):+.1f}%), ltp {c.synth.ltp}", "eval")
+            log(f"new best {c.id} ({c.origin}): {c.synth.describe()} "
+                f"(area {100 * (c.synth.area / st.base.area - 1):+.1f}%, "
+                f"delay {100 * (c.synth.delay / max(st.base.delay, 1e-9) - 1):+.1f}%)", "eval")
     for c in pend:
         st.history.append(c.summary())
         write_json(os.path.join(st.outdir, "candidates", f"{c.id}.json"), c.to_dict())
@@ -374,17 +402,18 @@ def node_evaluate(st):
 def _verify(st, c):
     r = st.verifier.verify([c.file], c.id)
     c.verify = r
-    if r.relaxed and c.status != "ltp-worse":
+    if r.relaxed and c.status != "timing-worse":
         # usable only as a fallback (identical after reset; differs in power-up X / glitch events)
         c.status = "relaxed"
         c.repairable = c.strategy not in ("resynth", "arithmetic")
         c.problem = prompts.describe_failure(r, st.info)
         return
     if r.ok:
-        if c.status == "ltp-worse":
-            c.problem = ("[metrics] the design is functionally correct (verified) and area "
-                         f"{c.synth.area:.1f} is good, but ltp={c.synth.ltp} exceeds the baseline ltp={st.base.ltp}. "
-                         "Keep the logic but shorten the longest chain of cells (fewer levels between registers).")
+        if c.status == "timing-worse":
+            c.problem = ("[metrics] the design is functionally correct (verified) and its area is good "
+                         f"({c.synth.describe()}), but the timing is worse than the baseline "
+                         f"({st.base.describe()}). Keep the logic but shorten the critical path "
+                         f"{' -> '.join(c.synth.ltp_path) or ''} (fewer/faster cells between registers).")
             return
         c.status = "verified"
     else:
@@ -395,13 +424,13 @@ def _verify(st, c):
 
 
 def _repairable(st):
-    thr = st.best_score()
+    thr = st.best_key()
     out = []
     for c in st.candidates:
         if (not c.repairable or c.strategy in ("resynth", "arithmetic") or c.depth >= st.budget.max_repair
                 or getattr(c, "repaired", False)):
             continue
-        if c.synth and c.synth.ok and c.status not in ("ltp-worse",) and c.score(st.base) >= thr:
+        if c.synth and c.synth.ok and c.status not in ("timing-worse",) and c.key(st.base) >= thr:
             continue
         out.append(c)
     return out
@@ -419,7 +448,7 @@ def _pending_resynth_sources(st):
         srcs.append((st.best.id, [st.best.file]))
     # a verified LLM design that is smaller but too deep: depth-oriented re-synthesis may rescue it
     best_area = st.best.synth.area if st.best else st.base.area
-    deep = sorted([c for c in st.candidates if c.status == "ltp-worse" and c.verify is not None and c.verify.ok
+    deep = sorted([c for c in st.candidates if c.status == "timing-worse" and c.verify is not None and c.verify.ok
                    and c.synth.area < best_area and c.strategy != "resynth"
                    and c.id not in st.resynth_sources], key=lambda c: c.synth.area)
     if deep and mode != "off":
@@ -456,7 +485,8 @@ def route_after_evaluate(st):
 
 def node_resynth(st):
     """Zero-token ABC re-synthesis of the original and of the current best candidate."""
-    from .resynth import resynth, DEFAULT_SET
+    from .resynth import resynth, DEFAULT_SET, LEGACY_SET
+    portfolio = DEFAULT_SET if st.budget.metric == "full" else LEGACY_SET
     st.resynth_done = True
     sources = _pending_resynth_sources(st)
     st.resynth_sources.update(sid for sid, _f in sources)
@@ -464,11 +494,12 @@ def node_resynth(st):
     # Carry structures need depth-preserving rewriting. Deep area search tended
     # to undo their fast carry network; keep the full portfolio for other RTL.
     jobs = [(sid, files, s, False) for sid, files in sources
-            for s in (("dc2x3", "syn2_dch") if sid in arithmetic_ids else DEFAULT_SET)]
-    # Hierarchical original: also re-synthesize the top alone and keep its submodules, so the
-    # unflattened course reading improves too (a flattened netlist usually regresses there).
-    if st.info.submodules and any(sid == "orig" for sid, _f in sources):
-        jobs += [("orig", [st.rtl_file], s, True) for s in DEFAULT_SET]
+            for s in (("dc2x3", "syn2_dch") if sid in arithmetic_ids else portfolio)]
+    # Hierarchical original under the demo metric: also re-synthesize the top alone and keep its
+    # submodules, so the unflattened run_demo reading improves too.  (The full metric evaluates the
+    # flattened design, so flattened netlists are directly comparable there.)
+    if st.course_guarded() and st.info.submodules and any(sid == "orig" for sid, _f in sources):
+        jobs += [("orig", [st.rtl_file], s, True) for s in portfolio]
     if not jobs:
         return
 
@@ -476,7 +507,8 @@ def node_resynth(st):
         sid, files, script, hier = job
         tag = ("h_" if hier else "") + script
         text, msg = resynth(st.cfg, files, st.top, os.path.join(st.workdir, "resynth", f"{sid}_{tag}"),
-                            script=script, seconds=st.budget.resynth_seconds, orig_src=st.src, hier=hier)
+                            script=script, seconds=st.budget.resynth_seconds, orig_src=st.src, hier=hier,
+                            x_safe=st.info.is_sequential)
         return sid, tag, text, msg
     # Independent ABC processes share the configured concurrency ceiling.
     with ThreadPoolExecutor(min(len(jobs), st.cfg.jobs)) as ex:
@@ -523,7 +555,7 @@ def node_rescue(st):
         c = st.new_cand(f"rescue:{s}", strategy=s)
         user = prompts.initial_user(st.src, st.top, st.base, st.info, st.verifier.event_sensitive, s,
                                     history=st.history)
-        c.messages = [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": user}]
+        c.messages = [{"role": "system", "content": prompts.system(st.budget.metric)}, {"role": "user", "content": user}]
         cands.append(c)
     log(f"rescue round with strategies {picks}", "rescue")
     with ThreadPoolExecutor(min(len(cands), st.cfg.jobs)) as ex:
@@ -549,7 +581,7 @@ def node_repair(st):
 
 def node_refine(st):
     st.refine_rounds += 1
-    before = st.best_score()
+    before = st.best_key()
     if st.best is None:
         # nothing verified yet: try a different strategy from scratch
         used = {c.strategy for c in st.candidates}
@@ -557,13 +589,13 @@ def node_refine(st):
         rest = [s for s in allowed if s not in used] or ["minimal"]
         c = st.new_cand(f"init:{rest[0]}", strategy=rest[0])
         user = prompts.initial_user(st.src, st.top, st.base, st.info, st.verifier.event_sensitive, rest[0])
-        c.messages = [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": user}]
+        c.messages = [{"role": "system", "content": prompts.system(st.budget.metric)}, {"role": "user", "content": user}]
         _call(st, c, thinking=st.thinking_for("rescue"))
     else:
         c = st.new_cand(f"refine#{st.refine_rounds}({st.best.id})", parent=st.best.id, strategy="refine")
         user = prompts.refine_user(st.best.text, st.top, st.base, st.best.synth, st.history, st.info,
                                    st.verifier.event_sensitive)
-        c.messages = [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": user}]
+        c.messages = [{"role": "system", "content": prompts.system(st.budget.metric)}, {"role": "user", "content": user}]
         _call(st, c, thinking=False, temperature=0.4)
     st.pending = [c] if c.status != "llm-error" else []
     st.round_best_before = before
@@ -571,8 +603,9 @@ def node_refine(st):
 
 def node_evaluate_refine(st):
     node_evaluate(st)
-    before = st.round_best_before if st.round_best_before is not None else st.best_score()
-    gain = before - st.best_score()
+    before = st.round_best_before if st.round_best_before is not None else st.best_key()
+    after = st.best_key()
+    gain = 1.0 if after[:2] < before[:2] else before[-1] - after[-1]
     if gain < st.budget.min_gain * (W_AREA + W_DELAY):
         st.no_gain_rounds += 1
     else:
@@ -580,16 +613,15 @@ def node_evaluate_refine(st):
 
 
 def _gainful(st, c):
-    return (c.synth is not None and c.synth.ok and c.synth.area < st.base.area
-            and c.synth.ltp <= st.base.ltp)
+    return c.synth is not None and gain_ok(c.synth, st.base)
 
 
 def node_finalize(st):
     from .report import write_reports
     strict = sorted([c for c in st.candidates if c.status == "verified" and _gainful(st, c)],
-                    key=lambda c: c.score(st.base))
+                    key=lambda c: c.key(st.base))
     relaxed = sorted([c for c in st.candidates if c.status == "relaxed" and _gainful(st, c)],
-                     key=lambda c: c.score(st.base)) if st.budget.allow_relaxed else []
+                     key=lambda c: c.key(st.base)) if st.budget.allow_relaxed else []
     chosen = None
     st.final_tier = None
     if st.verifier is not None and (strict or relaxed):

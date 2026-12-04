@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.verify import ACCEPTED_FORMAL  # noqa: E402
+from agent.synth import json_gain_ok  # noqa: E402
 
 
 def export(source, destination):
@@ -33,8 +34,7 @@ def export(source, destination):
                                  f"--accept {policy} (formal status: {status})")
             if not (v.get("ok") or (d.get("tier") == "relaxed" and v.get("relaxed"))):
                 raise ValueError(f"{path.parent.name}: optimized result has no accepted verification")
-            b, o = d["baseline"], d["optimized"]
-            if not (o["area"] < b["area"] and o["ltp"] <= b["ltp"]):
+            if not json_gain_ok(d):
                 raise ValueError(f"{path.parent.name}: optimized metrics do not meet constraints")
         required = ["result.json", "report.md"]
         if d["status"] != "error":

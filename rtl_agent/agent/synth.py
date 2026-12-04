@@ -1,4 +1,9 @@
-"""Synthesis-based evaluation with Yosys, mirroring the course scoring script.
+"""Synthesis-based evaluation with Yosys.
+
+Final course evaluation (teacher, 2026-12): Yosys measures the complete area (registers included)
+and the longest-path delay -> `full_eval` / `evaluate(metric="full")`, the default metric.
+
+The demo scoring script (kept as metric "demo" and for the literal course numbers in reports):
 
 Course script (opti_demo/run_demo.sh):
     read_verilog -sv F; read_liberty -lib LIB; hierarchy -top TOP; proc; opt; techmap; opt;
@@ -23,6 +28,8 @@ AREA_RE = re.compile(r"Chip area for module '([^']*)': ([0-9.]+)")
 TOP_AREA_RE = re.compile(r"Chip area for top module '([^']*)': ([0-9.]+)")
 LTP_RE = re.compile(r"\(length=([0-9]+)\)")
 CELL_RE = re.compile(r"^\s+(\S+)\s+([0-9]+)\s*$", re.M)
+NEW_CELLS_HDR = re.compile(r"^\s+\d+\s+(?:[0-9.]+\s+)?cells\s*$", re.M)
+NEW_CELL_RE = re.compile(r"^\s+([0-9]+)\s+(?:(?:[0-9.]+|-)\s+)?(\S+)\s*$", re.M)
 
 
 def _q(path):
@@ -35,23 +42,59 @@ def read_cmds(files):
 
 
 class SynthResult:
+    """One synthesis evaluation.
+
+    `area` and `delay` are the optimization metric; `depth` is the timing guard:
+      metric "full" (default, the course's final evaluation): area = all cells incl. flip-flops
+        (dfflibmap), delay = longest combinational path in ps (ABC `stime` on the liberty mapping,
+        register-to-register / port paths), depth = cells on the longest such path (what Yosys `sta`
+        reports under `read_liberty -unit_delay`).
+      metric "demo" (opti_demo run_demo.sh): area = combinational cells only, delay = depth = `ltp`.
+    """
+
     def __init__(self):
         self.ok = False
-        self.area = None          # float (um^2), combinational cells only (FF area unknown => 0)
+        self.metric = "demo"
+        self.area = None          # float (um^2)
+        self.delay = None         # float: ps (full) or ltp (demo)
+        self.depth = None         # int: cells on the longest path (full) or ltp (demo)
+        self.seq_area = None      # flip-flop/latch area (full metric)
         self.hier_area = None     # "Chip area for top module" (whole hierarchy), non-flattened runs only
-        self.ltp = None           # int, longest topological path
+        self.ltp = None           # int, Yosys `ltp` (FF cells included)
         self.cells = {}           # cell type -> count (from the last stat block)
         self.n_ff = 0
         self.unknown_area_cells = []
-        self.ltp_path = []
+        self.ltp_path = []        # named signals along the critical path (feedback for the LLM)
+        self.alt = None           # second evaluation flow (metric "full": `synth -flatten` front end)
+        self.unmapped = []        # cell types without liberty area after mapping (metric "full")
         self.log = ""
         self.error = ""
         self.seconds = 0.0
 
     def to_dict(self):
-        return {"ok": self.ok, "area": self.area, "hier_area": self.hier_area, "ltp": self.ltp, "cells": self.cells,
-                "n_ff": self.n_ff, "ltp_path": self.ltp_path, "error": self.error[-800:] if self.error else "",
-                "seconds": round(self.seconds, 2)}
+        return {"ok": self.ok, "metric": self.metric, "area": self.area, "delay": self.delay,
+                "depth": self.depth, "seq_area": self.seq_area, "hier_area": self.hier_area, "ltp": self.ltp,
+                "cells": self.cells, "n_ff": self.n_ff, "ltp_path": self.ltp_path,
+                "unknown_area_cells": self.unknown_area_cells, "unmapped": self.unmapped,
+                "error": self.error[-800:] if self.error else "", "seconds": round(self.seconds, 2),
+                "alt": self.alt.to_dict() if self.alt is not None else None}
+
+    def timing_ok(self, base):
+        """Delay and depth no worse than `base` (the course's "满足延时要求")."""
+        return (self.delay is not None and self.depth is not None and self.delay <= base.delay + 1e-6
+                and self.depth <= base.depth)
+
+    def describe(self):
+        if self.metric == "full":
+            return f"area {self.area:.1f}, delay {self.delay:.1f} ps, depth {self.depth}"
+        return f"area {self.area:.1f}, ltp {self.ltp}"
+
+    def goal(self):
+        """Constraint text for prompts: what a candidate must beat."""
+        if self.metric == "full":
+            return (f"total area < {self.area:.1f} um^2 (flip-flops included) with longest-path delay "
+                    f"<= {self.delay:.1f} ps and <= {self.depth} cells on that path")
+        return f"area < {self.area:.1f} and ltp <= {self.ltp}"
 
 
 def _parse_stat(log, result, use_top_line=False):
@@ -66,20 +109,28 @@ def _parse_stat(log, result, use_top_line=False):
     lt = LTP_RE.findall(log)
     if lt:
         result.ltp = int(lt[-1])
-    # cell histogram of the last "Number of cells" block
-    idx = log.rfind("Number of cells")
+    # cell histogram of the last stat block: "Number of cells" + "NAME  COUNT" rows (Yosys <= ~0.55)
+    # or a "COUNT [AREA] cells" header + "COUNT [AREA|-] NAME" rows (Yosys 0.6x/0.70)
+    old = log.rfind("Number of cells")
+    new = max((m.start() for m in NEW_CELLS_HDR.finditer(log)), default=-1)
+    idx = max(old, new)
     if idx >= 0:
         block = log[idx: idx + 6000]
         end = block.find("Chip area")
         if end > 0:
             block = block[:end]
+        rows = CELL_RE.findall(block) if idx == old else \
+            [(name, cnt) for cnt, name in NEW_CELL_RE.findall(block)]
         cells = {}
-        for name, cnt in CELL_RE.findall(block):
+        for name, cnt in rows:
+            if name == "$scopeinfo":       # Yosys >= 0.4x flatten markers, not logic
+                continue
             if name.startswith("$") or re.match(r"^[A-Z][A-Z0-9]*_X\d+$", name):
                 cells[name] = cells.get(name, 0) + int(cnt)
         result.cells = cells
         result.n_ff = sum(c for n, c in cells.items() if "DFF" in n or "DLATCH" in n or "SR_" in n)
-    result.unknown_area_cells = sorted(set(re.findall(r"Area for cell type (\S+) is unknown", log)))
+    result.unknown_area_cells = sorted(set(re.findall(r"Area for cell type (\S+) is unknown", log))
+                                       - {"$scopeinfo"})
     result.ltp_path = parse_ltp_path(log)
 
 
@@ -124,6 +175,7 @@ def synth_eval(cfg, files, top, flatten=True, timeout=600, extra_log=False):
         return res
     _parse_stat(out, res)
     res.ok = res.area is not None and res.ltp is not None
+    res.delay = res.depth = res.ltp
     if not res.ok:
         res.error = "could not parse area/ltp from yosys log"
     return res
@@ -132,6 +184,228 @@ def synth_eval(cfg, files, top, flatten=True, timeout=600, extra_log=False):
 def course_eval(cfg, files, top, timeout=600):
     """Literal course numbers (no flatten, last 'Chip area for module' line)."""
     return synth_eval(cfg, files, top, flatten=False, timeout=timeout)
+
+
+# ---------------------------------------------------------------------------------------------
+# Full evaluation: register area + longest-path delay (the course's final acceptance criteria)
+# ---------------------------------------------------------------------------------------------
+DELAY_RE = re.compile(r"Delay\s*=\s*([0-9.]+)\s*ps")
+PATH_ENDS_RE = re.compile(r"Start-point = \S+ \((.*?)\)\.\s+End-point = \S+ \((.*?)\)\.")
+# Yosys >= ~0.3x liberty script; the installed version's own default is probed at run time
+FALLBACK_ABC_LIB = ["strash", "&get -n", "&fraig -x", "&put", "scorr", "dc2", "dretime", "strash",
+                    "&get -n", "&dch -f", "&nf", "&put"]
+_ABC_LIB_SCRIPT = {}
+_LIBERTY = {}
+
+
+def default_abc_lib_script(cfg):
+    """The ABC commands `abc -liberty` runs by default with the installed Yosys (probed once).
+
+    The full evaluation re-runs exactly these commands plus `topo; stime -p`, so the mapping (and
+    area) is identical to a plain `abc -liberty` while ABC also reports the critical path delay."""
+    key = (cfg.yosys, cfg.lib_file)
+    if key not in _ABC_LIB_SCRIPT:
+        cmds = []
+        with tempfile.TemporaryDirectory(prefix="rtlagent_abcprobe_") as td:
+            v = os.path.join(td, "probe.v")
+            with open(v, "w", encoding="utf-8") as fh:
+                fh.write("module probe(input a, input b, input c, output y); assign y = (a & b) ^ c; endmodule\n")
+            lib = _q(cfg.lib_file)
+            rc, out, err, _ = run_cmd([cfg.yosys, "-p", f"read_verilog {_q(v)}; read_liberty -lib {lib}; "
+                                       f"hierarchy -top probe; proc; techmap; abc -liberty {lib}"], timeout=180)
+            if rc == 0:
+                for c in re.findall(r"^ABC: \+ (.*?)\s*$", out, flags=re.M):
+                    if not re.match(r"(read_blif|read_lib|read_scl|read_constr|write_blif|source)\b", c):
+                        cmds.append(c)
+        _ABC_LIB_SCRIPT[key] = cmds or list(FALLBACK_ABC_LIB)
+    return _ABC_LIB_SCRIPT[key]
+
+
+def liberty_cells(lib_file):
+    """{cell: {"area": float, "seq": bool, "pins": {pin: direction}}} from a liberty file (cached)."""
+    if lib_file in _LIBERTY:
+        return _LIBERTY[lib_file]
+    cells = {}
+    try:
+        with open(lib_file, encoding="utf-8", errors="replace") as fh:
+            text = re.sub(r"/\*.*?\*/", "", fh.read(), flags=re.S)
+    except OSError:
+        text = ""
+    for m in re.finditer(r"\bcell\s*\(\s*\"?([A-Za-z0-9_$]+)\"?\s*\)\s*\{", text):
+        depth, i = 1, m.end()
+        while i < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            i += 1
+        body = text[m.end():i]
+        area = re.search(r"\barea\s*:\s*([0-9.]+)", body)
+        pins = {p: d for p, d in re.findall(
+            r"\bpin\s*\(\s*\"?([A-Za-z0-9_]+)\"?\s*\)\s*\{[^{}]*?\bdirection\s*:\s*\"?(\w+)", body)}
+        cells[m.group(1)] = {"area": float(area.group(1)) if area else 0.0, "pins": pins,
+                             "seq": bool(re.search(r"\b(ff|latch|ff_bank|latch_bank|statetable)\s*\(", body))}
+    _LIBERTY[lib_file] = cells
+    return cells
+
+
+_INTERNAL_SEQ = re.compile(r"^\$_(DFF|DFFE|SDFF|SDFFE|SDFFCE|DFFSR|DFFSRE|ALDFF|ALDFFE|DLATCH|DLATCHSR|SR)_")
+
+
+def comb_depth(module, lib):
+    """Cells on the longest combinational path between ports / sequential cells of a mapped netlist.
+
+    Equals the `sta` result under the unit delay model (every combinational arc = 1)."""
+    seq, ins_of, outs_of, driver = set(), {}, {}, {}
+    for name, cell in module.get("cells", {}).items():
+        t = cell.get("type", "")
+        if t == "$scopeinfo":
+            continue
+        info = lib.get(t)
+        dirs = cell.get("port_directions") or (info["pins"] if info else {})
+        ins, outs = [], []
+        for port, bits in cell.get("connections", {}).items():
+            (outs if dirs.get(port) == "output" else ins).extend(b for b in bits if isinstance(b, int))
+        if (info and info["seq"]) or _INTERNAL_SEQ.match(t) or t in FF_TYPES:
+            seq.add(name)
+        ins_of[name], outs_of[name] = ins, outs
+        if name not in seq:
+            for b in outs:
+                driver[b] = name
+    memo, state = {}, {}
+
+    def cell_depth(root):
+        stack = [root]
+        while stack:
+            c = stack[-1]
+            if c in memo:
+                stack.pop()
+                continue
+            if state.get(c) is None:
+                state[c] = 1
+                stack.extend(d for d in (driver.get(b) for b in ins_of[c]) if d and d not in memo
+                             and state.get(d) != 1)
+                continue
+            memo[c] = 1 + max((memo.get(driver[b], 0) for b in ins_of[c] if b in driver), default=0)
+            stack.pop()
+        return memo[root]
+
+    ends = [b for p in module.get("ports", {}).values() if p.get("direction") in ("output", "inout")
+            for b in p.get("bits", []) if isinstance(b, int)]
+    ends += [b for c in seq for b in ins_of[c]]
+    return max((cell_depth(driver[b]) for b in ends if b in driver), default=0)
+
+
+def full_eval(cfg, files, top, timeout=600, extra_log=False, flow="demo"):
+    """The course's final evaluation: area incl. registers, longest combinational path delay.
+
+    flow "demo":  read; hierarchy; flatten; proc; opt; memory; opt; techmap; opt  (run_demo.sh + memories)
+    flow "synth": read; hierarchy; flatten; synth -flatten
+    then:         dfflibmap -liberty LIB; abc -liberty LIB (default script + stime -p); stat -liberty LIB
+    """
+    res = SynthResult()
+    res.metric = "full"
+    lib = _q(cfg.lib_file)
+    with tempfile.TemporaryDirectory(prefix="rtlagent_full_") as td:
+        abc_file = os.path.join(td, "timed.abc")
+        with open(abc_file, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(default_abc_lib_script(cfg) + ["topo", "stime -p"]) + "\n")
+        jf = os.path.join(td, "mapped.json")
+        prep = (f"synth -top {top} -flatten" if flow == "synth"
+                else "proc; opt; memory; opt; techmap; opt")
+        script = (f"{read_cmds(files)}; read_liberty -lib {lib}; hierarchy -top {top}; flatten; {prep}; "
+                  f"dfflibmap -liberty {lib}; abc -liberty {lib} -script {_q(abc_file)}; "
+                  f"stat -liberty {lib}; ltp; write_json {_q(jf)}")
+        rc, out, err, sec = run_cmd([cfg.yosys, "-p", script], timeout=timeout)
+        res.seconds = sec
+        res.log = out if extra_log else ""
+        if rc != 0 or not os.path.isfile(jf):
+            res.error = tail(_yosys_error(out + err), 1500)
+            return res
+        with open(jf, encoding="utf-8") as fh:
+            module = json.load(fh).get("modules", {}).get(top, {})
+    _parse_stat(out, res)
+    libcells = liberty_cells(cfg.lib_file)
+    delays = [float(x) for x in DELAY_RE.findall(out)]
+    res.delay = max(delays) if delays else 0.0            # no logic to map -> no combinational delay
+    ends = PATH_ENDS_RE.findall(out)
+    if ends and delays:
+        start, end = ends[delays.index(res.delay)] if len(ends) == len(delays) else ends[-1]
+        res.ltp_path = [s.replace(" ", "") for s in (start, end)]
+    res.depth = comb_depth(module, libcells)
+    res.seq_area = round(sum(n * libcells[c]["area"] for c, n in res.cells.items()
+                             if c in libcells and libcells[c]["seq"]), 6)
+    # Cells left without a liberty area (e.g. a latch/flip-flop type the library cannot map) are
+    # recorded, not fatal: the original may contain them.  Candidates may not introduce new ones.
+    res.unmapped = sorted(c for c in res.unknown_area_cells if c != "$scopeinfo")
+    res.ok = res.area is not None and res.depth is not None
+    if res.area is None:
+        res.error = "could not parse the area from the yosys log"
+    return res
+
+
+METRICS = ("full", "demo")
+
+
+def evaluate(cfg, files, top, metric="full", timeout=600):
+    """Optimization metric of a design (see SynthResult).
+
+    "full" scores the design with two front ends: run_demo.sh's `proc; opt; techmap; opt` (primary:
+    the course said the final evaluation extends that script with register area and timing) and
+    `synth -flatten` (`res.alt`).  A gain must hold under the primary flow; candidates whose gain
+    also holds under the second flow rank first (see rank_key)."""
+    if metric == "demo":
+        return synth_eval(cfg, files, top, timeout=timeout)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as ex:
+        f1 = ex.submit(full_eval, cfg, files, top, timeout, False, "demo")
+        f2 = ex.submit(full_eval, cfg, files, top, timeout, False, "synth")
+        res, alt = f1.result(), f2.result()
+    res.alt = alt
+    res.seconds = max(res.seconds, alt.seconds)
+    if res.ok and not alt.ok:
+        res.ok, res.error = False, "synth-flow evaluation failed: " + alt.error
+    return res
+
+
+def flows(res):
+    return [res] + ([res.alt] if getattr(res, "alt", None) is not None else [])
+
+
+def area_gain(res, base):
+    """Area strictly lower under the primary (run_demo front end) evaluation."""
+    return res.area < base.area - 1e-9
+
+
+def timing_kept(res, base):
+    """Longest-path delay no worse under the primary evaluation."""
+    return res.delay is not None and res.delay <= base.delay + 1e-6
+
+
+def gain_ok(res, base):
+    """A positive, constraint-respecting gain under the primary evaluation (the course's run_demo
+    script extended with dfflibmap + timing): delay kept, and either the area drops, or the area is
+    kept and the delay drops by >= 0.5%."""
+    if not (res is not None and res.ok and base is not None and base.ok and timing_kept(res, base)):
+        return False
+    return area_gain(res, base) or (res.area <= base.area + 1e-9 and res.delay < base.delay * 0.995)
+
+
+def robust_gain(res, base):
+    """gain_ok under every evaluation flow, with the cell depth of the longest path kept too
+    (preferred when ranking: the gain then holds whichever front end the acceptance script uses)."""
+    pairs = list(zip(flows(res), flows(base)))
+    return (gain_ok(res, base) and all(r.ok and gain_ok(r, b) for r, b in pairs[1:])
+            and all(r.depth <= b.depth for r, b in pairs))
+
+
+def metric_score(res, base):
+    """Course weighting 0.5*A/A0 + 0.3*D/D0 under the primary evaluation (lower is better)."""
+    if res is None or not res.ok:
+        return float("inf")
+    return 0.5 * res.area / max(base.area, 1e-9) + 0.3 * res.delay / max(base.delay, 1e-9)
+
+
+def rank_key(res, base):
+    """Area gains before delay-only gains, gains that hold under both front ends first, then score."""
+    return (0 if area_gain(res, base) else 1, 0 if robust_gain(res, base) else 1, metric_score(res, base))
 
 
 def _yosys_error(text):
@@ -237,6 +511,7 @@ class DesignInfo:
         self.async_resets = {}    # port -> active level 0/1
         self.sync_resets = {}     # port -> active level 0/1 (best effort)
         self.n_ff_bits = 0
+        self.registers = []       # [(signal name, flip-flop bits)], largest first
         self.has_latch = False
         self.has_memory = False
         self.is_sequential = False
@@ -280,7 +555,7 @@ class DesignInfo:
         return {"top": self.top, "ports": {k: list(v) for k, v in self.ports.items()},
                 "port_order": self.port_order, "clocks": self.clocks,
                 "async_resets": self.async_resets, "sync_resets": self.sync_resets,
-                "n_ff_bits": self.n_ff_bits, "has_latch": self.has_latch,
+                "n_ff_bits": self.n_ff_bits, "registers": self.registers, "has_latch": self.has_latch,
                 "has_memory": self.has_memory, "is_sequential": self.is_sequential,
                 "submodules": self.submodules, "has_x": self.has_x, "notes": self.notes}
 
@@ -339,6 +614,16 @@ def analyze(cfg, files, top, source_text=""):
             return None
         return bit2port.get(bits[0], (None,))[0]
 
+    # signal name of every bit: internal register names first, port names as fallback
+    bitname = {}
+    nets = sorted(((n, net) for n, net in mod.get("netnames", {}).items() if not net.get("hide_name")),
+                  key=lambda x: (x[0] in info.ports, len(x[0])))
+    for n, net in nets:
+        for b in net.get("bits", []):
+            if isinstance(b, int):
+                bitname.setdefault(b, n)
+    regs = {}
+
     for cname, cell in mod.get("cells", {}).items():
         ctype = cell.get("type", "")
         params = cell.get("parameters", {})
@@ -357,6 +642,10 @@ def analyze(cfg, files, top, source_text=""):
             if ctype in ("$dlatch", "$adlatch", "$dlatchsr", "$sr"):
                 info.has_latch = True
             info.n_ff_bits += width
+            for b in conns.get("Q", []):
+                if isinstance(b, int):
+                    n = bitname.get(b, "?")
+                    regs[n] = regs.get(n, 0) + 1
             if "CLK" in conns:
                 pn = port_of(conns["CLK"])
                 if pn:
@@ -385,6 +674,7 @@ def analyze(cfg, files, top, source_text=""):
                     if pn:
                         info.clocks.setdefault(pn, "pos")
     info.is_sequential = bool(info.clocks) or info.n_ff_bits > 0 or info.has_latch
+    info.registers = sorted(regs.items(), key=lambda x: (-x[1], x[0]))
 
     # name-based fallback for resets that opt_dff did not turn into SRST (e.g. reset muxed with enable)
     if info.is_sequential:
@@ -404,3 +694,22 @@ def analyze(cfg, files, top, source_text=""):
         info.has_x = has_x_assign(source_text)
         info.n_lines = count_lines(source_text)
     return info, ""
+
+
+# --- the same rules on result.json dictionaries (export / selection / report tools) ------------
+def json_gain_ok(d):
+    """gain_ok() for a result.json dict (legacy demo-metric snapshots: area down, ltp not up)."""
+    b, o = d["baseline"], d["optimized"]
+    if d.get("metric", "demo") != "full":
+        return o["area"] < b["area"] and o["ltp"] <= b["ltp"]
+    if not o["delay"] <= b["delay"] + 1e-6:
+        return False
+    return o["area"] < b["area"] - 1e-9 or (o["area"] <= b["area"] + 1e-9 and o["delay"] < b["delay"] * 0.995)
+
+
+def json_score(d):
+    """metric_score() for a result.json dict (lower is better)."""
+    b, o = d["baseline"], d["optimized"]
+    if d.get("metric", "demo") != "full":
+        return .5 * o["area"] / max(b["area"], 1e-9) + .3 * o["ltp"] / max(b["ltp"], 1)
+    return .5 * o["area"] / max(b["area"], 1e-9) + .3 * o["delay"] / max(b["delay"], 1e-9)

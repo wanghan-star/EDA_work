@@ -101,6 +101,15 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(self.check(do_formal=False).ok)
 
 
+def _metrics(area, delay, depth=None, alt=None):
+    from agent.synth import SynthResult
+    r = SynthResult()
+    r.ok, r.metric, r.area, r.delay = True, "full", area, delay
+    r.depth = r.ltp = depth if depth is not None else int(delay)
+    r.alt = alt
+    return r
+
+
 class FinalizationTests(unittest.TestCase):
     def state(self, td, relaxed=False, allow_relaxed=False):
         src = "module dut(input a, output q); assign q=a; endmodule\n"
@@ -110,11 +119,11 @@ class FinalizationTests(unittest.TestCase):
         st = optimizer.OptState(cfg, str(rtl), "dut", str(Path(td) / "out"),
                                 optimizer.Budget(allow_relaxed=allow_relaxed), workdir=td,
                                 keep_work=True)
-        st.base = NS(ok=True, area=10, ltp=2)
+        st.base = _metrics(10, 2)
         st.info, st.verifier = NS(), NS()
         c = st.new_cand("test")
         c.status = "relaxed" if relaxed else "verified"
-        c.synth = NS(ok=True, area=5, ltp=1)
+        c.synth = _metrics(5, 1)
         c.text, c.file = src + "// candidate\n", "candidate.v"
         return st
 
@@ -376,9 +385,11 @@ class ProcessTests(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 5)
         pid = int(out.strip())
         stat = Path(f"/proc/{pid}/stat")
-        # A killed child may remain briefly as a zombie until init reaps it.
-        if stat.exists():
+        # A killed child may remain briefly as a zombie until init reaps it (or vanish while we look).
+        try:
             self.assertEqual(stat.read_text().split()[2], "Z")
+        except (FileNotFoundError, ProcessLookupError):
+            pass
 
 
 class ToolchainCompatTests(unittest.TestCase):
@@ -423,7 +434,63 @@ class ToolchainCompatTests(unittest.TestCase):
         self.assertTrue(old[0].startswith("alias b balance"))
         self.assertTrue(any(ln.startswith("alias compress2rs") for ln in old))
         self.assertEqual(old[-1], "map")
-        self.assertEqual(new, ["strash", "&get -n", "&deepsyn -I 1 -J 150 -T 10", "&put"])
+        self.assertEqual(new, ["strash", "&get -n", "&deepsyn -I 1 -J 150 -T 10", "&put", "map"])
+        with patch.dict(resynth._ALIAS_PROBE, {"modern-abc": False}):
+            comb = resynth.abc_script_text(modern, "deep", 10, x_safe=False).splitlines()
+        self.assertEqual(comb[-1], "&put")    # combinational designs keep the unmapped AIG
+
+    def test_stat_parser_reads_yosys_070_table(self):
+        from agent.synth import _parse_stat, SynthResult
+        log = ("   Number of cells:                  3\n     DFF_X1                          1\n"
+               "     NAND2_X1                        1\n     XOR2_X1                         1\n\n"
+               "   Chip area for module '\\top': 6.916000\n"
+               "Longest topological path in top (length=3):\n")
+        new = ("        3    6.916 cells\n        1        -   $scopeinfo\n        1    4.522   DFF_X1\n"
+               "        1    0.798   NAND2_X1\n        1    1.596   XOR2_X1\n        1   $_XOR_\n\n"
+               "   Chip area for module '\\top': 6.916000\n     of which used for sequential elements: 4.522\n"
+               "   Area for cell type $scopeinfo is unknown!\n"
+               "Longest topological path in top (length=3):\n")
+        for text, extra in ((log, {}), (new, {"$_XOR_": 1})):
+            r = SynthResult()
+            _parse_stat(text, r)
+            self.assertEqual((r.area, r.ltp, r.n_ff), (6.916, 3, 1))
+            self.assertEqual(r.cells, {"DFF_X1": 1, "NAND2_X1": 1, "XOR2_X1": 1, **extra})
+            self.assertEqual(r.unknown_area_cells, [])
+
+    def test_full_metric_gain_rules(self):
+        from agent.synth import gain_ok, robust_gain, rank_key, json_gain_ok
+        base = _metrics(100.0, 500.0, 10, alt=_metrics(110.0, 520.0, 10))
+        # area down, delay kept on the run_demo front end -> gain, and robust if synth agrees
+        both = _metrics(95.0, 500.0, 10, alt=_metrics(105.0, 510.0, 10))
+        primary_only = _metrics(90.0, 490.0, 10, alt=_metrics(112.0, 530.0, 11))
+        self.assertTrue(gain_ok(both, base) and robust_gain(both, base))
+        self.assertTrue(gain_ok(primary_only, base))
+        self.assertFalse(robust_gain(primary_only, base))
+        # robust gains rank before primary-only ones even with a slightly worse score
+        self.assertLess(rank_key(both, base), rank_key(primary_only, base))
+        # slower on the primary front end -> no gain; equal area needs >= 0.5% faster
+        self.assertFalse(gain_ok(_metrics(80.0, 501.0, 10), base))
+        self.assertFalse(gain_ok(_metrics(100.0, 499.0, 10), base))
+        self.assertTrue(gain_ok(_metrics(100.0, 490.0, 10), base))
+        d = {"metric": "full", "baseline": {"area": 100.0, "delay": 500.0},
+             "optimized": {"area": 95.0, "delay": 500.0}}
+        self.assertTrue(json_gain_ok(d))
+        d["optimized"]["delay"] = 500.5
+        self.assertFalse(json_gain_ok(d))
+
+    def test_comb_depth_stops_at_flip_flops(self):
+        from agent.synth import comb_depth
+        lib = {"INV_X1": {"seq": False, "pins": {"A": "input", "ZN": "output"}, "area": .532},
+               "DFF_X1": {"seq": True, "pins": {"D": "input", "CK": "input", "Q": "output", "QN": "output"},
+                          "area": 4.522}}
+        # a -> INV -> INV -> DFF.D ; DFF.Q -> INV -> y
+        module = {"ports": {"a": {"direction": "input", "bits": [2]}, "clk": {"direction": "input", "bits": [3]},
+                            "y": {"direction": "output", "bits": [7]}},
+                  "cells": {"i1": {"type": "INV_X1", "connections": {"A": [2], "ZN": [4]}},
+                            "i2": {"type": "INV_X1", "connections": {"A": [4], "ZN": [5]}},
+                            "r": {"type": "DFF_X1", "connections": {"D": [5], "CK": [3], "Q": [6], "QN": []}},
+                            "i3": {"type": "INV_X1", "connections": {"A": [6], "ZN": [7]}}}}
+        self.assertEqual(comb_depth(module, lib), 2)
 
     def test_parameter_names_from_source(self):
         from agent.synth import _top_param_names

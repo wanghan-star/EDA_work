@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent.verify import ACCEPTED_FORMAL
+from agent.synth import json_gain_ok, json_score
 from agent.util import write_json
 
 
@@ -24,17 +25,17 @@ def eligible(d):
         return False
     v, p = d.get("verification") or {}, d.get("policy") or {}
     evidence = (v.get("formal") or {}).get("status")
-    b, o = d["baseline"], d["optimized"]
     return (evidence in ACCEPTED_FORMAL.get(p.get("accept", "proved"), ("proved",))
             and (v.get("ok") or (p.get("allow_relaxed") and d.get("tier") == "relaxed" and v.get("relaxed")))
-            and o["area"] < b["area"] and o["ltp"] <= b["ltp"])
+            and json_gain_ok(d))
 
 
 def rank(d):
-    b, o = d["baseline"], d["optimized"]
     return (0 if d["status"] == "optimized" else 1,
             0 if d.get("tier") == "strict" else 1,
-            .5 * o["area"] / max(b["area"], 1e-9) + .3 * o["ltp"] / max(b["ltp"], 1),
+            # full metric: gains that also hold under the `synth -flatten` front end first
+            0 if d.get("robust_gain") or d.get("metric", "demo") != "full" else 1,
+            json_score(d),
             d["usage"]["total_tokens"], d["runtime_s"])
 
 
@@ -59,7 +60,8 @@ def select(sources, destination):
         identity = {(d.get("reproducibility") or {}).get("input_sha256") for _, d in entries}
         if None in identity or len(identity) != 1:
             raise ValueError(f"{case}: missing or different input hashes; cannot compare")
-        baselines = {(d["baseline"]["area"], d["baseline"]["ltp"]) for _, d in entries if d.get("status") != "error"}
+        baselines = {(d.get("metric", "demo"), d["baseline"]["area"], d["baseline"].get("delay", d["baseline"]["ltp"]))
+                     for _, d in entries if d.get("status") != "error"}
         if len(baselines) != 1:
             raise ValueError(f"{case}: different baseline metrics; use a consistent toolchain")
         valid = [(p, d) for p, d in entries if eligible(d)]
@@ -90,7 +92,8 @@ def select(sources, destination):
         target.mkdir()
         for file in ("result.json", "report.md", "optimized.v"):
             shutil.copy2(winner.parent / file, target / file)
-    manifest = {"selection_rule": "accepted output, strict tier, normalized area/depth, tokens, runtime",
+    manifest = {"selection_rule": "accepted output, strict tier, gain under both front ends (full metric), "
+                                  "course score 0.5*A/A0 + 0.3*D/D0, tokens, runtime",
                 "cost_note": "Winner runtime/tokens remain unchanged. Observed search costs include all supplied "
                              "records; historical merged snapshots may omit earlier attempts. Runtime sums are "
                              "case elapsed-time sums, not parallel wall time.", "cases": decisions}

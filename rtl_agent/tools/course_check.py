@@ -12,7 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent.config import Config
-from agent.synth import _q
+from agent.synth import _q, evaluate, gain_ok
 from agent.util import run_cmd, write_json, write_text
 
 
@@ -83,6 +83,13 @@ def audit(cfg, cases, results, demo):
             oa, ol = demo_score(cfg, opt, top)
             row.update(baseline={"area": ba, "ltp": bl}, optimized={"area": oa, "ltp": ol},
                        literal_gain=oa < ba and ol <= bl)
+            # the final acceptance: complete area (registers included) + longest-path delay
+            fb, fo = evaluate(cfg, [str(gold[0])], top), evaluate(cfg, [str(opt)], top)
+            if not (fb.ok and fo.ok):
+                raise ValueError(f"full-metric synthesis failed: {(fb.error or fo.error)[-300:]}")
+            full = lambda r: {"area": r.area, "delay": r.delay, "depth": r.depth, "seq_area": r.seq_area,
+                              "synth_flow": {"area": r.alt.area, "delay": r.alt.delay, "depth": r.alt.depth}}
+            row.update(full_baseline=full(fb), full_optimized=full(fo), full_gain=gain_ok(fo, fb))
             row["verdict"] = "PASS" if all(r["exit_code"] == 0 for r in row["stimuli"]) else "FAIL"
         except (OSError, ValueError, KeyError, TypeError) as exc:
             row["error"] = str(exc)
@@ -94,15 +101,21 @@ def audit(cfg, cases, results, demo):
 
 
 def markdown(data):
-    lines = ["| 用例 | 课程检查器（全部官方激励） | 面积 基线→优化（字面口径） | ltp 基线→优化 |",
-             "|---|---|---|---|"]
+    lines = ["| 用例 | 课程检查器（全部官方激励） | 总面积 基线→优化（含寄存器） | 最长路径延时 ps | "
+             "synth 前端 面积 / 延时 | 正收益 | run_demo 字面 面积 / ltp |",
+             "|---|---|---|---|---|---|---|"]
     for r in data["cases"]:
         b, o = r.get("baseline", {}), r.get("optimized", {})
+        fb, fo = r.get("full_baseline") or {}, r.get("full_optimized") or {}
+        sb, so = fb.get("synth_flow") or {}, fo.get("synth_flow") or {}
         note = " （原样输出）" if r.get("status") == "no-gain" else ""
         error = r.get("error", "").replace("|", "/").replace("\n", " ")
+        gain = {True: "是", False: "否"}.get(r.get("full_gain"), "--")
         lines.append(f"| {r['case']} | **{r['verdict']}**{note} {error} | "
-                     f"{b.get('area', '--')} → {o.get('area', '--')} | "
-                     f"{b.get('ltp', '--')} → {o.get('ltp', '--')} |")
+                     f"{fb.get('area', '--')} → {fo.get('area', '--')} | "
+                     f"{fb.get('delay', '--')} → {fo.get('delay', '--')} | "
+                     f"{sb.get('area', '--')} / {sb.get('delay', '--')} → {so.get('area', '--')} / {so.get('delay', '--')} | "
+                     f"{gain} | {b.get('area', '--')} / {b.get('ltp', '--')} → {o.get('area', '--')} / {o.get('ltp', '--')} |")
     return "\n".join(lines) + "\n"
 
 

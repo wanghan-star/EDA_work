@@ -3,22 +3,23 @@
 输入一份 Verilog RTL，Agent 全自动完成：基线综合评估 → 多策略候选生成（确定性算术结构优化 + LLM 改写 + ABC 逻辑重综合）→ 等价性验证（形式证明 + 严格波形比对）→ 综合评估 → 迭代修复/精炼 → 输出最终 RTL 与报告。
 
 - 纯 Python 3 标准库实现（无需 pip），在 Linux（含 WSL）下运行
-- 使用课程 `opti_demo/run_demo.sh` 的 Nangate45 面积与 `ltp` 指标；层次化设计先展平，同时记录未展平的课程字面基线
+- 默认按最终验收口径评估：Nangate45 下含寄存器的总面积与最长路径延时（`--metric full`）；run_demo.sh 的组合面积与 `ltp` 作为对照记录（`--metric demo` 可切回）
 - LLM 走 OpenAI 兼容接口（DeepSeek 官方 / 阿里云百炼等），逐次记录 token 用量
 
 ## 1. 环境
 
 | 依赖 | 说明 |
 |---|---|
-| yosys、yosys-abc | 综合、评分、形式验证；已验证 0.52（开发）与 Ubuntu 22.04 apt 的 0.9 + berkeley-abc（旧版缺少的 abc.rc 别名、参数导出等自动兼容） |
+| yosys、yosys-abc | 综合、评分、形式验证。**推荐 0.70（当前最新版）**：`python3 -m pip install pyosys==0.70` 即得原生 Yosys + yosys-abc，用 `tools/pyosys_yosys.py` 作为 `YOSYS_BIN`；也可用 OSS CAD Suite / 源码版本。兼容 0.52 与 Ubuntu 22.04 apt 的 0.9（旧版不能解析 case4） |
 | iverilog + vvp | 4 值仿真等价性检查 |
 | Python ≥ 3.8 | 调度（仅标准库） |
 | Nangate45 typical liberty | 评分用工艺库，默认路径 `../tech/NangateOpenCellLibrary_typical.lib` |
 
 ```bash
-sudo apt install -y yosys iverilog python3
+sudo apt install -y iverilog python3   # apt 的 Yosys 过旧
+python3 -m pip install pyosys==0.70    # 原生 Yosys 0.70（Ubuntu 23.04+ 请在 venv 中安装并保持激活）
+printf 'YOSYS_BIN=%s\nYOSYS_ABC_BIN=%s\n' "$PWD/tools/pyosys_yosys.py" "$(python3 tools/pyosys_yosys.py --abc-path)" > tools.env
 cp .env.example .env          # 填写 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
-cp tools.env.example tools.env # 可选：自定义工具与 liberty 路径
 python3 tests/test_selfcheck.py   # 验证链自检（必须全部 PASS）
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
@@ -40,6 +41,7 @@ python3 run.py --batch ../opti_demo/case --out runs/course
 
 | 参数 | 含义 | 默认 |
 |---|---|---|
+| `--metric full/demo` | full = 最终验收口径：`dfflibmap` 后含寄存器的总面积 + ABC `stime` 最长路径延时（ps），以 run_demo 前端判定正收益，`synth` 前端也成立的候选优先；demo = run_demo.sh 的组合面积 + `ltp` | full |
 | `--budget quick/normal/high` | LLM 逻辑调用预算；normal 常规最多 6 次，必要时最多另加 4 次救援；HTTP 重试单独计数 | normal |
 | `--resynth full/fallback/off` | ABC 逻辑重综合候选：full = 搜索完整组合；fallback = 无合格收益时启用；off = 仅算术结构与 LLM 源代码改写 | full |
 | `--allow-mem` | 允许“多推断出存储器”的候选（课程脚本不映射存储器，其逻辑不计面积，并非真实优化） | 关闭 |
@@ -108,8 +110,11 @@ setup → arithmetic → evaluate_arithmetic → generate → evaluate
 
 ```bash
 # 重建本次最终报告（历史快照保留，新的运行请导出到新的目录）
+# 当前交付（最终验收口径）
+python3 docs/report/make_results.py results/score_20261204_full70/public --output docs/report/results_full.tex
+python3 docs/report/make_results.py --md results/score_20261204_full70/public --output results/score_20261204_full70/table.md
+# 旧口径历史表
 python3 docs/report/make_results.py results/score_20261021/public results/extra --output docs/report/results.tex
-python3 docs/report/make_results.py --md results/score_20261021/public results/extra --output results/score_20261021/table.md
 cd docs/report
 xelatex -interaction=nonstopmode -halt-on-error report.tex
 xelatex -interaction=nonstopmode -halt-on-error report.tex
@@ -148,9 +153,9 @@ python3 run.py --rtl cases/public/case6/rtl.v \
 python3 run.py --rtl cases/public/case7/rtl.v \
   --offline --resynth off --no-relaxed --out runs/adder_arithmetic
 
-# 对交付快照用原版课程工具独立复核（缺任何用例/激励都失败）
-python3 tools/course_check.py --cases cases/public --results results/score_20261021/public \
+# 对交付快照用原版课程工具独立复核（缺任何用例/激励都失败；同时按最终口径重算面积/延时）
+python3 tools/course_check.py --cases cases/public --results results/score_20261204_full70/public \
   --demo ../opti_demo --output runs/course_check.md
 ```
 
-[实验快照、消融与成本](results/score_20261021/README.md)。默认参数的优化网表保留原参数化接口，非默认配置使用原 RTL；不支持的接口拒绝生成网表。`unknown`/超时不再作为有界检查通过，显式提供的官方激励编译失败或未导出输出时也会中止验收。
+当前交付快照（最终验收口径）：[results/score_20261204_full70](results/score_20261204_full70/README.md)；旧口径的[实验快照、消融与成本](results/score_20261021/README.md)。默认参数的优化网表保留原参数化接口，非默认配置使用原 RTL；不支持的接口拒绝生成网表。`unknown`/超时不再作为有界检查通过，显式提供的官方激励编译失败或未导出输出时也会中止验收。

@@ -31,7 +31,7 @@
 \vspace{-2.5em}
 
 \begin{abstract}
-本文实现了一个全自动的 RTL 优化 Agent（\code{rtl\_agent}）：输入任意 Verilog 设计，系统在“生成—验证—评估—反馈”的闭环中联合使用确定性算术结构优化、大模型改写与 ABC 逻辑重综合三类优化引擎，使用课程评分脚本的面积与逻辑深度指标（层次化设计先展平，并另记字面基线），并以“形式证明 + 与课程检查器同语义的 4 值波形比对”双重保证等价性，最终输出优化 RTL 与报告。系统为纯 Python 标准库实现，采用 LangGraph 风格的状态图编排，调用量和耗时逐用例记录，实验表格由实际运行结果生成。开发过程中我们对评分口径做了逐项实证分析（触发器面积不计入、\code{ltp} 穿过寄存器计数、未展平的层次化设计面积失真、存储器不映射等），并据此设计了优化策略与防作弊约束。
+本文实现了一个全自动的 RTL 优化 Agent（\code{rtl\_agent}）：输入任意 Verilog 设计，系统在“生成—验证—评估—反馈”的闭环中联合使用确定性算术结构优化、大模型改写与 ABC 逻辑重综合三类优化引擎，按老师说明的最终验收口径评估（Yosys 0.70：含寄存器的总面积与最长路径延时；\S\ref{sec:final}），并以“形式证明 + 与课程检查器同语义的 4 值波形比对”双重保证等价性，最终输出优化 RTL 与报告。系统为纯 Python 标准库实现，采用 LangGraph 风格的状态图编排，调用量和耗时逐用例记录，实验表格由实际运行结果生成。开发过程中我们对评分口径做了逐项实证分析（触发器面积不计入、\code{ltp} 穿过寄存器计数、未展平的层次化设计面积失真、存储器不映射等），并据此设计了优化策略与防作弊约束。
 \end{abstract}
 
 %=====================================================================
@@ -44,7 +44,7 @@
 评分项 & 分值 & 本方案的对应设计 \\
 \midrule
 流程搭建 & 30 & 完整闭环：RTL 输入 $\rightarrow$ 基线评估 $\rightarrow$ 候选生成 $\rightarrow$ 等价性验证（形式 + 仿真）$\rightarrow$ 综合评估 $\rightarrow$ 反馈修复/精炼 $\rightarrow$ 最终复核 $\rightarrow$ 报告（\S\ref{sec:arch}） \\
-公开组合/时序 & 15+15 & 三类候选协同优化（算术结构 + LLM 改写 + ABC 重综合），按 $0.5\cdot$面积 $+0.3\cdot$延时 的目标选优，并保证面积下降、\code{ltp} 不恶化（\S\ref{sec:opt}） \\
+公开组合/时序 & 15+15 & 三类候选协同优化（算术结构 + LLM 改写 + ABC 重综合），按 $0.5\cdot A/A_0+0.3\cdot D/D_0$ 选优（$A$ 含寄存器面积，$D$ 为最长路径延时），并保证面积下降、延时不增加（\S\ref{sec:final}、\S\ref{sec:opt}） \\
 Hidden Case & 30 & 不依赖用例知识的通用流程；针对时序电路强化：多时钟激励、复位极性自动识别、复位前 X 语义检查、存储器处理；层次化设计按课程未展平口径守卫；5 个时序代理用例全部获益；健壮性用例（异步 FIFO、状态机）回归（\S\ref{sec:verify}） \\
 token / 运行时间 & 各 10\% & 关闭隐式推理、可见的简短分析、并行调用、“先评估后验证”、零 token 重综合承担主要优化（\S\ref{sec:eff}） \\
 方案报告 & 10 & 本文 \\
@@ -53,6 +53,25 @@ token / 运行时间 & 各 10\% & 关闭隐式推理、可见的简短分析、�
 \end{table}
 
 “正收益”是获得基础分的前提，而基础分在 Hidden Case 中占比超过 40\%。因此本方案把\textbf{“每个用例都拿到经过验证的正收益”}放在首位，其次才是追求排名靠前的面积/延时改进；任何未通过等价性验证的候选都不会被输出。
+
+%=====================================================================
+\section{最终验收口径：寄存器面积与最长路径延时}\label{sec:final}
+老师说明：demo 只演示 API 调用与开源综合工具的使用，脚本中没有 STA，也不统计寄存器面积；\textbf{最终验收用 Yosys 做完整的面积和时序测评，延时指标为最长路径延时}。据此，Agent 的默认口径（\code{--metric full}）为：
+\begin{lstlisting}
+read_verilog -sv F; read_liberty -lib LIB; hierarchy -top TOP; flatten
+run_demo front end : proc; opt; memory; opt; techmap; opt     (synth front end: synth -flatten)
+dfflibmap -liberty LIB                 # registers become DFF/DFFR/DFFS cells and count as area
+abc -liberty LIB -script <the installed Yosys' default liberty script + "topo; stime -p">
+stat -liberty LIB                      # area = all cells, flip-flops included
+\end{lstlisting}
+\begin{itemize}
+\item \textbf{延时}取 ABC \code{stime} 在同一次 liberty 映射上按 Nangate45 NLDM 表算出的最长组合路径（输入/寄存器到寄存器/输出，ps），并给出关键路径起止信号供 LLM 参考。Yosys 0.70 的 \code{sta} 依赖单元时序模型：\code{read\_liberty -unit\_delay} 只能导入单位延时，而且 \code{sta} 对 liberty 导入的单元会报错（\code{Module `INV\_X1' is used with parameters but is not parametric!}），无法直接给出 ps 延时。我们同时记录关键路径单元数，即 \code{sta} 在单位延时模型下应得到的值。
+\item \textbf{映射脚本}在启动时从本机 Yosys 探测 \code{abc -liberty} 的默认 ABC 命令，只在末尾追加 \code{topo; stime -p}，映射结果与普通 \code{abc -liberty} 完全一致。
+\item \textbf{前端}：以 run\_demo 前端判定正收益（老师所说的“在 demo 脚本基础上补充”），同时用 \code{synth -flatten} 前端复核；两种前端都成立的候选优先，报告中注明。
+\item \textbf{寄存器}在新口径下是最大的面积来源：DFF\_X1 4.522、DFFR\_X1/DFFS\_X1 5.320、DFFRS\_X1 6.384\,$\mu m^2$，使能或同步复位每位再加一个约 1.9\,$\mu m^2$ 的选择器；公开时序用例的寄存器面积占比为 35\%～76\%。提示词因此改为“寄存器计面积：删除、收窄、合并寄存器，不得新增”，并向 LLM 列出寄存器清单（信号名与位宽）及其面积占比。
+\item \textbf{工具链}：Ubuntu 的 apt Yosys 过旧，源码编译又需要 bison/flex；YosysHQ 的 \code{pyosys==0.70} wheel 自带原生 libyosys 与 \code{yosys-abc}，\code{tools/pyosys\_yosys.py} 把它包装成 \code{yosys} 命令，本文的新结果全部在其上得到。
+\end{itemize}
+旧口径（run\_demo.sh 的组合面积 + \code{ltp}）仍可用 \code{--metric demo} 选择；下一节对 demo 脚本的分析解释了旧结果，也说明了为何需要新口径。
 
 %=====================================================================
 \section{评分口径的精确复现与实证分析}\label{sec:metric}
@@ -206,6 +225,19 @@ abc -liberty LIB; stat -liberty LIB; ltp      # area = 最后一条 "Chip area f
 
 %=====================================================================
 \section{实验结果}\label{sec:results}
+\subsection{最终验收口径下的结果（交付）}\label{sec:results-final}
+实验环境：Ubuntu 22.04、Yosys 0.70（\code{pyosys} wheel）、Icarus Verilog 11、Nangate45；LLM 为 \code{deepseek-v4.1-flash}（关闭思考），默认验收策略。按 \S\ref{sec:final} 的口径对 8 个公开用例运行两轮（第 2 轮全部 \code{normal} 预算；第 3 轮时序用例 \code{high}、组合用例 \code{normal}），逐用例按“严格档 → 两种前端都成立 → $0.5A/A_0+0.3D/D_0$”择优。
+
+\input{results_full.tex}
+
+\textbf{8 个输出全部通过课程原版检查器}（\code{equiv\_agent.py} + 官方激励），其中 \textbf{4 个获得经验证的正收益，且面积与延时同时下降}：case8 面积 $-6.0\%$、延时 $-2.3\%$（LLM 发现两个 8 位保存寄存器只有符号位被读、并合并计数器，再经 \code{dc2x3} 重综合，完整证明）；case7 面积 $-3.0\%$、延时 $-6.7\%$（零 token 进位融合 + \code{syn2\_dch}，完整证明）；case6 面积 $-1.4\%$、延时 $-5.1\%$（LLM 保守改写）；case3 面积 $-0.4\%$、延时 $-1.1\%$（\code{dc2x3}）。case6、case8 在 \code{synth} 前端下同样成立。胜出运行合计 164{,}088 token，两轮全部搜索 380{,}152 token。
+\begin{itemize}
+\item \textbf{旧结果在新口径下多数失效。}旧快照的 case3（面积 $-14.7\%$）延时由 1152 变为 2152\,ps；case5 面积反而增加；case6 延时增加。面积导向的深度重综合层数更少，却因高扇出与 XOR 单元而更慢，这正是新口径必须用 liberty 延时把关的原因。
+\item \textbf{检查器语义限制。}case1/case4 原设计在官方激励下有零宽毛刺事件，其重综合候选在新口径下更小（$-5.6\%$、$-8.3\%$），但逐事件比对不通过；case6 原设计显式赋 X，重综合会消去 X，只能依靠保持 X 语义的 RTL 改写。
+\item \textbf{寄存器是时序电路的主要潜力。}case7 中 192 位寄存器只是为对齐而延迟操作数；LLM 的一次改写面积达到 $-30\%$，但功能不正确、修复未成功。
+\end{itemize}
+
+\subsection{旧口径结果（demo 脚本：组合面积 + ltp，Yosys 0.52，历史）}
 实验环境：WSL Ubuntu、Yosys 0.52、Icarus Verilog 12、22 核 CPU；LLM 为 \code{deepseek-v4.1-flash}（关闭思考），默认验收策略（\code{--accept bounded}，宽松兜底开启）。公开用例取自课程仓库 2026-10-21 的快照，共 8 个官方用例，每个都附带官方激励 \code{stim\_*.v}，该激励被设为必须逐事件严格通过的验收激励。同一套系统运行多轮（\code{normal} 预算，无收益用例另以 \code{high} 预算补跑），本次最终快照结合新算术候选、默认参数顶层内联的重综合结果与历史已验证结果择优，另以课程原版检查器复核；额外用例为双时钟异步 FIFO、交通灯、GCD 与 demo 电路（异步 FIFO 已按 \S\ref{sec:hier} 的守卫重跑）；第三组是隐藏用例代理集（\S\ref{sec:proxy}），以 0 token 运行。隐藏用例未公开，本表不代表隐藏用例成绩。
 
 \input{results.tex}
@@ -217,7 +249,7 @@ abc -liberty LIB; stat -liberty LIB; ltp      # area = 最后一条 "Chip area f
 \item \textbf{其他无收益用例。}fp\_rounding 的基线（88.0）已很精简；64 位流水线加法器原先未找到合格改进，本轮通过进位结构优化与重综合实现面积、深度同时下降。LLM 输出有随机性：在官方发布前的复刻版 LIFO 上，某一轮曾发现“清零不可观测”而得到 $-36.6\%$，其他轮次没有复现。
 \end{itemize}
 
-\subsection{隐藏用例代理集}\label{sec:proxy}
+\subsubsection*{隐藏用例代理集（旧口径）}\label{sec:proxy}
 隐藏用例全部是时序电路，其中 hidden3 有 21 个端口，与课程仓库 \code{case/bench/mac8} 的时序族端口完全一致。我们把 5 个时序 mac8 变体（v4--v8，附课程激励 \code{stim\_mac8.v}）放入 \code{cases/proxy/}，作为不针对公开用例调参的健壮性测试（表中最后一组）。先以 0 token 运行，再对零 token 无收益的 v5/v6 以 DeepSeek（\code{--budget quick --max-calls 3}）重跑。结果：\textbf{5/5 获得经验证的正收益，5/5 通过课程原版检查器}。
 \begin{itemize}
 \item v4/v7/v8 的收益来自零 token 重综合（$-21.2\%$、$-6.5\%$、$-5.3\%$，ltp 同时下降）。
@@ -263,6 +295,7 @@ LLM 沿用原设计的 \code{always @(a,b)} 却读取中间信号 & 规则检查
 层次化设计字面面积失真 & 展平口径择优，另要求课程未展平读数与层次总面积都不恶化（双口径守卫） \\
 展平网表在未展平脚本下是退化（异步 FIFO） & 守卫拒绝此类候选；新增保层次重综合；提示词改为保留子模块 \\
 参数守卫误拒 \code{\textasciigrave timescale} 与带 \code{\#()} 头时体内的 \code{parameter} & 只拒绝宏与条件编译；体内参数按局部参数处理，不参与覆盖判断 \\
+Yosys 0.70 的 \code{stat} 单元表格式改变，单元构成被静默读成空 & 同时解析新旧格式，忽略 \code{\$scopeinfo} \\
 大设计每个候选验证需数分钟 & 综合指标与单元构成完全相同的重综合/算术候选只验证一个 \\
 两值 miter 用 \code{-ignore\_gold\_x} 导致验证空跑 & 仅在 3 值模式下使用；以“针尖”变体自检防回归 \\
 ABC 已判定可满足，Yosys 求反例时超时 & 直接用 ABC \code{write\_cex} 导出反例 \\
@@ -278,16 +311,21 @@ Yosys 0.9 的 \code{abc -g -script} 读回 \code{\$lut}，0.9 的 JSON 不导出
 
 %=====================================================================
 \section{本次工程完善与回归}
+2026-12-04：按老师说明改为最终验收口径（\S\ref{sec:final}）。新增 \code{full\_eval}（\code{dfflibmap} 后含寄存器的面积、ABC \code{stime} 最长路径延时、路径单元数）与双前端评估；\code{pyosys==0.70} 包装为 \code{yosys} 命令；liberty 文件缓存到本地盘（网络挂载盘上单次综合 25.8\,s $\rightarrow$ 2.6\,s）；重综合组合按 21 个脚本 $\times$ 8 个用例的实测重选；时序设计的重综合结果统一做门级 \code{map}（否则 Yosys 读回 \code{\$lut}，\code{4'he >> \{X,1\}} 为 X，复位期间的 X 会泄漏到输出）；提示词改为寄存器计面积并附寄存器清单。回归测试增至 52 项，6 项 EDA 自检在 Yosys 0.70 下全部通过，CI 增加 Yosys 0.70 自检。
+
 2026-10-22 新增层次化双口径守卫、保层次重综合、参数守卫修复与验证去重，回归增至 45 项（新增 6 项层次化测试，含真实 Yosys 保层次重综合与仿真一致性），6 项 EDA 自检仍全部通过。公开用例以新代码零 token 重跑，accu、adder64 与交付结果一致；case3 的胜出脚本受 60\,s 上限影响（见 \S\ref{sec:opt}），LIFO/radix2 的交付收益来自 LLM。
 
 2026-10-21 至 10-22 的增强已通过 39 项单元与 HDL 回归、6 项真实 EDA 验证链自检，以及全部 8 项原版课程独立复核。对最终 5 个优化结果再次运行高强度验证：4 个完整证明、1 个 30 拍有界检查；其中 accu 与 radix2 的额外复位前激励为宽松档，官方激励均严格通过。验证记录绑定最终输出 SHA-256。HDL 回归覆盖小位宽穷举、不同参数位宽、溢出、非默认参数回退与两种评分口径一致性。课程激励编译失败、缺输出、综合工具失败或缺少用例时，独立检查均明确失败。
 
 修复了几类可能错误放行的问题：形式证据强弱混在一起（现分级为 proved / bounded / skipped，由 \code{--accept} 控制接受范围；工具错误与无法回放的反例在任何策略下都拒绝）、已确认反例遗留宽松标志、最终复核准备失败仍输出候选、病态候选综合卡满全局超时。回归测试覆盖这些分支以及两种验收策略，此外还覆盖输入校验、批量失败隔离、目录重名、调用预算与密钥日志脱敏。已有六项真实 EDA 自检覆盖组合/时序自等价、结构改写、端口不一致及功能错误，并保留仅一个输入组合出错的“针尖”反例。新增 CI 自动执行离线回归与真实 EDA 自检。
 
-2026-11-20：课程仓库改为 \code{case/caseN/rtl.v} 与 \code{case/tb/caseN\_tb.v}，\code{cases/public/} 已与之逐字节一致，Agent 自动按新布局查找官方激励，隐藏用例按相同布局放入即可批量运行。另在课程 README 推荐的 Ubuntu 22.04 \code{apt} 工具链（Yosys 0.9 + berkeley-abc）上发现零 token 重综合全部静默失效（缺少 abc.rc 别名、\code{\$lut} 读回、参数默认值不导出等，见上表），修复后离线实测 case5 $-7.9\%$、case7 $-9.4\%$、case8 $-7.8\%$，7 个可解析用例全部通过课程原版检查器；回归增至 49 项。同一交付文件在 0.9 下重新打分时部分用例由收益变为退化，case4 在 0.9 下无法解析，说明评分数值依赖 Yosys 版本——Agent 始终以运行机器上的 Yosys 评估择优，在评测方环境中运行时口径一致。详见 \code{results/score\_20261120\_yosys09/}。
+2026-11-20：课程仓库改为 \code{case/caseN/rtl.v} 与 \code{case/tb/caseN\_tb.v}，\code{cases/public/} 已与之逐字节一致，Agent 自动按新布局查找官方激励，隐藏用例按相同布局放入即可批量运行。另在课程 README 推荐的 Ubuntu 22.04 \code{apt} 工具链（Yosys 0.9 + berkeley-abc）上发现零 token 重综合全部静默失效（缺少 abc.rc 别名、\code{\$lut} 读回、参数默认值不导出等，见上表），修复后离线实测 case5 $-7.9\%$、case7 $-9.4\%$、case8 $-7.8\%$，7 个可解析用例全部通过课程原版检查器；回归增至 50 项。同一交付文件在 0.9 下重新打分时部分用例由收益变为退化，case4 在 0.9 下无法解析，说明评分数值依赖 Yosys 版本——Agent 始终以运行机器上的 Yosys 评估择优，在评测方环境中运行时口径一致。推荐使用当前最新的 Yosys 0.70：其 \code{stat} 单元表改为“数量 面积 名称”且新增 \code{\$scopeinfo}，已兼容；验证链自检在 0.70 下 6/6 通过。详见 \code{results/score\_20261120\_yosys09/}。
 
 \section{使用方法}
 \begin{lstlisting}
+python3 -m pip install pyosys==0.70       # native Yosys 0.70 + yosys-abc (no compiler needed)
+printf 'YOSYS_BIN=%s\nYOSYS_ABC_BIN=%s\n' "$PWD/tools/pyosys_yosys.py" \
+       "$(python3 tools/pyosys_yosys.py --abc-path)" > tools.env
 cp .env.example .env                      # 配置 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
 python3 tests/test_selfcheck.py           # 验证链自检
 python3 run.py --rtl design.v --out runs/design            # 单用例
@@ -296,7 +334,8 @@ python3 run.py --batch ../opti_demo/case --out runs/course # 课程仓库布局�
 # --max-calls 5 限制总逻辑调用；--no-arithmetic 可做算术阶段消融
 # 可选：--budget quick|normal|high  --resynth full|fallback|off
 # --offline 禁用模型；--strict 只接受完整证明并关闭宽松兜底；--no-relaxed 只关闭宽松兜底
-# --flat-metric-only 层次化设计只按展平口径择优（默认还要求课程未展平读数不恶化）
+# --metric full|demo  默认 full：含寄存器的总面积 + 最长路径延时；demo：run_demo.sh 组合面积 + ltp
+# --flat-metric-only 层次化设计只按展平口径择优（demo 口径下默认还要求课程未展平读数不恶化）
 \end{lstlisting}
 
 报告可通过以下命令重建（从 \code{rtl\_agent/} 执行，随后进入 \code{docs/report/} 编译）：
@@ -309,6 +348,8 @@ xelatex -interaction=nonstopmode -halt-on-error report.tex
 
 \section{局限与展望}
 \begin{itemize}
+\item 助教的最终测评脚本细节未公布。我们以“run\_demo 前端 + \code{dfflibmap} + ABC \code{stime}”判定，并给出 \code{synth} 前端的读数；若最终采用其他 STA 工具，延时的绝对值会不同，但两者都是同一 liberty 下的路径延时，相对比较一致。
+\item case1/case4 原设计在官方激励下存在零宽毛刺事件，课程检查器逐事件比对，任何结构性改写都无法通过；case6 原设计显式赋 X，重综合会把 X 当作无关项消去。这三个用例的收益只能来自保持事件结构与 X 语义的 RTL 级改写。
 \item 开发阶段使用本地复刻的用例（保留在 \code{cases/reconstructed/} 供自检）；官方用例发布后直接放入 \code{cases/public/} 重跑，独立复核保留课程检查器与原版综合命令。
 \item 课程最终的等价检查方式未知。我们以“与 demo 检查器同语义”为准，并做了更严格的复位前检查；宽松档可能被严格逐事件检查器拒绝，因此只作兜底；有界检查与仿真不是完整证明，报告中如实标注证据强度。
 \item 仍有 3 个公开用例未找到合格收益。后续可探索更广的算术模式、事件语义保持与更强时序证明；不能据本次搜索认定原设计已最优。

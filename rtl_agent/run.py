@@ -75,8 +75,9 @@ def default_case_name(rtl):
 
 
 def run_one(cfg, rtl, outdir, top, budget, keep, resynth="full", allow_mem=False, allow_relaxed=True,
-            accept="bounded", tbs=(), arithmetic=True, call_limit=None, course_guard=True):
+            accept="bounded", tbs=(), arithmetic=True, call_limit=None, course_guard=True, metric="full"):
     b = dict(BUDGETS[budget])
+    b["metric"] = metric
     b["resynth"] = resynth
     b["allow_mem"] = allow_mem
     b["allow_relaxed"] = allow_relaxed
@@ -90,7 +91,8 @@ def run_one(cfg, rtl, outdir, top, budget, keep, resynth="full", allow_mem=False
     if st.final:
         b, f = st.base, st.final.synth
         log(f"DONE {st.top}: area {b.area:.2f} -> {f.area:.2f} ({(f.area / b.area - 1) * 100:+.1f}%), "
-            f"ltp {b.ltp} -> {f.ltp}; tokens {u['total_tokens']}; {st.elapsed():.0f}s", "run")
+            f"delay {b.delay:.1f} -> {f.delay:.1f} ({(f.delay / max(b.delay, 1e-9) - 1) * 100:+.1f}%), "
+            f"depth {b.depth} -> {f.depth}; tokens {u['total_tokens']}; {st.elapsed():.0f}s", "run")
     else:
         log(f"DONE {st.top}: no verified improvement ({st.error or st.stop_reason}); "
             f"tokens {u['total_tokens']}; {st.elapsed():.0f}s", "run")
@@ -132,8 +134,9 @@ def failure_result(rtl, outdir, exc):
     """Persist a case failure so a batch can continue and reports remain consumable."""
     message = f"{type(exc).__name__}: {exc}"
     d = {"input": os.path.abspath(rtl), "top": None, "kind": None, "status": "error",
-         "error": message, "tier": None, "baseline": {"area": None, "ltp": None},
-         "optimized": {"area": None, "ltp": None, "candidate": None},
+         "error": message, "tier": None,
+         "baseline": {"area": None, "delay": None, "depth": None, "ltp": None},
+         "optimized": {"area": None, "delay": None, "depth": None, "ltp": None, "candidate": None},
          "verification": None, "candidates": [], "runtime_s": None,
          "usage": {"total_tokens": None, "calls": None}}
     write_json(os.path.join(outdir, "result.json"), d)
@@ -182,6 +185,11 @@ def main():
     ap.add_argument("--flat-metric-only", dest="course_guard", action="store_false",
                     help="hierarchical designs: judge candidates on the flattened metric only (default also "
                          "rejects candidates that regress the unflattened course-script reading)")
+    ap.add_argument("--metric", choices=["full", "demo"], default=os.environ.get("RTL_AGENT_METRIC", "full"),
+                    help="full (default; the course's final evaluation): total area incl. flip-flops after "
+                         "dfflibmap must drop and the longest-path delay (ABC stime, ps) must not grow under the "
+                         "run_demo.sh front end; gains that also hold under `synth -flatten` rank first. "
+                         "demo: run_demo.sh's combinational area + ltp")
     ap.add_argument("--allow-mem", action="store_true",
                     help="accept candidates that infer extra memories (their logic is not counted by the "
                          "course script; off by default because it is not a real saving)")
@@ -224,7 +232,7 @@ def main():
         try:
             st = run_one(cfg, args.rtl, out, args.top, args.budget, args.keep_work, args.resynth,
                          args.allow_mem, args.allow_relaxed, args.accept,
-                         args.tb, args.arithmetic, args.max_calls, args.course_guard)
+                         args.tb, args.arithmetic, args.max_calls, args.course_guard, args.metric)
         except (OSError, ValueError, RuntimeError) as exc:
             failure_result(args.rtl, out, exc)
             return 1
@@ -239,12 +247,12 @@ def main():
             try:
                 st = run_one(cfg, f, case_out, None, args.budget, args.keep_work, args.resynth,
                              args.allow_mem, args.allow_relaxed, args.accept,
-                         args.tb, args.arithmetic, args.max_calls, args.course_guard)
+                             args.tb, args.arithmetic, args.max_calls, args.course_guard, args.metric)
             except (OSError, ValueError, RuntimeError) as exc:
                 failed = True
                 error = failure_result(f, case_out, exc)
-                rows.append({"case": name, "top": None, "base_area": None, "base_ltp": None,
-                             "opt_area": None, "opt_ltp": None, "tokens": None, "calls": None,
+                rows.append({"case": name, "top": None, "base_area": None, "base_delay": None,
+                             "opt_area": None, "opt_delay": None, "tokens": None, "calls": None,
                              "seconds": None, "status": "error", "error": error, "evidence": ""})
                 continue
             failed |= bool(st.error)
@@ -252,20 +260,25 @@ def main():
             fin = st.final.synth if st.final else b
             u = st.usage.to_dict()
             rows.append({"case": name, "top": st.top, "base_area": b.area if b else None,
-                         "base_ltp": b.ltp if b else None, "opt_area": fin.area if fin else None,
-                         "opt_ltp": fin.ltp if fin else None, "tokens": u["total_tokens"],
+                         "base_delay": b.delay if b else None, "opt_area": fin.area if fin else None,
+                         "opt_delay": fin.delay if fin else None,
+                         "base_depth": b.depth if b else None, "opt_depth": fin.depth if fin else None,
+                         "tokens": u["total_tokens"],
                          "calls": u["calls"], "seconds": round(st.elapsed(), 1),
                          "status": "optimized" if st.final else ("error" if st.error else "no-gain"),
                          "error": st.error, "tier": st.final_tier,
                          "evidence": st.final_verify.evidence() if st.final_verify else ""})
         L = ["# Batch summary", "", f"total wall time {time.time() - t0:.0f}s", "",
-             "| case | area base | area opt | d_area | ltp base | ltp opt | tokens | calls | time(s) | status |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+             f"metric: {args.metric}", "",
+             "| case | area base | area opt | d_area | delay base | delay opt | d_delay | tokens | calls | time(s) | status |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for r in rows:
             da = (f"{(r['opt_area'] / r['base_area'] - 1) * 100:+.1f}%"
                   if r["base_area"] and r["opt_area"] is not None else "n/a")
-            L.append(f"| {r['case']} | {r['base_area']} | {r['opt_area']} | {da} | {r['base_ltp']} | "
-                     f"{r['opt_ltp']} | {r['tokens']} | {r['calls']} | {r['seconds']} | {r['status']} |")
+            dd = (f"{(r['opt_delay'] / r['base_delay'] - 1) * 100:+.1f}%"
+                  if r["base_delay"] and r["opt_delay"] is not None else "n/a")
+            L.append(f"| {r['case']} | {r['base_area']} | {r['opt_area']} | {da} | {r['base_delay']} | "
+                     f"{r['opt_delay']} | {dd} | {r['tokens']} | {r['calls']} | {r['seconds']} | {r['status']} |")
         write_text(os.path.join(out_root, "summary.md"), "\n".join(L) + "\n")
         write_json(os.path.join(out_root, "summary.json"), rows)
         print("\n".join(L))

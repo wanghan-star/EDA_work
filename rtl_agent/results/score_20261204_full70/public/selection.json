@@ -1,0 +1,230 @@
+{
+  "selection_rule": "accepted output, strict tier, gain under both front ends (full metric), course score 0.5*A/A0 + 0.3*D/D0, tokens, runtime",
+  "cost_note": "Winner runtime/tokens remain unchanged. Observed search costs include all supplied records; historical merged snapshots may omit earlier attempts. Runtime sums are case elapsed-time sums, not parallel wall time.",
+  "cases": [
+    {
+      "case": "case1",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case1/result.json",
+      "output_sha256": "dbfdb5cbbbd3f15709ef5918308c5400839cedf66f3bcb97af48f9b0de986571",
+      "observed_search_tokens": 57990,
+      "observed_search_runtime_s": 215.6,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case1/result.json",
+          "result_sha256": "ecb50a7079634cf6b21c43a8bdbeaf7bc5a7ba2650895f5c0eb080beab1a36a2",
+          "tokens": 29750,
+          "runtime_s": 103.5,
+          "status": "no-gain",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case1/result.json",
+          "result_sha256": "0e34a4b54388b11317aea95a0f32b4c2594a13ccaf69f4e32e5b0c0db3a113bf",
+          "tokens": 28240,
+          "runtime_s": 112.1,
+          "status": "no-gain",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case2",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case2/result.json",
+      "output_sha256": "1d42362b0d09e1fc16e12aab9dfee39583fb9af141fc363710e35c959cc16873",
+      "observed_search_tokens": 26798,
+      "observed_search_runtime_s": 148.6,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case2/result.json",
+          "result_sha256": "d0a8820c57d3d3b73fa1ea1f0aae5644429d1800e7ee4c10adb6a59baad1c2a4",
+          "tokens": 13382,
+          "runtime_s": 73.5,
+          "status": "no-gain",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case2/result.json",
+          "result_sha256": "cf9b95c9dc1a7b3806879b667d9fd29d221359d8e450361757a36b55a24df5d4",
+          "tokens": 13416,
+          "runtime_s": 75.1,
+          "status": "no-gain",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case3",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case3/result.json",
+      "output_sha256": "801cead7a0a25bda199e0d3a48c08b9ac0e68c1d4cd4cbaf516855c39eb33814",
+      "observed_search_tokens": 28052,
+      "observed_search_runtime_s": 310.5,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case3/result.json",
+          "result_sha256": "8e291b5484eb064db53d8fa756be1b3edbac97f9480f3ac0ce9b7da7adc54b55",
+          "tokens": 16869,
+          "runtime_s": 145.2,
+          "status": "no-gain",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case3/result.json",
+          "result_sha256": "b6e417bde9efc181cc2800f711652bc04257100a4266bf5c9f1335cda536cab0",
+          "tokens": 11183,
+          "runtime_s": 165.3,
+          "status": "optimized",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case4",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case4/result.json",
+      "output_sha256": "29234fb08eb361ace4da727583d7b5f4bed2d1a164fdff4811f3657da0a3ed84",
+      "observed_search_tokens": 56400,
+      "observed_search_runtime_s": 529.7,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case4/result.json",
+          "result_sha256": "c81abe177062c0e7ac056fd05605f72f0afa75e090b518e5eb742a86de26715d",
+          "tokens": 35151,
+          "runtime_s": 294.7,
+          "status": "no-gain",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case4/result.json",
+          "result_sha256": "59e6434d80f490870004de29f8ef90de7d5a142e4e6c6eaf7d8e6da9726479e3",
+          "tokens": 21249,
+          "runtime_s": 235.0,
+          "status": "no-gain",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case5",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case5/result.json",
+      "output_sha256": "67067237d33fa00128ceb7f60c3139cc1daae46d5c4af1d3e0ba140e63846fa2",
+      "observed_search_tokens": 43611,
+      "observed_search_runtime_s": 191.4,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case5/result.json",
+          "result_sha256": "bfc0c7f2dc7c8adf8ba28ae0d28097552ee22c3bd70fc6ed31c44bc123417331",
+          "tokens": 19077,
+          "runtime_s": 90.6,
+          "status": "no-gain",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case5/result.json",
+          "result_sha256": "209064d6f8ea7ce6bf25cd244bf061c03e2fedfeecbb2c5be0ca9ca82eddd830",
+          "tokens": 24534,
+          "runtime_s": 100.8,
+          "status": "no-gain",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case6",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case6/result.json",
+      "output_sha256": "7598b08e81150c48899a9fab845c409f3698c8aa72289117a930c670e2bbb632",
+      "observed_search_tokens": 35429,
+      "observed_search_runtime_s": 825.4,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case6/result.json",
+          "result_sha256": "a55baf85cdce9c11dcef814295642ef936e6e7fc9c10ad1b7aae02de8298057a",
+          "tokens": 14921,
+          "runtime_s": 448.4,
+          "status": "optimized",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case6/result.json",
+          "result_sha256": "df2da027196358761f2b3dcb7d81a178e5b7a13cdaac05425c78566ad32c7ec2",
+          "tokens": 20508,
+          "runtime_s": 377.0,
+          "status": "optimized",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case7",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case7/result.json",
+      "output_sha256": "83fca86a2fe01e75b295905d76e7c78dbc1a0ccbf34469652e2825d72342583f",
+      "observed_search_tokens": 53576,
+      "observed_search_runtime_s": 569.2,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case7/result.json",
+          "result_sha256": "0b36cab967b7ff31d5fc0e51e8a3203d71ea25817431d432383bb61e3ac77a70",
+          "tokens": 20881,
+          "runtime_s": 270.9,
+          "status": "optimized",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case7/result.json",
+          "result_sha256": "82c7bf879186cc4d00419f7c0ca4fb2cf9d726c9ab6c723ffce026ad38b6f484",
+          "tokens": 32695,
+          "runtime_s": 298.3,
+          "status": "optimized",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    },
+    {
+      "case": "case8",
+      "selected_source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case8/result.json",
+      "output_sha256": "b35eca2cc1a8b808f799879cb00fe605f012e1f16342b77d274bf042acea2428",
+      "observed_search_tokens": 78296,
+      "observed_search_runtime_s": 977.9,
+      "search_costs_complete": true,
+      "runs": [
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm2/case8/result.json",
+          "result_sha256": "1c93ad227eea979143731a9671bcfdd56f1897a412f7d9910a1a493e6902bb0b",
+          "tokens": 29568,
+          "runtime_s": 526.4,
+          "status": "optimized",
+          "selected": true,
+          "earlier_search_costs_incomplete": false
+        },
+        {
+          "source": "/f/Projects/EDA_work/rtl_agent/runs/full70_llm3/case8/result.json",
+          "result_sha256": "a62be6048a285df617a08da9147d23d131725a88ed89af08ce8088d1200d31f6",
+          "tokens": 48728,
+          "runtime_s": 451.5,
+          "status": "optimized",
+          "selected": false,
+          "earlier_search_costs_incomplete": false
+        }
+      ]
+    }
+  ]
+}
