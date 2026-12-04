@@ -45,6 +45,33 @@ def _resolve_bin(name, value):
     return found or (value or name)
 
 
+def local_copy(path):
+    """Content-addressed copy of the liberty file in the local temp directory.
+
+    Yosys reads liberty files with many tiny reads: from a network/FUSE mount (e.g. a Windows drive
+    over sshfs or WSL's /mnt) one `read_liberty` took 8.7 s instead of 0.5 s, and every synthesis run
+    reads it.  Falls back to the original path if it cannot be copied."""
+    import hashlib
+    import tempfile
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return path
+    target = os.path.join(tempfile.gettempdir(), "rtl_agent_lib",
+                          hashlib.sha256(data).hexdigest()[:16] + "_" + os.path.basename(path))
+    try:
+        if not os.path.isfile(target) or os.path.getsize(target) != len(data):
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            tmp = f"{target}.{os.getpid()}.tmp"
+            with open(tmp, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp, target)
+        return target
+    except OSError:
+        return path
+
+
 class Config:
     def __init__(self, env_file=None, tools_file=None, overrides=None):
         overrides = overrides or {}
@@ -60,7 +87,8 @@ class Config:
                                                             "NangateOpenCellLibrary_typical.lib"))
         if not os.path.isabs(lib):
             lib = os.path.normpath(os.path.join(ROOT, lib))
-        self.lib_file = lib
+        self.lib_source = lib
+        self.lib_file = local_copy(lib)
 
         base = _pick("LLM_BASE_URL", files, default="https://api.deepseek.com",
                      aliases=("DEEPSEEK_BASE_URL", "OPENAI_BASE_URL"))

@@ -1,0 +1,3349 @@
+{
+  "top": "LIFObuffer",
+  "input": "/f/Projects/EDA_work/rtl_agent/cases/public/case6/rtl.v",
+  "kind": "sequential",
+  "status": "optimized",
+  "tier": "strict",
+  "policy": {
+    "accept": "bounded",
+    "allow_relaxed": true
+  },
+  "error": "",
+  "metric": "full",
+  "baseline": {
+    "area": 229.558,
+    "delay": 229.41,
+    "depth": 5,
+    "seq_area": 108.528,
+    "ltp": 28,
+    "synth_flow": {
+      "area": 227.962,
+      "delay": 288.71,
+      "depth": 5,
+      "seq_area": 113.05
+    },
+    "course_area": 111.986,
+    "course_ltp": 16,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 6,
+      "AOI211_X1": 1,
+      "AOI21_X1": 8,
+      "AOI22_X1": 8,
+      "DFF_X1": 24,
+      "INV_X1": 23,
+      "NAND2_X1": 18,
+      "NAND3_X1": 4,
+      "NOR2_X1": 11,
+      "NOR3_X1": 3,
+      "OAI211_X1": 3,
+      "OAI21_X1": 19,
+      "OAI22_X1": 16,
+      "OR2_X1": 1,
+      "OR4_X1": 1,
+      "XNOR2_X1": 1,
+      "XOR2_X1": 1
+    }
+  },
+  "optimized": {
+    "area": 226.366,
+    "delay": 217.7,
+    "depth": 5,
+    "seq_area": 108.528,
+    "ltp": 30,
+    "synth_flow": {
+      "area": 223.706,
+      "delay": 267.66,
+      "depth": 5,
+      "seq_area": 113.05
+    },
+    "course_area": 112.784,
+    "course_ltp": 16,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 5,
+      "AOI211_X1": 3,
+      "AOI21_X1": 11,
+      "AOI221_X1": 1,
+      "AOI22_X1": 7,
+      "DFF_X1": 24,
+      "INV_X1": 18,
+      "NAND2_X1": 20,
+      "NAND3_X1": 5,
+      "NOR2_X1": 12,
+      "NOR3_X1": 2,
+      "OAI211_X1": 2,
+      "OAI21_X1": 20,
+      "OAI22_X1": 9,
+      "OAI33_X1": 1,
+      "OR2_X1": 1,
+      "OR3_X1": 1,
+      "XNOR2_X1": 1,
+      "XOR2_X1": 1
+    },
+    "candidate": "c01"
+  },
+  "verification": {
+    "ok": true,
+    "relaxed": false,
+    "stage": "done",
+    "message": "",
+    "mismatch": null,
+    "evidence": "sim: 15000 vectors/cycles strict-VCD PASS; course stimuli PASS: case6_tb.v; formal: bounded PASS, 30 cycles",
+    "sim": {
+      "ok": true,
+      "relaxed_ok": false,
+      "course_passed": [
+        "course-tb:case6_tb.v"
+      ],
+      "error": "",
+      "mismatch": null,
+      "bad_outputs": [],
+      "n_vectors": 15000,
+      "seconds": 0.52
+    },
+    "formal": {
+      "kind": "seq",
+      "status": "bounded",
+      "depth": 30,
+      "message": "no counter-example within 30 cycles (induction inconclusive)",
+      "seconds": 221.21,
+      "trace_len": 0
+    },
+    "seconds": 222.76
+  },
+  "usage": {
+    "calls": 7,
+    "logical_calls": 7,
+    "prompt_tokens": 14366,
+    "completion_tokens": 6142,
+    "reasoning_tokens": 0,
+    "cached_tokens": 11392,
+    "total_tokens": 20508,
+    "llm_seconds": 70.4
+  },
+  "runtime_s": 377.0,
+  "stop_reason": "no further gain",
+  "graph_trace": [
+    [
+      "setup",
+      15.72
+    ],
+    [
+      "arithmetic",
+      0.0
+    ],
+    [
+      "evaluate_arithmetic",
+      0.0
+    ],
+    [
+      "generate",
+      12.33
+    ],
+    [
+      "evaluate",
+      43.9
+    ],
+    [
+      "refine",
+      10.57
+    ],
+    [
+      "evaluate_refine",
+      3.21
+    ],
+    [
+      "repair",
+      12.47
+    ],
+    [
+      "evaluate",
+      13.14
+    ],
+    [
+      "refine",
+      6.79
+    ],
+    [
+      "evaluate_refine",
+      0.96
+    ],
+    [
+      "resynth",
+      20.68
+    ],
+    [
+      "evaluate_resynth",
+      12.45
+    ],
+    [
+      "finalize",
+      0.0
+    ]
+  ],
+  "candidates": [
+    {
+      "id": "c01",
+      "origin": "init:conservative",
+      "parent": null,
+      "depth": 0,
+      "strategy": "conservative",
+      "status": "verified",
+      "problem": "",
+      "plan": "- Keep the exact blocking-assignment control structure and branch order; do not touch dataOut assignment statements.\n- Replace the 4-entry stack_mem array + SP with the same array but keep SP 3 bits (needed for SP[2] and indexing); no narrowing possible without changing behaviour.\n- Remove the dead `if (EN==0)` empty branch and the unreachable `else` on Rst (Rst is 1-bit, so `Rst==0` covers the rest) — pure structural cleanup, no behaviour change.\n- Compute FULL/EMPTY from SP with shared comparators (SP==0, SP[2]) instead of recomputing after each SP update; assign them once per branch to avoid duplicate operators.\n- Keep stack_mem as-is (its 16 bits are real state); no register removal is provably safe.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 226.366,
+        "delay": 217.7,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 30,
+        "cells": {
+          "AND2_X1": 5,
+          "AOI211_X1": 3,
+          "AOI21_X1": 11,
+          "AOI221_X1": 1,
+          "AOI22_X1": 7,
+          "DFF_X1": 24,
+          "INV_X1": 18,
+          "NAND2_X1": 20,
+          "NAND3_X1": 5,
+          "NOR2_X1": 12,
+          "NOR3_X1": 2,
+          "OAI211_X1": 2,
+          "OAI21_X1": 20,
+          "OAI22_X1": 9,
+          "OAI33_X1": 1,
+          "OR2_X1": 1,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$1968"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.06,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 223.706,
+          "delay": 267.66,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 6,
+            "AND3_X1": 4,
+            "AOI211_X1": 1,
+            "AOI21_X1": 7,
+            "AOI221_X1": 1,
+            "AOI222_X1": 4,
+            "AOI22_X1": 1,
+            "DFF_X1": 25,
+            "INV_X1": 8,
+            "MUX2_X1": 17,
+            "NAND2_X1": 14,
+            "NOR2_X1": 7,
+            "NOR3_X1": 3,
+            "OAI211_X1": 2,
+            "OAI21_X1": 9,
+            "OAI221_X1": 1,
+            "OAI22_X1": 3,
+            "OR2_X1": 2,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[2]",
+            "$auto$rtlil.cc:3492:MuxGate$1277"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.06,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case6_tb.v; formal: bounded PASS, 10 cycles",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case6_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.79
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "bounded",
+          "depth": 10,
+          "message": "no counter-example within 10 cycles (induction inconclusive)",
+          "seconds": 36.63,
+          "trace_len": 0
+        },
+        "seconds": 39.4
+      }
+    },
+    {
+      "id": "c02",
+      "origin": "init:sequential",
+      "parent": null,
+      "depth": 0,
+      "strategy": "sequential",
+      "status": "no-gain",
+      "problem": "[metrics] area 229.6, delay 229.4 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "- SP is 3 bits but only ever 0..4; keep 3 bits (needed for SP[2] and SP-1 underflow to 7? No: push only when FULL=0 i.e. SP!=0, so SP-1 stays 0..3; pop only when EMPTY=0 i.e. SP[2]=0, so SP+1 stays 0..4). So SP ∈ 0..4, 3 bits required.\n- stack_mem: 16 bits, all observable via dataOut on pop. Keep.\n- dataOut: 4 bits, keep.\n- EMPTY/FULL: derivable from SP combinationally, but they are registered outputs with specific timing (updated same cycle as SP). Keep as FFs but note EMPTY = SP[2] and FULL = (SP==0) after update — can compute from next SP instead of storing? They must be registered, so keep 1 bit each but drive from next-SP logic.\n- Merge: EMPTY_next = SP_next[2], FULL_next = (SP_next==0). Compute SP_next once, share.\n- Keep dataOut procedural assignment style (default x, override on pop).",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 229.558,
+        "delay": 229.41,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 28,
+        "cells": {
+          "AND2_X1": 6,
+          "AOI211_X1": 1,
+          "AOI21_X1": 8,
+          "AOI22_X1": 8,
+          "DFF_X1": 24,
+          "INV_X1": 23,
+          "NAND2_X1": 18,
+          "NAND3_X1": 4,
+          "NOR2_X1": 11,
+          "NOR3_X1": 3,
+          "OAI211_X1": 3,
+          "OAI21_X1": 19,
+          "OAI22_X1": 16,
+          "OR2_X1": 1,
+          "OR4_X1": 1,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$2292"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.3,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 227.962,
+          "delay": 288.71,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 7,
+            "AND3_X1": 4,
+            "AOI211_X1": 3,
+            "AOI21_X1": 7,
+            "AOI222_X1": 4,
+            "DFF_X1": 25,
+            "INV_X1": 11,
+            "MUX2_X1": 18,
+            "NAND2_X1": 8,
+            "NAND3_X1": 2,
+            "NOR2_X1": 8,
+            "NOR3_X1": 4,
+            "OAI211_X1": 3,
+            "OAI21_X1": 6,
+            "OAI221_X1": 1,
+            "OAI22_X1": 4,
+            "OR2_X1": 3,
+            "XNOR2_X1": 1,
+            "XOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$1540"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.3,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c03",
+      "origin": "init:storage",
+      "parent": null,
+      "depth": 0,
+      "strategy": "storage",
+      "status": "no-gain",
+      "problem": "[metrics] area 229.6, delay 229.4 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "- Keep SP 3 bits (needed to distinguish 0..4 and detect SP[2]).\n- stack_mem: 4x4 registers; replace with shift-register stack is complex; instead keep memory but note SP addressing. Keep as-is structurally but reduce redundant FULL/EMPTY recomputation logic (they are just SP functions).\n- Derive FULL/EMPTY combinationally from SP as registers updated with SP: FULL<= (SP==0), EMPTY<=SP[2] — but original updates FULL/EMPTY only on push/pop/reset, holding otherwise. Since SP holds too, deriving from SP is equivalent.\n- Simplify: stack_mem only needs to store 4 entries addressed by SP; keep 16 bits.\n- dataOut register: only loaded on pop (with stack_mem[SP]) or reset(0) or set to x on Rst=0. Keep as register.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 229.558,
+        "delay": 229.41,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 28,
+        "cells": {
+          "AND2_X1": 6,
+          "AOI211_X1": 1,
+          "AOI21_X1": 8,
+          "AOI22_X1": 8,
+          "DFF_X1": 24,
+          "INV_X1": 23,
+          "NAND2_X1": 18,
+          "NAND3_X1": 4,
+          "NOR2_X1": 11,
+          "NOR3_X1": 3,
+          "OAI211_X1": 3,
+          "OAI21_X1": 19,
+          "OAI22_X1": 16,
+          "OR2_X1": 1,
+          "OR4_X1": 1,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$2292"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.52,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 227.962,
+          "delay": 288.71,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 7,
+            "AND3_X1": 4,
+            "AOI211_X1": 3,
+            "AOI21_X1": 7,
+            "AOI222_X1": 4,
+            "DFF_X1": 25,
+            "INV_X1": 11,
+            "MUX2_X1": 18,
+            "NAND2_X1": 8,
+            "NAND3_X1": 2,
+            "NOR2_X1": 8,
+            "NOR3_X1": 4,
+            "OAI211_X1": 3,
+            "OAI21_X1": 6,
+            "OAI221_X1": 1,
+            "OAI22_X1": 4,
+            "OR2_X1": 3,
+            "XNOR2_X1": 1,
+            "XOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$1540"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.52,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c04",
+      "origin": "init:datapath",
+      "parent": null,
+      "depth": 0,
+      "strategy": "datapath",
+      "status": "no-gain",
+      "problem": "[metrics] area 239.9, delay 276.0 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "- SP only ever takes values 0..4; keep 3 bits but note SP==4 is the only \"empty\" state and SP[2] is exactly (SP>=4) i.e. EMPTY. So EMPTY = SP[2] is computed combinationally, drop the EMPTY register (1 FF saved) and FULL register (1 FF) — both are pure functions of SP: FULL = (SP==0), EMPTY = SP[2].\n- But original FULL/EMPTY are registered outputs that hold across EN=0 cycles and during reset — however they are always recomputed from SP on every enabled non-reset cycle, and SP is stable when EN=0, so FULL/EMPTY as combinational functions of SP are cycle-exact. Only exception: reset cycle sets EMPTY=1 (SP=4 → SP[2]=1 ✓) and leaves FULL unchanged (FULL=old SP==0; after reset SP=4 → FULL would become 0). To be exact, keep FULL registered (1 FF) OR fold: on reset FULL is not assigned, so it keeps its old value while SP becomes 4 → cannot be combinational. Keep FULL as a register.\n- dataOut: registered, single 4-bit reg, keep assignment statements.\n- stack_mem: 4x4 = 16 FF, keep (needed). Replace the 0-write on pop with same write; keep.\n- Replace SP+1/SP-1 with one adder: SP ± 1 via {2'b0,dec} + {2'b0,inc} - ... use SP + (inc) + (~dec + 1) → single incrementer with carry-in selection: SP_next = SP + {1'b0, RW} - {1'b0, ~RW & ~FULL} ... simpler: push dec, pop inc, mutually exclusive, so SP_next = SP + inc - dec with inc=pop, dec=push; combine as SP + inc + (~dec) + 1's complement trick: SP + {2'b0, inc} + {2'b0, ~dec} + dec? Use SP + inc - dec = SP + inc + (~dec) + 1, with a single add when inc/dec known.\n- Compute FULL/EMPTY from SP_next after the update, matching the post-update recompute in the original.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 239.932,
+        "delay": 275.97,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 29,
+        "cells": {
+          "AND2_X1": 2,
+          "AND3_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 2,
+          "AOI221_X1": 2,
+          "AOI22_X1": 6,
+          "DFF_X1": 24,
+          "INV_X1": 16,
+          "NAND2_X1": 21,
+          "NAND3_X1": 1,
+          "NAND4_X1": 1,
+          "NOR2_X1": 10,
+          "NOR3_X1": 8,
+          "NOR4_X1": 3,
+          "OAI211_X1": 5,
+          "OAI21_X1": 30,
+          "OAI221_X1": 7,
+          "OR2_X1": 5,
+          "OR3_X1": 4,
+          "OR4_X1": 1,
+          "XNOR2_X1": 2
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$1587"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.07,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 229.824,
+          "delay": 348.69,
+          "depth": 6,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 29,
+          "cells": {
+            "AND2_X1": 2,
+            "AND3_X1": 4,
+            "AOI211_X1": 2,
+            "AOI21_X1": 5,
+            "AOI221_X1": 4,
+            "AOI22_X1": 4,
+            "DFF_X1": 25,
+            "INV_X1": 10,
+            "MUX2_X1": 18,
+            "NAND2_X1": 12,
+            "NAND3_X1": 3,
+            "NAND4_X1": 2,
+            "NOR2_X1": 8,
+            "NOR3_X1": 1,
+            "NOR4_X1": 1,
+            "OAI21_X1": 10,
+            "OAI221_X1": 2,
+            "OAI22_X1": 2,
+            "OR2_X1": 1,
+            "OR3_X1": 2,
+            "OR4_X1": 1,
+            "XNOR2_X1": 1,
+            "XOR2_X1": 2
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\RW",
+            "$auto$rtlil.cc:3492:MuxGate$1496"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.07,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c05",
+      "origin": "refine#1(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "refine",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 18 (t=185000ps, reset_first)] output `EMPTY`: expected 0, got 1.\nInputs: dataIn=3, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: EMPTY=0, FULL=0.\nYour outputs: EMPTY=1, FULL=0.\nAnother failing case cycle 40: inputs dataIn=5, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut=7; yours EMPTY=1, FULL=0, dataOut=7.\nAnother failing case cycle 58: inputs dataIn=3, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=1, dataOut='bx.\n(Sequential design: the difference may come from state built up in earlier cycles.)",
+      "plan": "- Keep SP 3 bits (0..4) but note FULL/EMPTY are just registered decodes of SP; compute them from the *new* SP with a one-cycle shift is not allowed, so keep them as registered values but derive both from a single shared decode of old SP (one comparator, not two).\n- Replace `SP - 1` and `SP + 1` with a single adder: SP_next = SP + (RW ? 1 : -1) using {2'b0,~RW} style carry-in, sharing one 3-bit adder.\n- FULL = (SP==0) and EMPTY = SP[2]: share the SP==0 test; EMPTY is a bit select (free).\n- Keep the reset branch writing mem=0 and FULL untouched, and keep dataOut x-assignments, preserving X semantics and the if/else structure.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 226.1,
+        "delay": 217.54,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 30,
+        "cells": {
+          "AND2_X1": 4,
+          "AOI211_X1": 3,
+          "AOI21_X1": 11,
+          "AOI221_X1": 2,
+          "AOI22_X1": 6,
+          "DFF_X1": 24,
+          "INV_X1": 19,
+          "NAND2_X1": 20,
+          "NAND3_X1": 5,
+          "NOR2_X1": 12,
+          "NOR3_X1": 2,
+          "OAI211_X1": 2,
+          "OAI21_X1": 20,
+          "OAI22_X1": 9,
+          "OAI33_X1": 1,
+          "OR2_X1": 1,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$1418"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.03,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 223.706,
+          "delay": 267.66,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 6,
+            "AND3_X1": 4,
+            "AOI211_X1": 1,
+            "AOI21_X1": 7,
+            "AOI221_X1": 1,
+            "AOI222_X1": 4,
+            "AOI22_X1": 1,
+            "DFF_X1": 25,
+            "INV_X1": 8,
+            "MUX2_X1": 17,
+            "NAND2_X1": 14,
+            "NOR2_X1": 7,
+            "NOR3_X1": 3,
+            "OAI211_X1": 2,
+            "OAI21_X1": 9,
+            "OAI221_X1": 1,
+            "OAI22_X1": 3,
+            "OR2_X1": 2,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[2]",
+            "$auto$rtlil.cc:3492:MuxGate$1276"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.03,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['EMPTY', 'FULL']",
+        "mismatch": {
+          "kind": "value",
+          "time": 185000,
+          "signal": "EMPTY",
+          "gold": "0",
+          "opt": "1",
+          "inputs": {
+            "dataIn": "11",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "11",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "EMPTY": "0",
+            "FULL": "0"
+          },
+          "outputs_opt": {
+            "EMPTY": "1",
+            "FULL": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 18,
+          "more": [
+            {
+              "time": 405000,
+              "inputs": {
+                "dataIn": "101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "111"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "111"
+              },
+              "cycle": 40
+            },
+            {
+              "time": 585000,
+              "inputs": {
+                "dataIn": "11",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "1",
+                "dataOut": "x"
+              },
+              "cycle": 58
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 185000,
+            "signal": "EMPTY",
+            "gold": "0",
+            "opt": "1",
+            "inputs": {
+              "dataIn": "11",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "11",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "EMPTY": "0",
+              "FULL": "0"
+            },
+            "outputs_opt": {
+              "EMPTY": "1",
+              "FULL": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 18,
+            "more": [
+              {
+                "time": 405000,
+                "inputs": {
+                  "dataIn": "101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "111"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "111"
+                },
+                "cycle": 40
+              },
+              {
+                "time": 585000,
+                "inputs": {
+                  "dataIn": "11",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "1",
+                  "dataOut": "x"
+                },
+                "cycle": 58
+              }
+            ]
+          },
+          "bad_outputs": [
+            "EMPTY",
+            "FULL"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.11
+        },
+        "formal": null,
+        "seconds": 1.01
+      }
+    },
+    {
+      "id": "c06",
+      "origin": "repair(c05)",
+      "parent": "c05",
+      "depth": 1,
+      "strategy": "refine",
+      "status": "fail-formal",
+      "problem": "[formal] formal evidence not accepted under --accept bounded: unconfirmed-cex (2-valued counter-example not reproducible in 4-state simulation (X semantics))",
+      "plan": "- In both branches, set FULL = is_zero and EMPTY = SP[2] (old SP), matching the original's recomputation from the unchanged SP.\n- Keep the shared adder (SP_dec/SP_inc) for SP only.\n- dataOut and mem writes unchanged.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 222.908,
+        "delay": 266.16,
+        "depth": 5,
+        "seq_area": 108.528,
+        "hier_area": null,
+        "ltp": 30,
+        "cells": {
+          "AND2_X1": 3,
+          "AOI21_X1": 6,
+          "AOI221_X1": 2,
+          "AOI22_X1": 6,
+          "DFF_X1": 24,
+          "INV_X1": 18,
+          "MUX2_X1": 3,
+          "NAND2_X1": 21,
+          "NAND3_X1": 3,
+          "NAND4_X1": 1,
+          "NOR2_X1": 7,
+          "NOR3_X1": 2,
+          "NOR4_X1": 1,
+          "OAI211_X1": 1,
+          "OAI21_X1": 20,
+          "OAI22_X1": 11,
+          "OAI33_X1": 2,
+          "OR2_X1": 1,
+          "OR3_X1": 1,
+          "OR4_X1": 1,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 24,
+        "ltp_path": [
+          "$auto$dfflibmap.cc:480:dfflibmap$1424",
+          "$auto$rtlil.cc:3492:MuxGate$1391"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 1.74,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 230.888,
+          "delay": 328.7,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 4,
+            "AND3_X1": 4,
+            "AOI211_X1": 2,
+            "AOI21_X1": 4,
+            "AOI221_X1": 2,
+            "AOI222_X1": 3,
+            "DFF_X1": 25,
+            "INV_X1": 15,
+            "MUX2_X1": 15,
+            "NAND2_X1": 9,
+            "NAND3_X1": 6,
+            "NOR2_X1": 9,
+            "NOR3_X1": 2,
+            "OAI211_X1": 3,
+            "OAI21_X1": 7,
+            "OAI221_X1": 1,
+            "OAI22_X1": 8,
+            "OAI33_X1": 1,
+            "OR2_X1": 4,
+            "XNOR2_X1": 2
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[2]",
+            "$auto$rtlil.cc:3492:MuxGate$1285"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 1.74,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "formal",
+        "message": "formal evidence not accepted under --accept bounded: unconfirmed-cex (2-valued counter-example not reproducible in 4-state simulation (X semantics))",
+        "mismatch": null,
+        "evidence": "sim: 4500 vectors/cycles strict-VCD PASS; course stimuli PASS: case6_tb.v; formal: unconfirmed-cex (2-valued counter-example not reproducible in 4-state simulation (X semantics))",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case6_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 4500,
+          "seconds": 0.66
+        },
+        "formal": {
+          "kind": "seq",
+          "status": "unconfirmed-cex",
+          "depth": 4,
+          "message": "2-valued counter-example not reproducible in 4-state simulation (X semantics)",
+          "seconds": 7.57,
+          "trace_len": 6
+        },
+        "seconds": 11.2
+      }
+    },
+    {
+      "id": "c07",
+      "origin": "refine#2(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "refine",
+      "status": "not-better",
+      "problem": "",
+      "plan": "- Narrow SP to 3 bits but note only 0..4 reachable; keep 3 bits (needed for SP[2] and ==0 tests) — instead remove redundant FULL/EMPTY recomputation: FULL=(SP==0) and EMPTY=SP[2] are the same expression computed twice; compute once per branch.\n- Merge the two FULL/EMPTY assignments: since FULL and EMPTY depend only on old SP, assign them once before the branch (already done) and delete the in-branch recomputations (they equal the pre-branch values, as SP is unchanged when evaluated).\n- Keep dataOut procedural structure; keep stack_mem writes.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 226.1,
+        "delay": 226.57,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 29,
+        "cells": {
+          "AND2_X1": 4,
+          "AOI211_X1": 2,
+          "AOI21_X1": 7,
+          "AOI221_X1": 1,
+          "AOI22_X1": 7,
+          "DFF_X1": 25,
+          "INV_X1": 15,
+          "MUX2_X1": 1,
+          "NAND2_X1": 20,
+          "NAND3_X1": 3,
+          "NAND4_X1": 1,
+          "NOR2_X1": 8,
+          "NOR3_X1": 2,
+          "OAI211_X1": 2,
+          "OAI21_X1": 19,
+          "OAI22_X1": 10,
+          "OAI33_X1": 2,
+          "OR2_X1": 1,
+          "OR4_X1": 1,
+          "XNOR2_X1": 2,
+          "XOR2_X1": 2
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$1902"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 0.89,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 219.45,
+          "delay": 293.19,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 25,
+          "cells": {
+            "AND2_X1": 5,
+            "AND3_X1": 4,
+            "AOI211_X1": 1,
+            "AOI21_X1": 6,
+            "AOI222_X1": 4,
+            "DFF_X1": 25,
+            "INV_X1": 10,
+            "MUX2_X1": 18,
+            "NAND2_X1": 8,
+            "NOR2_X1": 7,
+            "NOR3_X1": 2,
+            "OAI211_X1": 2,
+            "OAI21_X1": 5,
+            "OAI221_X1": 2,
+            "OAI22_X1": 7,
+            "OR2_X1": 3,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$1245"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 0.89,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c08",
+      "origin": "resynth:deep(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 6 (t=65000ps, reset_first)] output `dataOut`: expected 'bx, got 0.\nInputs: dataIn=0, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: dataOut='bx.\nYour outputs: dataOut=0.\nAnother failing case cycle 15: inputs dataIn=7, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=0, dataOut=4.\nAnother failing case cycle 27: inputs dataIn=13, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=1, FULL=0, dataOut='bx; yours EMPTY=1, FULL=0, dataOut=0.\nThis is an X-propagation difference: state is still X (no reset yet) and the original resolves it differently (if/else on an X condition takes the else branch). Restore the original if/else/case structure for the registers feeding this output.",
+      "plan": "ABC logic re-synthesis (deep) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 223.972,
+        "delay": 297.02,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND3_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 6,
+          "AOI221_X1": 1,
+          "AOI22_X1": 15,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 13,
+          "NAND3_X1": 1,
+          "NOR2_X1": 8,
+          "NOR3_X1": 2,
+          "NOR4_X1": 1,
+          "OAI211_X1": 2,
+          "OAI21_X1": 19,
+          "OAI221_X1": 2,
+          "OAI22_X1": 7,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$710"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 3.05,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 218.12,
+          "delay": 289.71,
+          "depth": 6,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI211_X1": 1,
+            "AOI21_X1": 6,
+            "AOI221_X1": 1,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 22,
+            "NAND2_X1": 17,
+            "NOR2_X1": 4,
+            "NOR3_X1": 1,
+            "OAI21_X1": 19,
+            "OAI221_X1": 4,
+            "OAI222_X1": 3,
+            "OAI22_X1": 10,
+            "OR2_X1": 3,
+            "OR3_X1": 3
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$759"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 3.05,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['dataOut']",
+        "mismatch": {
+          "kind": "value",
+          "time": 65000,
+          "signal": "dataOut",
+          "gold": "x",
+          "opt": "0",
+          "inputs": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "dataOut": "x"
+          },
+          "outputs_opt": {
+            "dataOut": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 6,
+          "more": [
+            {
+              "time": 155000,
+              "inputs": {
+                "dataIn": "111",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "100"
+              },
+              "cycle": 15
+            },
+            {
+              "time": 275000,
+              "inputs": {
+                "dataIn": "1101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "0"
+              },
+              "cycle": 27
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 65000,
+            "signal": "dataOut",
+            "gold": "x",
+            "opt": "0",
+            "inputs": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "dataOut": "x"
+            },
+            "outputs_opt": {
+              "dataOut": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 6,
+            "more": [
+              {
+                "time": 155000,
+                "inputs": {
+                  "dataIn": "111",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "100"
+                },
+                "cycle": 15
+              },
+              {
+                "time": 275000,
+                "inputs": {
+                  "dataIn": "1101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "0"
+                },
+                "cycle": 27
+              }
+            ]
+          },
+          "bad_outputs": [
+            "dataOut"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.27
+        },
+        "formal": null,
+        "seconds": 1.34
+      }
+    },
+    {
+      "id": "c09",
+      "origin": "resynth:deep_s7(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 6 (t=65000ps, reset_first)] output `dataOut`: expected 'bx, got 0.\nInputs: dataIn=0, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: dataOut='bx.\nYour outputs: dataOut=0.\nAnother failing case cycle 15: inputs dataIn=7, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=0, dataOut=4.\nAnother failing case cycle 27: inputs dataIn=13, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=1, FULL=0, dataOut='bx; yours EMPTY=1, FULL=0, dataOut=0.\nThis is an X-propagation difference: state is still X (no reset yet) and the original resolves it differently (if/else on an X condition takes the else branch). Restore the original if/else/case structure for the registers feeding this output.",
+      "plan": "ABC logic re-synthesis (deep_s7) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.568,
+        "delay": 289.3,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 8,
+          "AOI211_X1": 1,
+          "AOI21_X1": 2,
+          "AOI221_X1": 5,
+          "AOI22_X1": 18,
+          "DFF_X1": 25,
+          "INV_X1": 25,
+          "MUX2_X1": 1,
+          "NAND2_X1": 15,
+          "NAND3_X1": 1,
+          "NOR2_X1": 4,
+          "NOR3_X1": 2,
+          "OAI211_X1": 1,
+          "OAI21_X1": 20,
+          "OAI22_X1": 6,
+          "OAI33_X1": 1,
+          "OR2_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$705"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.49,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 226.366,
+          "delay": 282.38,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 23,
+          "cells": {
+            "AND2_X1": 6,
+            "AOI211_X1": 1,
+            "AOI21_X1": 5,
+            "AOI221_X1": 2,
+            "AOI22_X1": 19,
+            "DFF_X1": 25,
+            "INV_X1": 25,
+            "NAND2_X1": 14,
+            "NAND3_X1": 2,
+            "NOR2_X1": 8,
+            "NOR3_X1": 4,
+            "OAI211_X1": 3,
+            "OAI21_X1": 15,
+            "OAI22_X1": 5,
+            "OR2_X1": 3,
+            "XNOR2_X1": 3
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$710"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.49,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['dataOut']",
+        "mismatch": {
+          "kind": "value",
+          "time": 65000,
+          "signal": "dataOut",
+          "gold": "x",
+          "opt": "0",
+          "inputs": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "dataOut": "x"
+          },
+          "outputs_opt": {
+            "dataOut": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 6,
+          "more": [
+            {
+              "time": 155000,
+              "inputs": {
+                "dataIn": "111",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "100"
+              },
+              "cycle": 15
+            },
+            {
+              "time": 275000,
+              "inputs": {
+                "dataIn": "1101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "0"
+              },
+              "cycle": 27
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 65000,
+            "signal": "dataOut",
+            "gold": "x",
+            "opt": "0",
+            "inputs": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "dataOut": "x"
+            },
+            "outputs_opt": {
+              "dataOut": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 6,
+            "more": [
+              {
+                "time": 155000,
+                "inputs": {
+                  "dataIn": "111",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "100"
+                },
+                "cycle": 15
+              },
+              {
+                "time": 275000,
+                "inputs": {
+                  "dataIn": "1101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "0"
+                },
+                "cycle": 27
+              }
+            ]
+          },
+          "bad_outputs": [
+            "dataOut"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.34
+        },
+        "formal": null,
+        "seconds": 1.36
+      }
+    },
+    {
+      "id": "c10",
+      "origin": "resynth:deep_l(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 6 (t=65000ps, reset_first)] output `dataOut`: expected 'bx, got 0.\nInputs: dataIn=0, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: dataOut='bx.\nYour outputs: dataOut=0.\nAnother failing case cycle 15: inputs dataIn=7, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=0, dataOut=4.\nAnother failing case cycle 27: inputs dataIn=13, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=1, FULL=0, dataOut='bx; yours EMPTY=1, FULL=0, dataOut=0.\nThis is an X-propagation difference: state is still X (no reset yet) and the original resolves it differently (if/else on an X condition takes the else branch). Restore the original if/else/case structure for the registers feeding this output.",
+      "plan": "ABC logic re-synthesis (deep_l) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 222.908,
+        "delay": 296.95,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND3_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 7,
+          "AOI221_X1": 2,
+          "AOI22_X1": 14,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 10,
+          "NOR2_X1": 8,
+          "NOR3_X1": 2,
+          "NOR4_X1": 1,
+          "OAI211_X1": 5,
+          "OAI21_X1": 19,
+          "OAI221_X1": 1,
+          "OAI22_X1": 6,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$733"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.68,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 220.78,
+          "delay": 263.71,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI21_X1": 4,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 23,
+            "NAND2_X1": 12,
+            "NAND3_X1": 2,
+            "NAND4_X1": 1,
+            "NOR2_X1": 7,
+            "NOR3_X1": 2,
+            "NOR4_X1": 2,
+            "OAI211_X1": 3,
+            "OAI21_X1": 19,
+            "OAI221_X1": 4,
+            "OAI222_X1": 1,
+            "OAI22_X1": 13,
+            "OR2_X1": 2,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\RW",
+            "$auto$rtlil.cc:3492:MuxGate$766"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.68,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['dataOut']",
+        "mismatch": {
+          "kind": "value",
+          "time": 65000,
+          "signal": "dataOut",
+          "gold": "x",
+          "opt": "0",
+          "inputs": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "dataOut": "x"
+          },
+          "outputs_opt": {
+            "dataOut": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 6,
+          "more": [
+            {
+              "time": 155000,
+              "inputs": {
+                "dataIn": "111",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "100"
+              },
+              "cycle": 15
+            },
+            {
+              "time": 275000,
+              "inputs": {
+                "dataIn": "1101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "0"
+              },
+              "cycle": 27
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 65000,
+            "signal": "dataOut",
+            "gold": "x",
+            "opt": "0",
+            "inputs": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "dataOut": "x"
+            },
+            "outputs_opt": {
+              "dataOut": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 6,
+            "more": [
+              {
+                "time": 155000,
+                "inputs": {
+                  "dataIn": "111",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "100"
+                },
+                "cycle": 15
+              },
+              {
+                "time": 275000,
+                "inputs": {
+                  "dataIn": "1101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "0"
+                },
+                "cycle": 27
+              }
+            ]
+          },
+          "bad_outputs": [
+            "dataOut"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.27
+        },
+        "formal": null,
+        "seconds": 1.27
+      }
+    },
+    {
+      "id": "c11",
+      "origin": "resynth:deep_bd(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 6 (t=65000ps, reset_first)] output `dataOut`: expected 'bx, got 0.\nInputs: dataIn=0, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: dataOut='bx.\nYour outputs: dataOut=0.\nAnother failing case cycle 15: inputs dataIn=7, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=0, dataOut=4.\nAnother failing case cycle 27: inputs dataIn=13, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=1, FULL=0, dataOut='bx; yours EMPTY=1, FULL=0, dataOut=0.\nThis is an X-propagation difference: state is still X (no reset yet) and the original resolves it differently (if/else on an X condition takes the else branch). Restore the original if/else/case structure for the registers feeding this output.",
+      "plan": "ABC logic re-synthesis (deep_bd) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.834,
+        "delay": 289.8,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND4_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 2,
+          "AOI221_X1": 6,
+          "AOI22_X1": 13,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 12,
+          "NOR2_X1": 10,
+          "NOR3_X1": 3,
+          "OAI211_X1": 4,
+          "OAI21_X1": 18,
+          "OAI221_X1": 1,
+          "OAI22_X1": 7,
+          "OR2_X1": 3,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$706"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.94,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 218.386,
+          "delay": 297.9,
+          "depth": 6,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 1,
+            "AOI211_X1": 2,
+            "AOI21_X1": 2,
+            "AOI221_X1": 1,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 24,
+            "NAND2_X1": 17,
+            "NOR2_X1": 5,
+            "NOR3_X1": 4,
+            "OAI211_X1": 2,
+            "OAI21_X1": 16,
+            "OAI221_X1": 5,
+            "OAI222_X1": 2,
+            "OAI22_X1": 11,
+            "OR2_X1": 3,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$767"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.94,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['dataOut']",
+        "mismatch": {
+          "kind": "value",
+          "time": 65000,
+          "signal": "dataOut",
+          "gold": "x",
+          "opt": "0",
+          "inputs": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "dataOut": "x"
+          },
+          "outputs_opt": {
+            "dataOut": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 6,
+          "more": [
+            {
+              "time": 155000,
+              "inputs": {
+                "dataIn": "111",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "100"
+              },
+              "cycle": 15
+            },
+            {
+              "time": 275000,
+              "inputs": {
+                "dataIn": "1101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "0"
+              },
+              "cycle": 27
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 65000,
+            "signal": "dataOut",
+            "gold": "x",
+            "opt": "0",
+            "inputs": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "dataOut": "x"
+            },
+            "outputs_opt": {
+              "dataOut": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 6,
+            "more": [
+              {
+                "time": 155000,
+                "inputs": {
+                  "dataIn": "111",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "100"
+                },
+                "cycle": 15
+              },
+              {
+                "time": 275000,
+                "inputs": {
+                  "dataIn": "1101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "0"
+                },
+                "cycle": 27
+              }
+            ]
+          },
+          "bad_outputs": [
+            "dataOut"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.26
+        },
+        "formal": null,
+        "seconds": 1.29
+      }
+    },
+    {
+      "id": "c12",
+      "origin": "resynth:syn3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 266.0, delay 319.7 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "ABC logic re-synthesis (syn3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 266.0,
+        "delay": 319.68,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 26,
+        "cells": {
+          "AND2_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 21,
+          "AOI221_X1": 1,
+          "AOI22_X1": 1,
+          "DFF_X1": 25,
+          "INV_X1": 14,
+          "MUX2_X1": 4,
+          "NAND2_X1": 29,
+          "NAND3_X1": 5,
+          "NAND4_X1": 1,
+          "NOR2_X1": 3,
+          "NOR3_X1": 3,
+          "NOR4_X1": 1,
+          "OAI211_X1": 11,
+          "OAI21_X1": 33,
+          "OAI221_X1": 1,
+          "OAI22_X1": 6,
+          "OR2_X1": 8,
+          "OR3_X1": 2,
+          "XNOR2_X1": 2
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$801"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.34,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 219.716,
+          "delay": 218.72,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 26,
+          "cells": {
+            "AND2_X1": 6,
+            "AND3_X1": 1,
+            "AOI211_X1": 1,
+            "AOI21_X1": 3,
+            "AOI221_X1": 2,
+            "AOI22_X1": 12,
+            "DFF_X1": 25,
+            "INV_X1": 30,
+            "NAND2_X1": 12,
+            "NAND3_X1": 3,
+            "NOR2_X1": 9,
+            "NOR3_X1": 3,
+            "OAI211_X1": 3,
+            "OAI21_X1": 15,
+            "OAI22_X1": 11,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$806"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.34,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c13",
+      "origin": "resynth:syn4(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at cycle 6 (t=65000ps, reset_first)] output `dataOut`: expected 'bx, got 0.\nInputs: dataIn=0, RW=1, EN=1, Rst=0, clk=1.\nExpected outputs: dataOut='bx.\nYour outputs: dataOut=0.\nAnother failing case cycle 15: inputs dataIn=7, RW=0, EN=1, Rst=0, clk=1; expected EMPTY=0, FULL=0, dataOut='bx; yours EMPTY=0, FULL=0, dataOut=4.\nAnother failing case cycle 27: inputs dataIn=13, RW=1, EN=1, Rst=0, clk=1; expected EMPTY=1, FULL=0, dataOut='bx; yours EMPTY=1, FULL=0, dataOut=0.\nThis is an X-propagation difference: state is still X (no reset yet) and the original resolves it differently (if/else on an X condition takes the else branch). Restore the original if/else/case structure for the registers feeding this output.",
+      "plan": "ABC logic re-synthesis (syn4) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.568,
+        "delay": 208.33,
+        "depth": 4,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 24,
+        "cells": {
+          "AND2_X1": 7,
+          "AOI211_X1": 4,
+          "AOI21_X1": 5,
+          "AOI221_X1": 1,
+          "AOI22_X1": 9,
+          "DFF_X1": 25,
+          "INV_X1": 25,
+          "NAND2_X1": 17,
+          "NAND3_X1": 4,
+          "NAND4_X1": 2,
+          "NOR2_X1": 6,
+          "NOR3_X1": 3,
+          "NOR4_X1": 1,
+          "OAI21_X1": 19,
+          "OAI22_X1": 8,
+          "OR2_X1": 1,
+          "OR3_X1": 2,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "$auto$dfflibmap.cc:480:dfflibmap$777",
+          "$auto$rtlil.cc:3492:MuxGate$763"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.23,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 217.588,
+          "delay": 226.66,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 23,
+          "cells": {
+            "AND2_X1": 5,
+            "AOI211_X1": 1,
+            "AOI21_X1": 4,
+            "AOI221_X1": 4,
+            "AOI22_X1": 12,
+            "DFF_X1": 25,
+            "INV_X1": 26,
+            "NAND2_X1": 13,
+            "NAND3_X1": 3,
+            "NAND4_X1": 1,
+            "NOR2_X1": 8,
+            "NOR3_X1": 3,
+            "OAI211_X1": 2,
+            "OAI21_X1": 15,
+            "OAI22_X1": 10,
+            "OR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$756"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.23,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['dataOut']",
+        "mismatch": {
+          "kind": "value",
+          "time": 65000,
+          "signal": "dataOut",
+          "gold": "x",
+          "opt": "0",
+          "inputs": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "1"
+          },
+          "inputs_prev": {
+            "dataIn": "0",
+            "RW": "1",
+            "EN": "1",
+            "Rst": "0",
+            "clk": "0"
+          },
+          "outputs_gold": {
+            "dataOut": "x"
+          },
+          "outputs_opt": {
+            "dataOut": "0"
+          },
+          "stimulus": "reset_first",
+          "cycle": 6,
+          "more": [
+            {
+              "time": 155000,
+              "inputs": {
+                "dataIn": "111",
+                "RW": "0",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "0",
+                "FULL": "0",
+                "dataOut": "100"
+              },
+              "cycle": 15
+            },
+            {
+              "time": 275000,
+              "inputs": {
+                "dataIn": "1101",
+                "RW": "1",
+                "EN": "1",
+                "Rst": "0",
+                "clk": "1"
+              },
+              "outputs_gold": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "x"
+              },
+              "outputs_opt": {
+                "EMPTY": "1",
+                "FULL": "0",
+                "dataOut": "0"
+              },
+              "cycle": 27
+            }
+          ]
+        },
+        "evidence": "sim: 1500 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 65000,
+            "signal": "dataOut",
+            "gold": "x",
+            "opt": "0",
+            "inputs": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "1"
+            },
+            "inputs_prev": {
+              "dataIn": "0",
+              "RW": "1",
+              "EN": "1",
+              "Rst": "0",
+              "clk": "0"
+            },
+            "outputs_gold": {
+              "dataOut": "x"
+            },
+            "outputs_opt": {
+              "dataOut": "0"
+            },
+            "stimulus": "reset_first",
+            "cycle": 6,
+            "more": [
+              {
+                "time": 155000,
+                "inputs": {
+                  "dataIn": "111",
+                  "RW": "0",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "0",
+                  "FULL": "0",
+                  "dataOut": "100"
+                },
+                "cycle": 15
+              },
+              {
+                "time": 275000,
+                "inputs": {
+                  "dataIn": "1101",
+                  "RW": "1",
+                  "EN": "1",
+                  "Rst": "0",
+                  "clk": "1"
+                },
+                "outputs_gold": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "x"
+                },
+                "outputs_opt": {
+                  "EMPTY": "1",
+                  "FULL": "0",
+                  "dataOut": "0"
+                },
+                "cycle": 27
+              }
+            ]
+          },
+          "bad_outputs": [
+            "dataOut"
+          ],
+          "n_vectors": 1500,
+          "seconds": 0.2
+        },
+        "formal": null,
+        "seconds": 0.84
+      }
+    },
+    {
+      "id": "c14",
+      "origin": "resynth:syn2_dch(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 251.6, delay 254.6 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "ABC logic re-synthesis (syn2_dch) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 251.636,
+        "delay": 254.55,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 5,
+          "AND3_X1": 2,
+          "AOI211_X1": 1,
+          "AOI21_X1": 7,
+          "AOI221_X1": 2,
+          "AOI222_X1": 1,
+          "AOI22_X1": 9,
+          "DFF_X1": 25,
+          "INV_X1": 19,
+          "NAND2_X1": 28,
+          "NAND3_X1": 7,
+          "NAND4_X1": 1,
+          "NOR2_X1": 13,
+          "NOR3_X1": 2,
+          "OAI211_X1": 4,
+          "OAI21_X1": 32,
+          "OAI221_X1": 3,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "OR4_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$911"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.18,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 215.992,
+          "delay": 210.32,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 20,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI21_X1": 3,
+            "AOI221_X1": 1,
+            "AOI22_X1": 7,
+            "DFF_X1": 25,
+            "INV_X1": 26,
+            "NAND2_X1": 19,
+            "NAND3_X1": 2,
+            "NOR2_X1": 3,
+            "NOR3_X1": 5,
+            "NOR4_X1": 1,
+            "OAI211_X1": 3,
+            "OAI21_X1": 20,
+            "OAI221_X1": 3,
+            "OAI222_X1": 2,
+            "OAI22_X1": 6,
+            "OR3_X1": 2,
+            "XOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\Rst",
+            "$auto$rtlil.cc:3492:MuxGate$885"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.18,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c15",
+      "origin": "resynth:dc2x3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "not-better",
+      "problem": "[metrics] area 229.3, delay 292.3 ps, depth 5: the area is good but the timing is worse than the baseline (area 229.6, delay 229.4 ps, depth 5). Critical path: \\SP[1] -> $auto$rtlil.cc:3492:MuxGate$816. Shorten that path (fewer, faster cells between registers/ports, less fanout on it).",
+      "plan": "ABC logic re-synthesis (dc2x3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 229.292,
+        "delay": 292.33,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 5,
+          "AND3_X1": 1,
+          "AOI211_X1": 2,
+          "AOI21_X1": 11,
+          "AOI221_X1": 6,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "MUX2_X1": 1,
+          "NAND2_X1": 16,
+          "NAND3_X1": 3,
+          "NAND4_X1": 2,
+          "NOR2_X1": 5,
+          "NOR3_X1": 2,
+          "OAI211_X1": 1,
+          "OAI21_X1": 19,
+          "OAI221_X1": 1,
+          "OAI22_X1": 14,
+          "OAI33_X1": 1,
+          "OR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[1]",
+          "$auto$rtlil.cc:3492:MuxGate$816"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.01,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 226.366,
+          "delay": 229.73,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI211_X1": 4,
+            "AOI21_X1": 10,
+            "AOI221_X1": 2,
+            "AOI22_X1": 3,
+            "DFF_X1": 25,
+            "INV_X1": 25,
+            "MUX2_X1": 1,
+            "NAND2_X1": 20,
+            "NAND3_X1": 3,
+            "NOR2_X1": 11,
+            "NOR3_X1": 5,
+            "OAI211_X1": 2,
+            "OAI21_X1": 21,
+            "OAI221_X1": 1,
+            "OAI22_X1": 9,
+            "OR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\EN",
+            "$auto$rtlil.cc:3492:MuxGate$828"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.01,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c16",
+      "origin": "resynth:deep(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (deep) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 223.972,
+        "delay": 297.02,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND3_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 6,
+          "AOI221_X1": 1,
+          "AOI22_X1": 15,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 13,
+          "NAND3_X1": 1,
+          "NOR2_X1": 8,
+          "NOR3_X1": 2,
+          "NOR4_X1": 1,
+          "OAI211_X1": 2,
+          "OAI21_X1": 19,
+          "OAI221_X1": 2,
+          "OAI22_X1": 7,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$710"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 1.97,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 218.12,
+          "delay": 289.71,
+          "depth": 6,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI211_X1": 1,
+            "AOI21_X1": 6,
+            "AOI221_X1": 1,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 22,
+            "NAND2_X1": 17,
+            "NOR2_X1": 4,
+            "NOR3_X1": 1,
+            "OAI21_X1": 19,
+            "OAI221_X1": 4,
+            "OAI222_X1": 3,
+            "OAI22_X1": 10,
+            "OR2_X1": 3,
+            "OR3_X1": 3
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$759"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 1.97,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c17",
+      "origin": "resynth:deep_s7(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (deep_s7) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.568,
+        "delay": 289.3,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 8,
+          "AOI211_X1": 1,
+          "AOI21_X1": 2,
+          "AOI221_X1": 5,
+          "AOI22_X1": 18,
+          "DFF_X1": 25,
+          "INV_X1": 25,
+          "MUX2_X1": 1,
+          "NAND2_X1": 15,
+          "NAND3_X1": 1,
+          "NOR2_X1": 4,
+          "NOR3_X1": 2,
+          "OAI211_X1": 1,
+          "OAI21_X1": 20,
+          "OAI22_X1": 6,
+          "OAI33_X1": 1,
+          "OR2_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$705"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 1.98,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 226.366,
+          "delay": 282.38,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 23,
+          "cells": {
+            "AND2_X1": 6,
+            "AOI211_X1": 1,
+            "AOI21_X1": 5,
+            "AOI221_X1": 2,
+            "AOI22_X1": 19,
+            "DFF_X1": 25,
+            "INV_X1": 25,
+            "NAND2_X1": 14,
+            "NAND3_X1": 2,
+            "NOR2_X1": 8,
+            "NOR3_X1": 4,
+            "OAI211_X1": 3,
+            "OAI21_X1": 15,
+            "OAI22_X1": 5,
+            "OR2_X1": 3,
+            "XNOR2_X1": 3
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$710"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 1.98,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c18",
+      "origin": "resynth:deep_l(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (deep_l) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 222.908,
+        "delay": 296.95,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND3_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 7,
+          "AOI221_X1": 2,
+          "AOI22_X1": 14,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 10,
+          "NOR2_X1": 8,
+          "NOR3_X1": 2,
+          "NOR4_X1": 1,
+          "OAI211_X1": 5,
+          "OAI21_X1": 19,
+          "OAI221_X1": 1,
+          "OAI22_X1": 6,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$733"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 1.97,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 220.78,
+          "delay": 263.71,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI21_X1": 4,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 23,
+            "NAND2_X1": 12,
+            "NAND3_X1": 2,
+            "NAND4_X1": 1,
+            "NOR2_X1": 7,
+            "NOR3_X1": 2,
+            "NOR4_X1": 2,
+            "OAI211_X1": 3,
+            "OAI21_X1": 19,
+            "OAI221_X1": 4,
+            "OAI222_X1": 1,
+            "OAI22_X1": 13,
+            "OR2_X1": 2,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\RW",
+            "$auto$rtlil.cc:3492:MuxGate$766"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 1.97,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c19",
+      "origin": "resynth:deep_bd(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (deep_bd) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.834,
+        "delay": 289.8,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 4,
+          "AND4_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 2,
+          "AOI221_X1": 6,
+          "AOI22_X1": 13,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "NAND2_X1": 12,
+          "NOR2_X1": 10,
+          "NOR3_X1": 3,
+          "OAI211_X1": 4,
+          "OAI21_X1": 18,
+          "OAI221_X1": 1,
+          "OAI22_X1": 7,
+          "OR2_X1": 3,
+          "OR3_X1": 1,
+          "XNOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[0]",
+          "$auto$rtlil.cc:3492:MuxGate$706"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 1.84,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 218.386,
+          "delay": 297.9,
+          "depth": 6,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 1,
+            "AOI211_X1": 2,
+            "AOI21_X1": 2,
+            "AOI221_X1": 1,
+            "AOI22_X1": 8,
+            "DFF_X1": 25,
+            "INV_X1": 24,
+            "NAND2_X1": 17,
+            "NOR2_X1": 5,
+            "NOR3_X1": 4,
+            "OAI211_X1": 2,
+            "OAI21_X1": 16,
+            "OAI221_X1": 5,
+            "OAI222_X1": 2,
+            "OAI22_X1": 11,
+            "OR2_X1": 3,
+            "OR3_X1": 1,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[0]",
+            "$auto$rtlil.cc:3492:MuxGate$767"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 1.84,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c20",
+      "origin": "resynth:syn3(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 266.0, delay 319.7 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "ABC logic re-synthesis (syn3) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 266.0,
+        "delay": 319.68,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 26,
+        "cells": {
+          "AND2_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 21,
+          "AOI221_X1": 1,
+          "AOI22_X1": 1,
+          "DFF_X1": 25,
+          "INV_X1": 14,
+          "MUX2_X1": 4,
+          "NAND2_X1": 29,
+          "NAND3_X1": 5,
+          "NAND4_X1": 1,
+          "NOR2_X1": 3,
+          "NOR3_X1": 3,
+          "NOR4_X1": 1,
+          "OAI211_X1": 11,
+          "OAI21_X1": 33,
+          "OAI221_X1": 1,
+          "OAI22_X1": 6,
+          "OR2_X1": 8,
+          "OR3_X1": 2,
+          "XNOR2_X1": 2
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$801"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.16,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 219.45,
+          "delay": 218.72,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 27,
+          "cells": {
+            "AND2_X1": 6,
+            "AND3_X1": 1,
+            "AOI211_X1": 1,
+            "AOI21_X1": 3,
+            "AOI221_X1": 2,
+            "AOI22_X1": 12,
+            "DFF_X1": 25,
+            "INV_X1": 30,
+            "NAND2_X1": 12,
+            "NAND3_X1": 3,
+            "NOR2_X1": 9,
+            "NOR3_X1": 3,
+            "OAI211_X1": 2,
+            "OAI21_X1": 16,
+            "OAI22_X1": 11,
+            "XNOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$804"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.16,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c21",
+      "origin": "resynth:syn4(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (syn4) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 225.568,
+        "delay": 208.33,
+        "depth": 4,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 24,
+        "cells": {
+          "AND2_X1": 7,
+          "AOI211_X1": 4,
+          "AOI21_X1": 5,
+          "AOI221_X1": 1,
+          "AOI22_X1": 9,
+          "DFF_X1": 25,
+          "INV_X1": 25,
+          "NAND2_X1": 17,
+          "NAND3_X1": 4,
+          "NAND4_X1": 2,
+          "NOR2_X1": 6,
+          "NOR3_X1": 3,
+          "NOR4_X1": 1,
+          "OAI21_X1": 19,
+          "OAI22_X1": 8,
+          "OR2_X1": 1,
+          "OR3_X1": 2,
+          "XNOR2_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "$auto$dfflibmap.cc:480:dfflibmap$777",
+          "$auto$rtlil.cc:3492:MuxGate$763"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.35,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 225.568,
+          "delay": 209.76,
+          "depth": 4,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 24,
+          "cells": {
+            "AND2_X1": 4,
+            "AND3_X1": 3,
+            "AND4_X1": 1,
+            "AOI211_X1": 3,
+            "AOI21_X1": 5,
+            "AOI221_X1": 2,
+            "AOI22_X1": 4,
+            "DFF_X1": 25,
+            "INV_X1": 30,
+            "NAND2_X1": 10,
+            "NAND3_X1": 15,
+            "NAND4_X1": 1,
+            "NOR2_X1": 7,
+            "NOR3_X1": 2,
+            "NOR4_X1": 2,
+            "OAI21_X1": 10,
+            "OAI22_X1": 17
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\SP[1]",
+            "$auto$rtlil.cc:3492:MuxGate$724"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.35,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c22",
+      "origin": "resynth:syn2_dch(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 251.6, delay 254.6 ps, depth 5 is not better than the baseline area 229.6, delay 229.4 ps, depth 5",
+      "plan": "ABC logic re-synthesis (syn2_dch) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 251.636,
+        "delay": 254.55,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 5,
+          "AND3_X1": 2,
+          "AOI211_X1": 1,
+          "AOI21_X1": 7,
+          "AOI221_X1": 2,
+          "AOI222_X1": 1,
+          "AOI22_X1": 9,
+          "DFF_X1": 25,
+          "INV_X1": 19,
+          "NAND2_X1": 28,
+          "NAND3_X1": 7,
+          "NAND4_X1": 1,
+          "NOR2_X1": 13,
+          "NOR3_X1": 2,
+          "OAI211_X1": 4,
+          "OAI21_X1": 32,
+          "OAI221_X1": 3,
+          "OR2_X1": 2,
+          "OR3_X1": 1,
+          "OR4_X1": 1,
+          "XOR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\EN",
+          "$auto$rtlil.cc:3492:MuxGate$911"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.31,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 215.992,
+          "delay": 210.32,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 20,
+          "cells": {
+            "AND2_X1": 2,
+            "AOI21_X1": 3,
+            "AOI221_X1": 1,
+            "AOI22_X1": 7,
+            "DFF_X1": 25,
+            "INV_X1": 26,
+            "NAND2_X1": 19,
+            "NAND3_X1": 2,
+            "NOR2_X1": 3,
+            "NOR3_X1": 5,
+            "NOR4_X1": 1,
+            "OAI211_X1": 3,
+            "OAI21_X1": 20,
+            "OAI221_X1": 3,
+            "OAI222_X1": 2,
+            "OAI22_X1": 6,
+            "OR3_X1": 2,
+            "XOR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\Rst",
+            "$auto$rtlil.cc:3492:MuxGate$885"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.31,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c23",
+      "origin": "resynth:dc2x3(c01)",
+      "parent": "c01",
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "not-better",
+      "problem": "[metrics] area 229.3, delay 292.3 ps, depth 5: the area is good but the timing is worse than the baseline (area 229.6, delay 229.4 ps, depth 5). Critical path: \\SP[1] -> $auto$rtlil.cc:3492:MuxGate$816. Shorten that path (fewer, faster cells between registers/ports, less fanout on it).",
+      "plan": "ABC logic re-synthesis (dc2x3) of c01",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 229.292,
+        "delay": 292.33,
+        "depth": 5,
+        "seq_area": 113.05,
+        "hier_area": null,
+        "ltp": 27,
+        "cells": {
+          "AND2_X1": 5,
+          "AND3_X1": 1,
+          "AOI211_X1": 2,
+          "AOI21_X1": 11,
+          "AOI221_X1": 6,
+          "DFF_X1": 25,
+          "INV_X1": 27,
+          "MUX2_X1": 1,
+          "NAND2_X1": 16,
+          "NAND3_X1": 3,
+          "NAND4_X1": 2,
+          "NOR2_X1": 5,
+          "NOR3_X1": 2,
+          "OAI211_X1": 1,
+          "OAI21_X1": 19,
+          "OAI221_X1": 1,
+          "OAI22_X1": 14,
+          "OAI33_X1": 1,
+          "OR2_X1": 1
+        },
+        "n_ff": 25,
+        "ltp_path": [
+          "\\SP[1]",
+          "$auto$rtlil.cc:3492:MuxGate$816"
+        ],
+        "unknown_area_cells": [],
+        "error": "",
+        "seconds": 2.16,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 226.632,
+          "delay": 224.23,
+          "depth": 5,
+          "seq_area": 113.05,
+          "hier_area": null,
+          "ltp": 22,
+          "cells": {
+            "AND2_X1": 3,
+            "AOI211_X1": 2,
+            "AOI21_X1": 9,
+            "AOI221_X1": 2,
+            "AOI22_X1": 3,
+            "DFF_X1": 25,
+            "INV_X1": 27,
+            "MUX2_X1": 1,
+            "NAND2_X1": 18,
+            "NAND3_X1": 4,
+            "NOR2_X1": 10,
+            "NOR3_X1": 4,
+            "OAI211_X1": 4,
+            "OAI21_X1": 21,
+            "OAI221_X1": 2,
+            "OAI22_X1": 9,
+            "OR2_X1": 1
+          },
+          "n_ff": 25,
+          "ltp_path": [
+            "\\EN",
+            "$auto$rtlil.cc:3492:MuxGate$808"
+          ],
+          "unknown_area_cells": [],
+          "error": "",
+          "seconds": 2.16,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    }
+  ],
+  "reproducibility": {
+    "input_sha256": "5ee34c8a8e29aa89ced8dba30da4a48974bf25f6fe366e2e447ec095fe67bda9",
+    "python": "3.10.12",
+    "yosys_version": "0.70",
+    "liberty_sha256": "8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1",
+    "llm_model": "deepseek-v4.1-flash",
+    "budget": {
+      "metric": "full",
+      "course_guard": true,
+      "call_limit": null,
+      "arithmetic": true,
+      "allow_mem": false,
+      "allow_relaxed": true,
+      "accept": "bounded",
+      "rescue_calls": 6,
+      "resynth": "full",
+      "resynth_seconds": 30,
+      "max_calls": 14,
+      "max_refine": 3,
+      "max_repair": 2,
+      "time_limit": 2400,
+      "n_init": 3,
+      "patience": 2,
+      "min_gain": 0.005
+    },
+    "formal_required": "bounded",
+    "output_sha256": "7598b08e81150c48899a9fab845c409f3698c8aa72289117a930c670e2bbb632"
+  },
+  "robust_gain": true,
+  "gain": {
+    "area_pct": -1.39,
+    "delay_pct": -5.1,
+    "ltp_pct": 7.14
+  }
+}

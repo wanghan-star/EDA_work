@@ -1,0 +1,1857 @@
+{
+  "top": "fixed_point_subtractor",
+  "input": "/f/Projects/EDA_work/rtl_agent/cases/public/case3/rtl.v",
+  "kind": "combinational",
+  "status": "optimized",
+  "tier": "strict",
+  "policy": {
+    "accept": "bounded",
+    "allow_relaxed": true
+  },
+  "error": "",
+  "metric": "full",
+  "baseline": {
+    "area": 423.206,
+    "delay": 1152.03,
+    "depth": 32,
+    "seq_area": 0,
+    "ltp": 32,
+    "synth_flow": {
+      "area": 428.792,
+      "delay": 1194.69,
+      "depth": 32,
+      "seq_area": 0
+    },
+    "course_area": 423.206,
+    "course_ltp": 32,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 20,
+      "AND3_X1": 8,
+      "AND4_X1": 1,
+      "AOI211_X1": 1,
+      "AOI21_X1": 30,
+      "AOI22_X1": 1,
+      "INV_X1": 42,
+      "MUX2_X1": 21,
+      "NAND2_X1": 47,
+      "NAND3_X1": 11,
+      "NAND4_X1": 4,
+      "NOR2_X1": 37,
+      "NOR3_X1": 1,
+      "NOR4_X1": 8,
+      "OAI211_X1": 4,
+      "OAI21_X1": 40,
+      "OAI221_X1": 3,
+      "OAI22_X1": 2,
+      "OR2_X1": 12,
+      "OR3_X1": 4,
+      "XNOR2_X1": 51,
+      "XOR2_X1": 27
+    }
+  },
+  "optimized": {
+    "area": 421.344,
+    "delay": 1138.86,
+    "depth": 31,
+    "seq_area": 0,
+    "ltp": 31,
+    "synth_flow": {
+      "area": 430.92,
+      "delay": 1372.99,
+      "depth": 32,
+      "seq_area": 0
+    },
+    "course_area": 421.344,
+    "course_ltp": 31,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 13,
+      "AND3_X1": 4,
+      "AND4_X1": 2,
+      "AOI211_X1": 1,
+      "AOI21_X1": 39,
+      "AOI22_X1": 2,
+      "INV_X1": 43,
+      "MUX2_X1": 21,
+      "NAND2_X1": 51,
+      "NAND3_X1": 3,
+      "NAND4_X1": 2,
+      "NOR2_X1": 42,
+      "NOR3_X1": 5,
+      "NOR4_X1": 5,
+      "OAI211_X1": 5,
+      "OAI21_X1": 35,
+      "OAI221_X1": 1,
+      "OAI22_X1": 2,
+      "OR2_X1": 7,
+      "OR3_X1": 5,
+      "OR4_X1": 2,
+      "XNOR2_X1": 53,
+      "XOR2_X1": 31
+    },
+    "candidate": "c12"
+  },
+  "verification": {
+    "ok": true,
+    "relaxed": false,
+    "stage": "done",
+    "message": "",
+    "mismatch": null,
+    "evidence": "sim: 20010 vectors/cycles strict-VCD PASS; course stimuli PASS: case3_tb.v; formal: PROVED (ABC iprove: miter output is constant 0)",
+    "sim": {
+      "ok": true,
+      "relaxed_ok": false,
+      "course_passed": [
+        "course-tb:case3_tb.v"
+      ],
+      "error": "",
+      "mismatch": null,
+      "bad_outputs": [],
+      "n_vectors": 20010,
+      "seconds": 9.39
+    },
+    "formal": {
+      "kind": "comb",
+      "status": "proved",
+      "depth": 0,
+      "message": "ABC iprove: miter output is constant 0",
+      "seconds": 6.52,
+      "trace_len": 0
+    },
+    "seconds": 19.09
+  },
+  "usage": {
+    "calls": 4,
+    "logical_calls": 4,
+    "prompt_tokens": 8239,
+    "completion_tokens": 2944,
+    "reasoning_tokens": 0,
+    "cached_tokens": 6784,
+    "total_tokens": 11183,
+    "llm_seconds": 30.9
+  },
+  "runtime_s": 165.3,
+  "stop_reason": "no further gain",
+  "graph_trace": [
+    [
+      "setup",
+      16.51
+    ],
+    [
+      "arithmetic",
+      0.07
+    ],
+    [
+      "evaluate_arithmetic",
+      0.0
+    ],
+    [
+      "generate",
+      13.94
+    ],
+    [
+      "evaluate",
+      5.25
+    ],
+    [
+      "repair",
+      6.3
+    ],
+    [
+      "evaluate",
+      3.84
+    ],
+    [
+      "refine",
+      10.03
+    ],
+    [
+      "evaluate_refine",
+      4.85
+    ],
+    [
+      "resynth",
+      36.07
+    ],
+    [
+      "evaluate_resynth",
+      43.99
+    ],
+    [
+      "finalize",
+      0.0
+    ]
+  ],
+  "candidates": [
+    {
+      "id": "c01",
+      "origin": "init:conservative",
+      "parent": null,
+      "depth": 0,
+      "strategy": "conservative",
+      "status": "no-gain",
+      "problem": "[metrics] area 425.6, delay 1136.0 ps, depth 32 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "- Merge the four sign-differing branches: the low-part sum `a[N-2:0]+b[N-2:0]` is identical in all of them, so compute it once.\n- The sign in the differing case is `sum!=0 & (a[N-1] ^ (a[N-2:0]>b[N-2:0]))` — one comparator, one OR-reduce, one XOR, replacing the duplicated compare/add/zero-test trees.\n- Keep the equal-sign branch as `a[N-2:0]-b[N-2:0]` with sign `a[N-1]`; select between the two low parts with a single mux on `a[N-1]^b[N-1]`.\n- Comparator `a[N-2:0]>b[N-2:0]` derived from the borrow of `a-b` (reuse the subtractor) to avoid a separate comparator.\n- No registers added; outputs driven by one assign each.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 425.6,
+        "delay": 1135.98,
+        "depth": 32,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 32,
+        "cells": {
+          "AND2_X1": 22,
+          "AND3_X1": 8,
+          "AOI211_X1": 3,
+          "AOI21_X1": 29,
+          "AOI221_X1": 1,
+          "AOI22_X1": 1,
+          "INV_X1": 43,
+          "MUX2_X1": 17,
+          "NAND2_X1": 55,
+          "NAND3_X1": 9,
+          "NAND4_X1": 4,
+          "NOR2_X1": 31,
+          "NOR3_X1": 5,
+          "NOR4_X1": 5,
+          "OAI211_X1": 3,
+          "OAI21_X1": 45,
+          "OAI221_X1": 3,
+          "OAI22_X1": 3,
+          "OR2_X1": 11,
+          "OR3_X1": 4,
+          "XNOR2_X1": 50,
+          "XOR2_X1": 29
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[1]",
+          "\\sign"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 1.99,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 412.566,
+          "delay": 1190.4,
+          "depth": 32,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 32,
+          "cells": {
+            "AND2_X1": 19,
+            "AND3_X1": 4,
+            "AOI211_X1": 4,
+            "AOI21_X1": 34,
+            "AOI22_X1": 1,
+            "INV_X1": 47,
+            "MUX2_X1": 21,
+            "NAND2_X1": 52,
+            "NAND3_X1": 6,
+            "NAND4_X1": 4,
+            "NOR2_X1": 28,
+            "NOR3_X1": 2,
+            "NOR4_X1": 7,
+            "OAI211_X1": 7,
+            "OAI21_X1": 34,
+            "OR2_X1": 5,
+            "OR3_X1": 5,
+            "OR4_X1": 2,
+            "XNOR2_X1": 53,
+            "XOR2_X1": 30
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\sign"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 1.99,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c02",
+      "origin": "init:datapath",
+      "parent": null,
+      "depth": 0,
+      "strategy": "datapath",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at (t=32000ps, random)] output `c`: expected 4294967295(0xffffffff), got 2147483647(0x7fffffff).\nInputs: a=4294967295(0xffffffff), b=0.\nExpected outputs: c=4294967295(0xffffffff).\nYour outputs: c=2147483647(0x7fffffff).\nAnother failing case: inputs a=3784870617(0xe1988ad9), b=2147483647(0x7fffffff); expected c=1637386968(0x61988ad8); yours c=3784870616(0xe1988ad8).\nAnother failing case: inputs a=3280070799(0xc381e88f), b=1484771968(0x587fd280); expected c=469875471(0x1c01bb0f); yours c=2617359119(0x9c01bb0f).",
+      "plan": "- Compute one shared sum s = a[30:0]+b[30:0] and one shared diff d = a[30:0]-b[30:0]; select with sign-equality.\n- Compute borrow of a[30:0]-b[30:0] (i.e. a[30:0]<=b[30:0]) from the same subtractor carry-out, reuse for sign logic.\n- Sign bit when signs differ: (a[30:0]<=b[30:0]) & (s!=0); when equal: a[31]. Combine with mux on sign-equality.\n- Single assign to c, no intermediate reg.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 408.842,
+        "delay": 1191.12,
+        "depth": 33,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 33,
+        "cells": {
+          "AND2_X1": 18,
+          "AND3_X1": 8,
+          "AOI21_X1": 24,
+          "AOI22_X1": 1,
+          "INV_X1": 56,
+          "MUX2_X1": 16,
+          "NAND2_X1": 81,
+          "NAND3_X1": 15,
+          "NAND4_X1": 3,
+          "NOR2_X1": 24,
+          "NOR4_X1": 5,
+          "OAI211_X1": 5,
+          "OAI21_X1": 35,
+          "OR2_X1": 17,
+          "OR3_X1": 16,
+          "OR4_X1": 1,
+          "XNOR2_X1": 42,
+          "XOR2_X1": 19
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[1]",
+          "\\c[30]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 2.12,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 419.482,
+          "delay": 1264.18,
+          "depth": 33,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 33,
+          "cells": {
+            "AND2_X1": 16,
+            "AND3_X1": 14,
+            "AOI21_X1": 28,
+            "AOI22_X1": 2,
+            "INV_X1": 48,
+            "MUX2_X1": 23,
+            "NAND2_X1": 61,
+            "NAND3_X1": 10,
+            "NOR2_X1": 44,
+            "NOR3_X1": 11,
+            "NOR4_X1": 3,
+            "OAI211_X1": 2,
+            "OAI21_X1": 32,
+            "OAI221_X1": 3,
+            "OAI22_X1": 1,
+            "OR2_X1": 7,
+            "OR3_X1": 7,
+            "OR4_X1": 4,
+            "XNOR2_X1": 50,
+            "XOR2_X1": 17
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 2.12,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['c']",
+        "mismatch": {
+          "kind": "value",
+          "time": 32000,
+          "signal": "c",
+          "gold": "11111111111111111111111111111111",
+          "opt": "1111111111111111111111111111111",
+          "inputs": {
+            "a": "11111111111111111111111111111111",
+            "b": "0"
+          },
+          "inputs_prev": {
+            "a": "1",
+            "b": "0"
+          },
+          "outputs_gold": {
+            "c": "11111111111111111111111111111111"
+          },
+          "outputs_opt": {
+            "c": "1111111111111111111111111111111"
+          },
+          "stimulus": "random",
+          "cycle": null,
+          "more": [
+            {
+              "time": 142000,
+              "inputs": {
+                "a": "11100001100110001000101011011001",
+                "b": "1111111111111111111111111111111"
+              },
+              "outputs_gold": {
+                "c": "1100001100110001000101011011000"
+              },
+              "outputs_opt": {
+                "c": "11100001100110001000101011011000"
+              },
+              "cycle": null
+            },
+            {
+              "time": 152000,
+              "inputs": {
+                "a": "11000011100000011110100010001111",
+                "b": "1011000011111111101001010000000"
+              },
+              "outputs_gold": {
+                "c": "11100000000011011101100001111"
+              },
+              "outputs_opt": {
+                "c": "10011100000000011011101100001111"
+              },
+              "cycle": null
+            }
+          ]
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 32000,
+            "signal": "c",
+            "gold": "11111111111111111111111111111111",
+            "opt": "1111111111111111111111111111111",
+            "inputs": {
+              "a": "11111111111111111111111111111111",
+              "b": "0"
+            },
+            "inputs_prev": {
+              "a": "1",
+              "b": "0"
+            },
+            "outputs_gold": {
+              "c": "11111111111111111111111111111111"
+            },
+            "outputs_opt": {
+              "c": "1111111111111111111111111111111"
+            },
+            "stimulus": "random",
+            "cycle": null,
+            "more": [
+              {
+                "time": 142000,
+                "inputs": {
+                  "a": "11100001100110001000101011011001",
+                  "b": "1111111111111111111111111111111"
+                },
+                "outputs_gold": {
+                  "c": "1100001100110001000101011011000"
+                },
+                "outputs_opt": {
+                  "c": "11100001100110001000101011011000"
+                },
+                "cycle": null
+              },
+              {
+                "time": 152000,
+                "inputs": {
+                  "a": "11000011100000011110100010001111",
+                  "b": "1011000011111111101001010000000"
+                },
+                "outputs_gold": {
+                  "c": "11100000000011011101100001111"
+                },
+                "outputs_opt": {
+                  "c": "10011100000000011011101100001111"
+                },
+                "cycle": null
+              }
+            ]
+          },
+          "bad_outputs": [
+            "c"
+          ],
+          "n_vectors": 6010,
+          "seconds": 0.5
+        },
+        "formal": null,
+        "seconds": 2.66
+      }
+    },
+    {
+      "id": "c03",
+      "origin": "repair(c02)",
+      "parent": "c02",
+      "depth": 1,
+      "strategy": "datapath",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at (t=522000ps, random)] output `c`: expected 2147483646(0x7ffffffe), got 4294967294(0xfffffffe).\nInputs: a=4294967295(0xffffffff), b=2147483647(0x7fffffff).\nExpected outputs: c=2147483646(0x7ffffffe).\nYour outputs: c=4294967294(0xfffffffe).\nAnother failing case: inputs a=2147483647(0x7fffffff), b=4294967295(0xffffffff); expected c=4294967294(0xfffffffe); yours c=2147483646(0x7ffffffe).\nAnother failing case: inputs a=2147483647(0x7fffffff), b=4294967295(0xffffffff); expected c=4294967294(0xfffffffe); yours c=2147483646(0x7ffffffe).",
+      "plan": "- Correct sign logic: when signs differ, sign = nz & ( (a[31] & ~le) | (~a[31] & le) ) i.e. nz & (a[31] ^ le) where le = (a[30:0]<=b[30:0]).\n- Verify: a neg,b pos: a[31]=1, le=0 → 1^0=1, nz=1 → sign=1 ✓. a pos,b neg: a[31]=0, le=1 → 0^1=1 ✓.\n- Same mistake affected all sign-differing cases; fix applies generally.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 399.532,
+        "delay": 1195.48,
+        "depth": 33,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 33,
+        "cells": {
+          "AND2_X1": 16,
+          "AND3_X1": 8,
+          "AOI211_X1": 1,
+          "AOI21_X1": 27,
+          "AOI221_X1": 1,
+          "INV_X1": 48,
+          "MUX2_X1": 16,
+          "NAND2_X1": 54,
+          "NAND3_X1": 6,
+          "NAND4_X1": 2,
+          "NOR2_X1": 30,
+          "NOR3_X1": 3,
+          "NOR4_X1": 4,
+          "OAI211_X1": 6,
+          "OAI21_X1": 48,
+          "OR2_X1": 4,
+          "OR3_X1": 7,
+          "OR4_X1": 1,
+          "XNOR2_X1": 59,
+          "XOR2_X1": 20
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[1]",
+          "\\c[30]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 2.23,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 396.34,
+          "delay": 1169.86,
+          "depth": 33,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 33,
+          "cells": {
+            "AND2_X1": 18,
+            "AND3_X1": 4,
+            "AOI21_X1": 26,
+            "INV_X1": 40,
+            "MUX2_X1": 24,
+            "NAND2_X1": 45,
+            "NOR2_X1": 26,
+            "NOR4_X1": 3,
+            "OAI211_X1": 5,
+            "OAI21_X1": 41,
+            "OAI221_X1": 1,
+            "OR2_X1": 10,
+            "OR3_X1": 11,
+            "OR4_X1": 4,
+            "XNOR2_X1": 61,
+            "XOR2_X1": 23
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\a[1]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 2.23,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['c']",
+        "mismatch": {
+          "kind": "value",
+          "time": 522000,
+          "signal": "c",
+          "gold": "1111111111111111111111111111110",
+          "opt": "11111111111111111111111111111110",
+          "inputs": {
+            "a": "11111111111111111111111111111111",
+            "b": "1111111111111111111111111111111"
+          },
+          "inputs_prev": {
+            "a": "10011101000110011110111001000101",
+            "b": "10011101000110011110111001000101"
+          },
+          "outputs_gold": {
+            "c": "1111111111111111111111111111110"
+          },
+          "outputs_opt": {
+            "c": "11111111111111111111111111111110"
+          },
+          "stimulus": "random",
+          "cycle": null,
+          "more": [
+            {
+              "time": 572000,
+              "inputs": {
+                "a": "1111111111111111111111111111111",
+                "b": "11111111111111111111111111111111"
+              },
+              "outputs_gold": {
+                "c": "11111111111111111111111111111110"
+              },
+              "outputs_opt": {
+                "c": "1111111111111111111111111111110"
+              },
+              "cycle": null
+            },
+            {
+              "time": 1462000,
+              "inputs": {
+                "a": "1111111111111111111111111111111",
+                "b": "11111111111111111111111111111111"
+              },
+              "outputs_gold": {
+                "c": "11111111111111111111111111111110"
+              },
+              "outputs_opt": {
+                "c": "1111111111111111111111111111110"
+              },
+              "cycle": null
+            }
+          ]
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 522000,
+            "signal": "c",
+            "gold": "1111111111111111111111111111110",
+            "opt": "11111111111111111111111111111110",
+            "inputs": {
+              "a": "11111111111111111111111111111111",
+              "b": "1111111111111111111111111111111"
+            },
+            "inputs_prev": {
+              "a": "10011101000110011110111001000101",
+              "b": "10011101000110011110111001000101"
+            },
+            "outputs_gold": {
+              "c": "1111111111111111111111111111110"
+            },
+            "outputs_opt": {
+              "c": "11111111111111111111111111111110"
+            },
+            "stimulus": "random",
+            "cycle": null,
+            "more": [
+              {
+                "time": 572000,
+                "inputs": {
+                  "a": "1111111111111111111111111111111",
+                  "b": "11111111111111111111111111111111"
+                },
+                "outputs_gold": {
+                  "c": "11111111111111111111111111111110"
+                },
+                "outputs_opt": {
+                  "c": "1111111111111111111111111111110"
+                },
+                "cycle": null
+              },
+              {
+                "time": 1462000,
+                "inputs": {
+                  "a": "1111111111111111111111111111111",
+                  "b": "11111111111111111111111111111111"
+                },
+                "outputs_gold": {
+                  "c": "11111111111111111111111111111110"
+                },
+                "outputs_opt": {
+                  "c": "1111111111111111111111111111110"
+                },
+                "cycle": null
+              }
+            ]
+          },
+          "bad_outputs": [
+            "c"
+          ],
+          "n_vectors": 6010,
+          "seconds": 0.24
+        },
+        "formal": null,
+        "seconds": 1.4
+      }
+    },
+    {
+      "id": "c04",
+      "origin": "init:logic",
+      "parent": null,
+      "depth": 0,
+      "strategy": "logic",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at (t=32000ps, random)] output `c`: expected 4294967295(0xffffffff), got 2147483647(0x7fffffff).\nInputs: a=4294967295(0xffffffff), b=0.\nExpected outputs: c=4294967295(0xffffffff).\nYour outputs: c=2147483647(0x7fffffff).\nAnother failing case: inputs a=901749037(0x35bf992d), b=2147483648(0x80000000); expected c=901749037(0x35bf992d); yours c=3049232685(0xb5bf992d).\nAnother failing case: inputs a=1973981844(0x75a89294), b=3935348976(0xea90a8f0); expected c=1614363524(0x60393b84); yours c=3761847172(0xe0393b84).",
+      "plan": "- Single shared adder/subtractor: mag = a[30:0] + (b[30:0] ^ {31{same}}) + same, where same = ~(a[31]^b[31]); subtraction via two's complement.\n- Sign bit for differing signs: gt = a[30:0]>b[30:0] computed as borrow of a[30:0]-b[30:0]; res[31] = (gt ^ a[31]) & (mag!=0) when signs differ, else a[31].\n- Reuse the subtractor's carry-out as the borrow (no separate comparator).\n- Collapse the mux tree into one assign per output bit.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 335.692,
+        "delay": 1771.74,
+        "depth": 31,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 31,
+        "cells": {
+          "AND2_X1": 11,
+          "AND3_X1": 4,
+          "AOI21_X1": 12,
+          "INV_X1": 19,
+          "MUX2_X1": 1,
+          "NAND2_X1": 26,
+          "NAND3_X1": 6,
+          "NAND4_X1": 1,
+          "NOR2_X1": 38,
+          "NOR3_X1": 4,
+          "OAI211_X1": 4,
+          "OAI21_X1": 10,
+          "OAI33_X1": 4,
+          "OR2_X1": 11,
+          "OR3_X1": 2,
+          "OR4_X1": 8,
+          "XNOR2_X1": 71,
+          "XOR2_X1": 42
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[31]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 2.58,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 251.902,
+          "delay": 1894.36,
+          "depth": 29,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 29,
+          "cells": {
+            "AND2_X1": 17,
+            "AND3_X1": 4,
+            "AOI211_X1": 1,
+            "AOI21_X1": 11,
+            "INV_X1": 11,
+            "MUX2_X1": 1,
+            "NAND2_X1": 24,
+            "NOR2_X1": 15,
+            "NOR3_X1": 1,
+            "NOR4_X1": 4,
+            "OAI211_X1": 5,
+            "OAI21_X1": 9,
+            "OAI33_X1": 5,
+            "OR2_X1": 15,
+            "OR3_X1": 2,
+            "OR4_X1": 3,
+            "XNOR2_X1": 58,
+            "XOR2_X1": 18
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\a[31]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 2.58,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['c']",
+        "mismatch": {
+          "kind": "value",
+          "time": 32000,
+          "signal": "c",
+          "gold": "11111111111111111111111111111111",
+          "opt": "1111111111111111111111111111111",
+          "inputs": {
+            "a": "11111111111111111111111111111111",
+            "b": "0"
+          },
+          "inputs_prev": {
+            "a": "1",
+            "b": "0"
+          },
+          "outputs_gold": {
+            "c": "11111111111111111111111111111111"
+          },
+          "outputs_opt": {
+            "c": "1111111111111111111111111111111"
+          },
+          "stimulus": "random",
+          "cycle": null,
+          "more": [
+            {
+              "time": 112000,
+              "inputs": {
+                "a": "110101101111111001100100101101",
+                "b": "10000000000000000000000000000000"
+              },
+              "outputs_gold": {
+                "c": "110101101111111001100100101101"
+              },
+              "outputs_opt": {
+                "c": "10110101101111111001100100101101"
+              },
+              "cycle": null
+            },
+            {
+              "time": 162000,
+              "inputs": {
+                "a": "1110101101010001001001010010100",
+                "b": "11101010100100001010100011110000"
+              },
+              "outputs_gold": {
+                "c": "1100000001110010011101110000100"
+              },
+              "outputs_opt": {
+                "c": "11100000001110010011101110000100"
+              },
+              "cycle": null
+            }
+          ]
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 32000,
+            "signal": "c",
+            "gold": "11111111111111111111111111111111",
+            "opt": "1111111111111111111111111111111",
+            "inputs": {
+              "a": "11111111111111111111111111111111",
+              "b": "0"
+            },
+            "inputs_prev": {
+              "a": "1",
+              "b": "0"
+            },
+            "outputs_gold": {
+              "c": "11111111111111111111111111111111"
+            },
+            "outputs_opt": {
+              "c": "1111111111111111111111111111111"
+            },
+            "stimulus": "random",
+            "cycle": null,
+            "more": [
+              {
+                "time": 112000,
+                "inputs": {
+                  "a": "110101101111111001100100101101",
+                  "b": "10000000000000000000000000000000"
+                },
+                "outputs_gold": {
+                  "c": "110101101111111001100100101101"
+                },
+                "outputs_opt": {
+                  "c": "10110101101111111001100100101101"
+                },
+                "cycle": null
+              },
+              {
+                "time": 162000,
+                "inputs": {
+                  "a": "1110101101010001001001010010100",
+                  "b": "11101010100100001010100011110000"
+                },
+                "outputs_gold": {
+                  "c": "1100000001110010011101110000100"
+                },
+                "outputs_opt": {
+                  "c": "11100000001110010011101110000100"
+                },
+                "cycle": null
+              }
+            ]
+          },
+          "bad_outputs": [
+            "c"
+          ],
+          "n_vectors": 6010,
+          "seconds": 0.57
+        },
+        "formal": null,
+        "seconds": 2.0
+      }
+    },
+    {
+      "id": "c05",
+      "origin": "resynth:deep(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 421.1, delay 1217.9 ps, depth 33), but the timing is worse than the baseline (area 423.2, delay 1152.0 ps, depth 32). Keep the logic but shorten the critical path \\a[1] -> \\c[31] (fewer/faster cells between registers).",
+      "plan": "ABC logic re-synthesis (deep) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 421.078,
+        "delay": 1217.87,
+        "depth": 33,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 33,
+        "cells": {
+          "AND2_X1": 7,
+          "AND3_X1": 8,
+          "AOI211_X1": 1,
+          "AOI21_X1": 28,
+          "AOI22_X1": 2,
+          "INV_X1": 47,
+          "MUX2_X1": 18,
+          "NAND2_X1": 33,
+          "NAND3_X1": 7,
+          "NAND4_X1": 8,
+          "NOR2_X1": 49,
+          "NOR3_X1": 6,
+          "NOR4_X1": 7,
+          "OAI211_X1": 7,
+          "OAI21_X1": 39,
+          "OR2_X1": 16,
+          "OR3_X1": 6,
+          "OR4_X1": 1,
+          "XNOR2_X1": 63,
+          "XOR2_X1": 21
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[1]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 14.42,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 413.364,
+          "delay": 1280.63,
+          "depth": 33,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 33,
+          "cells": {
+            "AND2_X1": 6,
+            "AND3_X1": 7,
+            "AND4_X1": 1,
+            "AOI211_X1": 3,
+            "AOI21_X1": 33,
+            "AOI221_X1": 1,
+            "INV_X1": 41,
+            "MUX2_X1": 17,
+            "NAND2_X1": 39,
+            "NAND3_X1": 6,
+            "NAND4_X1": 6,
+            "NOR2_X1": 43,
+            "NOR3_X1": 8,
+            "NOR4_X1": 5,
+            "OAI211_X1": 6,
+            "OAI21_X1": 35,
+            "OAI221_X1": 2,
+            "OAI22_X1": 2,
+            "OR2_X1": 14,
+            "OR3_X1": 4,
+            "OR4_X1": 3,
+            "XNOR2_X1": 49,
+            "XOR2_X1": 33
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\c[29]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 14.42,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 6010 vectors/cycles strict-VCD PASS; course stimuli PASS: case3_tb.v; formal: PROVED (ABC iprove: miter output is constant 0)",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case3_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 6010,
+          "seconds": 4.1
+        },
+        "formal": {
+          "kind": "comb",
+          "status": "proved",
+          "depth": 0,
+          "message": "ABC iprove: miter output is constant 0",
+          "seconds": 5.02,
+          "trace_len": 0
+        },
+        "seconds": 10.74
+      }
+    },
+    {
+      "id": "c06",
+      "origin": "resynth:deep_s7(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "timing-worse",
+      "problem": "[metrics] the design is functionally correct (verified) and its area is good (area 389.7, delay 1262.8 ps, depth 32), but the timing is worse than the baseline (area 423.2, delay 1152.0 ps, depth 32). Keep the logic but shorten the critical path \\b[31] -> \\c[31] (fewer/faster cells between registers).",
+      "plan": "ABC logic re-synthesis (deep_s7) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 389.69,
+        "delay": 1262.78,
+        "depth": 32,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 32,
+        "cells": {
+          "AND2_X1": 12,
+          "AND3_X1": 2,
+          "AND4_X1": 1,
+          "AOI211_X1": 1,
+          "AOI21_X1": 27,
+          "AOI221_X1": 2,
+          "AOI22_X1": 1,
+          "INV_X1": 38,
+          "MUX2_X1": 22,
+          "NAND2_X1": 54,
+          "NAND3_X1": 3,
+          "NAND4_X1": 6,
+          "NOR2_X1": 37,
+          "NOR3_X1": 1,
+          "NOR4_X1": 4,
+          "OAI211_X1": 6,
+          "OAI21_X1": 33,
+          "OAI221_X1": 3,
+          "OAI222_X1": 1,
+          "OAI22_X1": 7,
+          "OR2_X1": 12,
+          "OR3_X1": 1,
+          "OR4_X1": 4,
+          "XNOR2_X1": 42,
+          "XOR2_X1": 25
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[31]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 13.8,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 386.232,
+          "delay": 1233.82,
+          "depth": 31,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 31,
+          "cells": {
+            "AND2_X1": 11,
+            "AOI211_X1": 6,
+            "AOI21_X1": 32,
+            "AOI221_X1": 1,
+            "AOI22_X1": 6,
+            "INV_X1": 37,
+            "MUX2_X1": 18,
+            "NAND2_X1": 47,
+            "NAND3_X1": 4,
+            "NAND4_X1": 4,
+            "NOR2_X1": 45,
+            "NOR3_X1": 1,
+            "NOR4_X1": 7,
+            "OAI211_X1": 1,
+            "OAI21_X1": 27,
+            "OAI221_X1": 4,
+            "OAI222_X1": 1,
+            "OAI22_X1": 6,
+            "OR2_X1": 11,
+            "OR4_X1": 5,
+            "XNOR2_X1": 40,
+            "XOR2_X1": 29
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[31]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 12.95,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 6010 vectors/cycles strict-VCD PASS; course stimuli PASS: case3_tb.v; formal: PROVED (ABC iprove: miter output is constant 0)",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case3_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 6010,
+          "seconds": 4.14
+        },
+        "formal": {
+          "kind": "comb",
+          "status": "proved",
+          "depth": 0,
+          "message": "ABC iprove: miter output is constant 0",
+          "seconds": 5.27,
+          "trace_len": 0
+        },
+        "seconds": 11.13
+      }
+    },
+    {
+      "id": "c07",
+      "origin": "resynth:deep_l(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 431.5, delay 1252.0 ps, depth 33 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "ABC logic re-synthesis (deep_l) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 431.452,
+        "delay": 1251.95,
+        "depth": 33,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 33,
+        "cells": {
+          "AND2_X1": 9,
+          "AND3_X1": 8,
+          "AOI211_X1": 4,
+          "AOI21_X1": 38,
+          "INV_X1": 55,
+          "MUX2_X1": 23,
+          "NAND2_X1": 39,
+          "NAND3_X1": 11,
+          "NAND4_X1": 6,
+          "NOR2_X1": 43,
+          "NOR3_X1": 5,
+          "NOR4_X1": 3,
+          "OAI211_X1": 7,
+          "OAI21_X1": 25,
+          "OR2_X1": 13,
+          "OR3_X1": 9,
+          "OR4_X1": 4,
+          "XNOR2_X1": 57,
+          "XOR2_X1": 25
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[2]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 15.19,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 435.176,
+          "delay": 1277.5,
+          "depth": 33,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 33,
+          "cells": {
+            "AND2_X1": 11,
+            "AND3_X1": 10,
+            "AND4_X1": 1,
+            "AOI211_X1": 3,
+            "AOI21_X1": 30,
+            "AOI221_X1": 1,
+            "AOI22_X1": 1,
+            "INV_X1": 41,
+            "MUX2_X1": 15,
+            "NAND2_X1": 45,
+            "NAND3_X1": 11,
+            "NAND4_X1": 5,
+            "NOR2_X1": 49,
+            "NOR3_X1": 6,
+            "NOR4_X1": 10,
+            "OAI211_X1": 4,
+            "OAI21_X1": 33,
+            "OAI221_X1": 4,
+            "OAI22_X1": 1,
+            "OR2_X1": 17,
+            "OR3_X1": 5,
+            "XNOR2_X1": 55,
+            "XOR2_X1": 29
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\c[30]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 15.19,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c08",
+      "origin": "resynth:deep_bd(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 426.1, delay 1380.4 ps, depth 33 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "ABC logic re-synthesis (deep_bd) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 426.132,
+        "delay": 1380.37,
+        "depth": 33,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 33,
+        "cells": {
+          "AND2_X1": 7,
+          "AND3_X1": 11,
+          "AOI211_X1": 7,
+          "AOI21_X1": 32,
+          "AOI221_X1": 1,
+          "INV_X1": 46,
+          "MUX2_X1": 19,
+          "NAND2_X1": 31,
+          "NAND3_X1": 5,
+          "NAND4_X1": 7,
+          "NOR2_X1": 53,
+          "NOR3_X1": 13,
+          "NOR4_X1": 2,
+          "OAI211_X1": 5,
+          "OAI21_X1": 34,
+          "OAI221_X1": 1,
+          "OAI22_X1": 2,
+          "OR2_X1": 15,
+          "OR3_X1": 9,
+          "OR4_X1": 3,
+          "XNOR2_X1": 53,
+          "XOR2_X1": 23
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[1]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 13.61,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 428.26,
+          "delay": 1227.9,
+          "depth": 33,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 33,
+          "cells": {
+            "AND2_X1": 7,
+            "AND3_X1": 4,
+            "AND4_X1": 1,
+            "AOI211_X1": 2,
+            "AOI21_X1": 33,
+            "AOI222_X1": 1,
+            "AOI22_X1": 3,
+            "INV_X1": 50,
+            "MUX2_X1": 18,
+            "NAND2_X1": 41,
+            "NAND3_X1": 6,
+            "NAND4_X1": 4,
+            "NOR2_X1": 53,
+            "NOR3_X1": 6,
+            "NOR4_X1": 7,
+            "OAI211_X1": 7,
+            "OAI21_X1": 33,
+            "OR2_X1": 15,
+            "OR3_X1": 5,
+            "OR4_X1": 1,
+            "XNOR2_X1": 65,
+            "XOR2_X1": 22
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\a[1]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 13.61,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c09",
+      "origin": "resynth:syn3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 497.2, delay 920.6 ps, depth 17 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "ABC logic re-synthesis (syn3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 497.154,
+        "delay": 920.62,
+        "depth": 17,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 17,
+        "cells": {
+          "AND2_X1": 3,
+          "AND3_X1": 2,
+          "AND4_X1": 2,
+          "AOI211_X1": 11,
+          "AOI21_X1": 31,
+          "AOI221_X1": 4,
+          "AOI22_X1": 16,
+          "INV_X1": 63,
+          "MUX2_X1": 12,
+          "NAND2_X1": 44,
+          "NAND3_X1": 12,
+          "NAND4_X1": 8,
+          "NOR2_X1": 44,
+          "NOR3_X1": 8,
+          "NOR4_X1": 7,
+          "OAI211_X1": 10,
+          "OAI21_X1": 41,
+          "OAI221_X1": 10,
+          "OAI22_X1": 14,
+          "OR2_X1": 7,
+          "OR3_X1": 1,
+          "OR4_X1": 2,
+          "XNOR2_X1": 57,
+          "XOR2_X1": 32
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[0]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 16.7,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 480.928,
+          "delay": 1007.17,
+          "depth": 17,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 17,
+          "cells": {
+            "AND2_X1": 9,
+            "AND3_X1": 2,
+            "AND4_X1": 1,
+            "AOI211_X1": 9,
+            "AOI21_X1": 44,
+            "AOI221_X1": 4,
+            "AOI222_X1": 1,
+            "AOI22_X1": 12,
+            "INV_X1": 56,
+            "MUX2_X1": 13,
+            "NAND2_X1": 44,
+            "NAND3_X1": 7,
+            "NAND4_X1": 6,
+            "NOR2_X1": 41,
+            "NOR3_X1": 9,
+            "NOR4_X1": 9,
+            "OAI211_X1": 8,
+            "OAI21_X1": 36,
+            "OAI221_X1": 6,
+            "OAI22_X1": 9,
+            "OAI33_X1": 1,
+            "OR2_X1": 8,
+            "OR3_X1": 4,
+            "OR4_X1": 2,
+            "XNOR2_X1": 56,
+            "XOR2_X1": 29
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\a[0]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 16.7,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c10",
+      "origin": "resynth:syn4(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 465.2, delay 1078.5 ps, depth 29 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "ABC logic re-synthesis (syn4) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 465.234,
+        "delay": 1078.47,
+        "depth": 29,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 29,
+        "cells": {
+          "AND2_X1": 9,
+          "AND3_X1": 2,
+          "AND4_X1": 1,
+          "AOI211_X1": 6,
+          "AOI21_X1": 44,
+          "AOI221_X1": 4,
+          "AOI22_X1": 5,
+          "INV_X1": 50,
+          "MUX2_X1": 20,
+          "NAND2_X1": 54,
+          "NAND3_X1": 11,
+          "NAND4_X1": 6,
+          "NOR2_X1": 48,
+          "NOR3_X1": 8,
+          "NOR4_X1": 7,
+          "OAI211_X1": 13,
+          "OAI21_X1": 44,
+          "OAI221_X1": 6,
+          "OAI22_X1": 2,
+          "OR2_X1": 9,
+          "XNOR2_X1": 42,
+          "XOR2_X1": 30
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[1]",
+          "\\c[29]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 16.81,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 460.978,
+          "delay": 1089.69,
+          "depth": 30,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 30,
+          "cells": {
+            "AND2_X1": 7,
+            "AND3_X1": 1,
+            "AND4_X1": 2,
+            "AOI211_X1": 7,
+            "AOI21_X1": 48,
+            "AOI221_X1": 6,
+            "AOI22_X1": 7,
+            "INV_X1": 54,
+            "MUX2_X1": 22,
+            "NAND2_X1": 51,
+            "NAND3_X1": 9,
+            "NAND4_X1": 5,
+            "NOR2_X1": 45,
+            "NOR3_X1": 5,
+            "NOR4_X1": 3,
+            "OAI211_X1": 9,
+            "OAI21_X1": 37,
+            "OAI221_X1": 6,
+            "OAI22_X1": 5,
+            "OR2_X1": 6,
+            "OR3_X1": 2,
+            "OR4_X1": 2,
+            "XNOR2_X1": 41,
+            "XOR2_X1": 33
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\a[0]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 16.81,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c11",
+      "origin": "resynth:syn2_dch(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 477.7, delay 1107.9 ps, depth 21 is not better than the baseline area 423.2, delay 1152.0 ps, depth 32",
+      "plan": "ABC logic re-synthesis (syn2_dch) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 477.736,
+        "delay": 1107.91,
+        "depth": 21,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 21,
+        "cells": {
+          "AND2_X1": 10,
+          "AND4_X1": 1,
+          "AOI211_X1": 6,
+          "AOI21_X1": 51,
+          "AOI221_X1": 9,
+          "AOI22_X1": 11,
+          "INV_X1": 59,
+          "MUX2_X1": 10,
+          "NAND2_X1": 39,
+          "NAND3_X1": 8,
+          "NAND4_X1": 6,
+          "NOR2_X1": 44,
+          "NOR3_X1": 7,
+          "NOR4_X1": 8,
+          "OAI211_X1": 12,
+          "OAI21_X1": 41,
+          "OAI221_X1": 4,
+          "OAI22_X1": 6,
+          "OR2_X1": 7,
+          "OR4_X1": 2,
+          "XNOR2_X1": 60,
+          "XOR2_X1": 27
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\a[2]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 15.91,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 472.416,
+          "delay": 1047.9,
+          "depth": 24,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 24,
+          "cells": {
+            "AND2_X1": 8,
+            "AND4_X1": 1,
+            "AOI211_X1": 12,
+            "AOI21_X1": 31,
+            "AOI221_X1": 3,
+            "AOI222_X1": 1,
+            "AOI22_X1": 14,
+            "INV_X1": 50,
+            "MUX2_X1": 11,
+            "NAND2_X1": 60,
+            "NAND3_X1": 15,
+            "NAND4_X1": 3,
+            "NOR2_X1": 45,
+            "NOR3_X1": 10,
+            "NOR4_X1": 2,
+            "OAI211_X1": 13,
+            "OAI21_X1": 39,
+            "OAI221_X1": 4,
+            "OAI22_X1": 7,
+            "OR2_X1": 9,
+            "OR3_X1": 3,
+            "OR4_X1": 2,
+            "XNOR2_X1": 51,
+            "XOR2_X1": 32
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\c[31]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 15.91,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c12",
+      "origin": "resynth:dc2x3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "verified",
+      "problem": "",
+      "plan": "ABC logic re-synthesis (dc2x3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 421.344,
+        "delay": 1138.86,
+        "depth": 31,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 31,
+        "cells": {
+          "AND2_X1": 13,
+          "AND3_X1": 4,
+          "AND4_X1": 2,
+          "AOI211_X1": 1,
+          "AOI21_X1": 39,
+          "AOI22_X1": 2,
+          "INV_X1": 43,
+          "MUX2_X1": 21,
+          "NAND2_X1": 51,
+          "NAND3_X1": 3,
+          "NAND4_X1": 2,
+          "NOR2_X1": 42,
+          "NOR3_X1": 5,
+          "NOR4_X1": 5,
+          "OAI211_X1": 5,
+          "OAI21_X1": 35,
+          "OAI221_X1": 1,
+          "OAI22_X1": 2,
+          "OR2_X1": 7,
+          "OR3_X1": 5,
+          "OR4_X1": 2,
+          "XNOR2_X1": 53,
+          "XOR2_X1": 31
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\b[1]",
+          "\\c[31]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 13.29,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 430.92,
+          "delay": 1372.99,
+          "depth": 32,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 32,
+          "cells": {
+            "AND2_X1": 17,
+            "AND3_X1": 7,
+            "AND4_X1": 1,
+            "AOI211_X1": 9,
+            "AOI21_X1": 16,
+            "AOI221_X1": 1,
+            "AOI22_X1": 1,
+            "INV_X1": 45,
+            "MUX2_X1": 17,
+            "NAND2_X1": 53,
+            "NAND3_X1": 9,
+            "NAND4_X1": 4,
+            "NOR2_X1": 40,
+            "NOR3_X1": 9,
+            "NOR4_X1": 8,
+            "OAI211_X1": 4,
+            "OAI21_X1": 39,
+            "OAI221_X1": 3,
+            "OAI22_X1": 3,
+            "OR2_X1": 6,
+            "OR3_X1": 8,
+            "XNOR2_X1": 45,
+            "XOR2_X1": 38
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\b[1]",
+            "\\c[30]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 13.29,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": true,
+        "relaxed": false,
+        "stage": "done",
+        "message": "",
+        "mismatch": null,
+        "evidence": "sim: 6010 vectors/cycles strict-VCD PASS; course stimuli PASS: case3_tb.v; formal: PROVED (ABC iprove: miter output is constant 0)",
+        "sim": {
+          "ok": true,
+          "relaxed_ok": false,
+          "course_passed": [
+            "course-tb:case3_tb.v"
+          ],
+          "error": "",
+          "mismatch": null,
+          "bad_outputs": [],
+          "n_vectors": 6010,
+          "seconds": 4.87
+        },
+        "formal": {
+          "kind": "comb",
+          "status": "proved",
+          "depth": 0,
+          "message": "ABC iprove: miter output is constant 0",
+          "seconds": 5.55,
+          "trace_len": 0
+        },
+        "seconds": 12.24
+      }
+    }
+  ],
+  "reproducibility": {
+    "input_sha256": "ec8a083638dbd36009fa8dea9ebcfc6e080c8bd781905576a597edb70857c7ca",
+    "python": "3.10.12",
+    "yosys_version": "0.70",
+    "liberty_sha256": "8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1",
+    "llm_model": "deepseek-v4.1-flash",
+    "budget": {
+      "metric": "full",
+      "course_guard": true,
+      "call_limit": null,
+      "arithmetic": true,
+      "allow_mem": false,
+      "allow_relaxed": true,
+      "accept": "bounded",
+      "rescue_calls": 4,
+      "resynth": "full",
+      "resynth_seconds": 30,
+      "max_calls": 6,
+      "max_refine": 1,
+      "max_repair": 1,
+      "time_limit": 900,
+      "n_init": 2,
+      "patience": 1,
+      "min_gain": 0.005
+    },
+    "formal_required": "bounded",
+    "output_sha256": "801cead7a0a25bda199e0d3a48c08b9ac0e68c1d4cd4cbaf516855c39eb33814"
+  },
+  "robust_gain": false,
+  "gain": {
+    "area_pct": -0.44,
+    "delay_pct": -1.14,
+    "ltp_pct": -3.12
+  }
+}

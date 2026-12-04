@@ -1,0 +1,2251 @@
+{
+  "top": "div_16bit",
+  "input": "/f/Projects/EDA_work/rtl_agent/cases/public/case4/rtl.v",
+  "kind": "combinational",
+  "status": "no-gain",
+  "tier": null,
+  "policy": {
+    "accept": "bounded",
+    "allow_relaxed": true
+  },
+  "error": "",
+  "metric": "full",
+  "baseline": {
+    "area": 755.972,
+    "delay": 3097.18,
+    "depth": 63,
+    "seq_area": 0,
+    "ltp": 63,
+    "synth_flow": {
+      "area": 771.134,
+      "delay": 3219.0,
+      "depth": 57,
+      "seq_area": 0
+    },
+    "course_area": 755.972,
+    "course_ltp": 63,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 23,
+      "AND3_X1": 5,
+      "AOI211_X1": 9,
+      "AOI21_X1": 63,
+      "AOI221_X1": 12,
+      "AOI22_X1": 11,
+      "INV_X1": 52,
+      "MUX2_X1": 47,
+      "NAND2_X1": 104,
+      "NAND3_X1": 18,
+      "NOR2_X1": 120,
+      "NOR3_X1": 15,
+      "NOR4_X1": 2,
+      "OAI211_X1": 20,
+      "OAI21_X1": 56,
+      "OAI221_X1": 6,
+      "OAI22_X1": 2,
+      "OAI33_X1": 1,
+      "OR2_X1": 30,
+      "OR3_X1": 7,
+      "XNOR2_X1": 74,
+      "XOR2_X1": 13
+    }
+  },
+  "optimized": {
+    "area": 755.972,
+    "delay": 3097.18,
+    "depth": 63,
+    "seq_area": 0,
+    "ltp": 63,
+    "synth_flow": {
+      "area": 771.134,
+      "delay": 3219.0,
+      "depth": 57,
+      "seq_area": 0
+    },
+    "course_area": 755.972,
+    "course_ltp": 63,
+    "course_hier_area": null,
+    "cells": {
+      "AND2_X1": 23,
+      "AND3_X1": 5,
+      "AOI211_X1": 9,
+      "AOI21_X1": 63,
+      "AOI221_X1": 12,
+      "AOI22_X1": 11,
+      "INV_X1": 52,
+      "MUX2_X1": 47,
+      "NAND2_X1": 104,
+      "NAND3_X1": 18,
+      "NOR2_X1": 120,
+      "NOR3_X1": 15,
+      "NOR4_X1": 2,
+      "OAI211_X1": 20,
+      "OAI21_X1": 56,
+      "OAI221_X1": 6,
+      "OAI22_X1": 2,
+      "OAI33_X1": 1,
+      "OR2_X1": 30,
+      "OR3_X1": 7,
+      "XNOR2_X1": 74,
+      "XOR2_X1": 13
+    },
+    "candidate": null
+  },
+  "verification": null,
+  "usage": {
+    "calls": 5,
+    "logical_calls": 5,
+    "prompt_tokens": 14284,
+    "completion_tokens": 6965,
+    "reasoning_tokens": 0,
+    "cached_tokens": 13440,
+    "total_tokens": 21249,
+    "llm_seconds": 48.6
+  },
+  "runtime_s": 235.0,
+  "stop_reason": "no further gain",
+  "graph_trace": [
+    [
+      "setup",
+      18.69
+    ],
+    [
+      "arithmetic",
+      0.0
+    ],
+    [
+      "evaluate_arithmetic",
+      0.0
+    ],
+    [
+      "generate",
+      11.24
+    ],
+    [
+      "evaluate",
+      12.44
+    ],
+    [
+      "refine",
+      12.92
+    ],
+    [
+      "evaluate_refine",
+      2.58
+    ],
+    [
+      "resynth",
+      34.05
+    ],
+    [
+      "evaluate_resynth",
+      106.72
+    ],
+    [
+      "rescue",
+      7.57
+    ],
+    [
+      "evaluate",
+      12.41
+    ],
+    [
+      "refine",
+      13.28
+    ],
+    [
+      "evaluate_refine",
+      3.07
+    ],
+    [
+      "finalize",
+      0.0
+    ]
+  ],
+  "candidates": [
+    {
+      "id": "c01",
+      "origin": "init:conservative",
+      "parent": null,
+      "depth": 0,
+      "strategy": "conservative",
+      "status": "no-gain",
+      "problem": "[metrics] area 763.7, delay 3225.4 ps, depth 60 is not better than the baseline area 756.0, delay 3097.2 ps, depth 63",
+      "plan": "- Replace the 9-step restoring divider chain with a single `/` and `%` operator on 16-bit A and 8-bit B (Yosys will synthesize one divider; but that may be large). Better: keep restoring structure but share the single subtractor/comparator since steps are sequential in data dependency — they are NOT mutually exclusive, so can't share. Instead narrow: quotient only needs 9 bits, remainder 8 bits.\n- Actually the chain is inherently serial (each step depends on previous). Keep it but note q8 uses `<` while others use `9'(b) < candidate`; unify to same comparator form.\n- Simplify: `initial_gt` is dead (unused). Remove it.\n- The `>> 0` shifts are no-ops; remove.\n- Use `A / B` and `A % B` directly with B!=0 guard — Yosys synthesizes a divider; but that likely costs more area than the ripple. Keep ripple but clean.\n- Merge: q8 step and remainder0 use `b < initial_remainder`; others use `b < candidate`. Keep consistent.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 763.686,
+        "delay": 3225.42,
+        "depth": 60,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 60,
+        "cells": {
+          "AND2_X1": 23,
+          "AND3_X1": 2,
+          "AOI211_X1": 14,
+          "AOI21_X1": 64,
+          "AOI221_X1": 11,
+          "AOI222_X1": 1,
+          "AOI22_X1": 10,
+          "INV_X1": 48,
+          "MUX2_X1": 50,
+          "NAND2_X1": 79,
+          "NAND3_X1": 15,
+          "NOR2_X1": 130,
+          "NOR3_X1": 20,
+          "NOR4_X1": 2,
+          "OAI211_X1": 15,
+          "OAI21_X1": 54,
+          "OAI221_X1": 8,
+          "OAI22_X1": 5,
+          "OAI33_X1": 1,
+          "OR2_X1": 33,
+          "OR3_X1": 7,
+          "XNOR2_X1": 83,
+          "XOR2_X1": 10
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[2]",
+          "\\odd[4]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 2.16,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 784.7,
+          "delay": 3036.99,
+          "depth": 56,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 56,
+          "cells": {
+            "AND2_X1": 38,
+            "AND3_X1": 4,
+            "AOI211_X1": 31,
+            "AOI21_X1": 67,
+            "AOI221_X1": 8,
+            "AOI222_X1": 2,
+            "AOI22_X1": 14,
+            "INV_X1": 52,
+            "MUX2_X1": 50,
+            "NAND2_X1": 62,
+            "NAND3_X1": 12,
+            "NAND4_X1": 1,
+            "NOR2_X1": 104,
+            "NOR3_X1": 14,
+            "NOR4_X1": 3,
+            "OAI211_X1": 21,
+            "OAI21_X1": 49,
+            "OAI221_X1": 9,
+            "OAI22_X1": 10,
+            "OAI33_X1": 3,
+            "OR2_X1": 23,
+            "OR3_X1": 9,
+            "XNOR2_X1": 73,
+            "XOR2_X1": 24
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\A[9]",
+            "\\odd[6]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 2.16,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c02",
+      "origin": "init:datapath",
+      "parent": null,
+      "depth": 0,
+      "strategy": "datapath",
+      "status": "no-gain",
+      "problem": "[metrics] area 756.8, delay 5433.8 ps, depth 111 is not better than the baseline area 756.0, delay 3097.2 ps, depth 63",
+      "plan": "- Replace the 9-step ripple restoring divider with a single behavioral division: quotient = A/B, remainder = A%B, both computed once and gated by B!=0.\n- Since quotient < 512 and remainder < 256, keep the same zero-extended output widths but let the synthesizer build one divider instead of nine chained subtract/compare stages.\n- Keep the exact output assignment statements (ternary on b_nonzero) and port names/widths.\n- b_nonzero = (B != 0) computed once and shared by both outputs.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 756.77,
+        "delay": 5433.83,
+        "depth": 111,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 111,
+        "cells": {
+          "AND2_X1": 27,
+          "AND3_X1": 11,
+          "AND4_X1": 1,
+          "AOI211_X1": 10,
+          "AOI21_X1": 56,
+          "AOI221_X1": 1,
+          "AOI22_X1": 2,
+          "INV_X1": 56,
+          "MUX2_X1": 62,
+          "NAND2_X1": 42,
+          "NAND3_X1": 14,
+          "NAND4_X1": 1,
+          "NOR2_X1": 91,
+          "NOR3_X1": 11,
+          "NOR4_X1": 1,
+          "OAI211_X1": 5,
+          "OAI21_X1": 51,
+          "OAI221_X1": 4,
+          "OAI22_X1": 2,
+          "OAI33_X1": 5,
+          "OR2_X1": 40,
+          "OR3_X1": 9,
+          "OR4_X1": 1,
+          "XNOR2_X1": 129,
+          "XOR2_X1": 8
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[7]",
+          "\\odd[1]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 12.17,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 755.44,
+          "delay": 5586.48,
+          "depth": 110,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 110,
+          "cells": {
+            "AND2_X1": 33,
+            "AND3_X1": 12,
+            "AOI211_X1": 10,
+            "AOI21_X1": 62,
+            "AOI22_X1": 5,
+            "INV_X1": 54,
+            "MUX2_X1": 48,
+            "NAND2_X1": 53,
+            "NAND3_X1": 14,
+            "NOR2_X1": 94,
+            "NOR3_X1": 11,
+            "NOR4_X1": 1,
+            "OAI211_X1": 7,
+            "OAI21_X1": 64,
+            "OAI221_X1": 4,
+            "OAI22_X1": 2,
+            "OAI33_X1": 6,
+            "OR2_X1": 42,
+            "OR3_X1": 4,
+            "OR4_X1": 1,
+            "XNOR2_X1": 113,
+            "XOR2_X1": 16
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[7]",
+            "\\odd[4]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 12.17,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c03",
+      "origin": "init:logic",
+      "parent": null,
+      "depth": 0,
+      "strategy": "logic",
+      "status": "no-gain",
+      "problem": "[metrics] area 756.0, delay 3097.2 ps, depth 63 is not better than the baseline area 756.0, delay 3097.2 ps, depth 63",
+      "plan": "- Replace strict `<` comparisons with borrow-based `>=`/subtract to share one subtractor per stage; use `candidate >= B` equivalently to `B < candidate`.\n- Compute each stage's remainder as `candidate - (gt ? B : 0)` using a single conditional subtract, and derive q from the borrow of `candidate - B`.\n- Keep the same 9-bit quotient assembly and zero-extension; keep result/odd assignment statements identical.\n- Factor the repeated `B < candidate` into subtract-borrow to reduce XNOR/comparator cells.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 755.972,
+        "delay": 3097.18,
+        "depth": 63,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 63,
+        "cells": {
+          "AND2_X1": 23,
+          "AND3_X1": 5,
+          "AOI211_X1": 9,
+          "AOI21_X1": 63,
+          "AOI221_X1": 12,
+          "AOI22_X1": 11,
+          "INV_X1": 52,
+          "MUX2_X1": 47,
+          "NAND2_X1": 104,
+          "NAND3_X1": 18,
+          "NOR2_X1": 120,
+          "NOR3_X1": 15,
+          "NOR4_X1": 2,
+          "OAI211_X1": 20,
+          "OAI21_X1": 56,
+          "OAI221_X1": 6,
+          "OAI22_X1": 2,
+          "OAI33_X1": 1,
+          "OR2_X1": 30,
+          "OR3_X1": 7,
+          "XNOR2_X1": 74,
+          "XOR2_X1": 13
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[1]",
+          "\\odd[5]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 2.38,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 771.134,
+          "delay": 3219.0,
+          "depth": 57,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 57,
+          "cells": {
+            "AND2_X1": 23,
+            "AND3_X1": 6,
+            "AOI211_X1": 22,
+            "AOI21_X1": 63,
+            "AOI221_X1": 13,
+            "AOI222_X1": 3,
+            "AOI22_X1": 14,
+            "INV_X1": 51,
+            "MUX2_X1": 51,
+            "NAND2_X1": 61,
+            "NAND3_X1": 13,
+            "NOR2_X1": 76,
+            "NOR3_X1": 13,
+            "NOR4_X1": 3,
+            "OAI211_X1": 21,
+            "OAI21_X1": 54,
+            "OAI221_X1": 13,
+            "OAI222_X1": 2,
+            "OAI22_X1": 13,
+            "OAI33_X1": 2,
+            "OR2_X1": 17,
+            "OR3_X1": 4,
+            "XNOR2_X1": 88,
+            "XOR2_X1": 24
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[0]",
+            "\\odd[4]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 2.38,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c04",
+      "origin": "resynth:deep(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (deep) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 716.338,
+        "delay": 3427.11,
+        "depth": 65,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 65,
+        "cells": {
+          "AND2_X1": 30,
+          "AND3_X1": 7,
+          "AND4_X1": 1,
+          "AOI211_X1": 22,
+          "AOI21_X1": 62,
+          "AOI221_X1": 3,
+          "AOI22_X1": 4,
+          "INV_X1": 55,
+          "MUX2_X1": 42,
+          "NAND2_X1": 66,
+          "NAND3_X1": 15,
+          "NAND4_X1": 2,
+          "NOR2_X1": 91,
+          "NOR3_X1": 11,
+          "NOR4_X1": 4,
+          "OAI211_X1": 16,
+          "OAI21_X1": 64,
+          "OAI221_X1": 3,
+          "OAI222_X1": 1,
+          "OAI33_X1": 1,
+          "OR2_X1": 20,
+          "OR3_X1": 6,
+          "OR4_X1": 2,
+          "XNOR2_X1": 89,
+          "XOR2_X1": 17
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[1]",
+          "\\odd[2]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 17.71,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 649.306,
+          "delay": 3871.12,
+          "depth": 70,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 70,
+          "cells": {
+            "AND2_X1": 28,
+            "AND3_X1": 8,
+            "AOI211_X1": 13,
+            "AOI21_X1": 47,
+            "AOI221_X1": 5,
+            "AOI22_X1": 6,
+            "INV_X1": 51,
+            "MUX2_X1": 37,
+            "NAND2_X1": 48,
+            "NAND3_X1": 8,
+            "NAND4_X1": 1,
+            "NOR2_X1": 87,
+            "NOR3_X1": 19,
+            "NOR4_X1": 4,
+            "OAI211_X1": 12,
+            "OAI21_X1": 46,
+            "OAI221_X1": 3,
+            "OAI22_X1": 1,
+            "OAI33_X1": 5,
+            "OR2_X1": 24,
+            "OR3_X1": 5,
+            "OR4_X1": 1,
+            "XNOR2_X1": 92,
+            "XOR2_X1": 16
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[0]",
+            "\\odd[3]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 17.34,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 7.42
+        },
+        "formal": null,
+        "seconds": 42.17
+      }
+    },
+    {
+      "id": "c05",
+      "origin": "resynth:deep_s7(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "duplicate",
+      "problem": "same area/delay/cell mix as a candidate already verified",
+      "plan": "ABC logic re-synthesis (deep_s7) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 716.338,
+        "delay": 3427.11,
+        "depth": 65,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 65,
+        "cells": {
+          "AND2_X1": 30,
+          "AND3_X1": 7,
+          "AND4_X1": 1,
+          "AOI211_X1": 22,
+          "AOI21_X1": 62,
+          "AOI221_X1": 3,
+          "AOI22_X1": 4,
+          "INV_X1": 55,
+          "MUX2_X1": 42,
+          "NAND2_X1": 66,
+          "NAND3_X1": 15,
+          "NAND4_X1": 2,
+          "NOR2_X1": 91,
+          "NOR3_X1": 11,
+          "NOR4_X1": 4,
+          "OAI211_X1": 16,
+          "OAI21_X1": 64,
+          "OAI221_X1": 3,
+          "OAI222_X1": 1,
+          "OAI33_X1": 1,
+          "OR2_X1": 20,
+          "OR3_X1": 6,
+          "OR4_X1": 2,
+          "XNOR2_X1": 89,
+          "XOR2_X1": 17
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[1]",
+          "\\odd[2]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 16.98,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 649.306,
+          "delay": 3871.12,
+          "depth": 70,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 70,
+          "cells": {
+            "AND2_X1": 28,
+            "AND3_X1": 8,
+            "AOI211_X1": 13,
+            "AOI21_X1": 47,
+            "AOI221_X1": 5,
+            "AOI22_X1": 6,
+            "INV_X1": 51,
+            "MUX2_X1": 37,
+            "NAND2_X1": 48,
+            "NAND3_X1": 8,
+            "NAND4_X1": 1,
+            "NOR2_X1": 87,
+            "NOR3_X1": 19,
+            "NOR4_X1": 4,
+            "OAI211_X1": 12,
+            "OAI21_X1": 46,
+            "OAI221_X1": 3,
+            "OAI22_X1": 1,
+            "OAI33_X1": 5,
+            "OR2_X1": 24,
+            "OR3_X1": 5,
+            "OR4_X1": 1,
+            "XNOR2_X1": 92,
+            "XOR2_X1": 16
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[0]",
+            "\\odd[3]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 16.75,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c06",
+      "origin": "resynth:deep_l(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (deep_l) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 733.628,
+        "delay": 3511.27,
+        "depth": 66,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 66,
+        "cells": {
+          "AND2_X1": 21,
+          "AND3_X1": 7,
+          "AND4_X1": 1,
+          "AOI211_X1": 27,
+          "AOI21_X1": 60,
+          "AOI221_X1": 2,
+          "AOI22_X1": 5,
+          "INV_X1": 55,
+          "MUX2_X1": 44,
+          "NAND2_X1": 63,
+          "NAND3_X1": 10,
+          "NAND4_X1": 2,
+          "NOR2_X1": 102,
+          "NOR3_X1": 15,
+          "NOR4_X1": 6,
+          "OAI211_X1": 22,
+          "OAI21_X1": 53,
+          "OAI221_X1": 2,
+          "OAI22_X1": 3,
+          "OAI33_X1": 4,
+          "OR2_X1": 25,
+          "OR3_X1": 5,
+          "XNOR2_X1": 92,
+          "XOR2_X1": 19
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\A[8]",
+          "\\odd[6]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 16.54,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 645.582,
+          "delay": 3732.5,
+          "depth": 72,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 72,
+          "cells": {
+            "AND2_X1": 25,
+            "AND3_X1": 5,
+            "AOI211_X1": 10,
+            "AOI21_X1": 51,
+            "AOI221_X1": 2,
+            "AOI222_X1": 1,
+            "AOI22_X1": 9,
+            "INV_X1": 46,
+            "MUX2_X1": 43,
+            "NAND2_X1": 55,
+            "NAND3_X1": 10,
+            "NAND4_X1": 1,
+            "NOR2_X1": 83,
+            "NOR3_X1": 11,
+            "NOR4_X1": 3,
+            "OAI211_X1": 8,
+            "OAI21_X1": 45,
+            "OAI221_X1": 5,
+            "OAI22_X1": 3,
+            "OAI33_X1": 4,
+            "OR2_X1": 25,
+            "OR3_X1": 5,
+            "OR4_X1": 2,
+            "XNOR2_X1": 87,
+            "XOR2_X1": 20
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[0]",
+            "\\odd[1]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 16.54,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 6.91
+        },
+        "formal": null,
+        "seconds": 39.42
+      }
+    },
+    {
+      "id": "c07",
+      "origin": "resynth:deep_bd(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (deep_bd) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 647.444,
+        "delay": 4090.93,
+        "depth": 68,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 68,
+        "cells": {
+          "AND2_X1": 26,
+          "AND3_X1": 12,
+          "AOI211_X1": 12,
+          "AOI21_X1": 45,
+          "AOI221_X1": 3,
+          "AOI22_X1": 5,
+          "INV_X1": 51,
+          "MUX2_X1": 38,
+          "NAND2_X1": 60,
+          "NAND3_X1": 7,
+          "NAND4_X1": 2,
+          "NOR2_X1": 98,
+          "NOR3_X1": 9,
+          "NOR4_X1": 6,
+          "OAI211_X1": 13,
+          "OAI21_X1": 51,
+          "OAI221_X1": 2,
+          "OAI22_X1": 2,
+          "OAI33_X1": 6,
+          "OR2_X1": 25,
+          "OR3_X1": 4,
+          "XNOR2_X1": 75,
+          "XOR2_X1": 23
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[0]",
+          "\\odd[0]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 20.9,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 699.048,
+          "delay": 3827.55,
+          "depth": 65,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 65,
+          "cells": {
+            "AND2_X1": 33,
+            "AND3_X1": 8,
+            "AND4_X1": 1,
+            "AOI211_X1": 16,
+            "AOI21_X1": 54,
+            "AOI221_X1": 1,
+            "AOI222_X1": 1,
+            "AOI22_X1": 3,
+            "INV_X1": 57,
+            "MUX2_X1": 47,
+            "NAND2_X1": 57,
+            "NAND3_X1": 8,
+            "NAND4_X1": 2,
+            "NOR2_X1": 91,
+            "NOR3_X1": 13,
+            "NOR4_X1": 6,
+            "OAI211_X1": 10,
+            "OAI21_X1": 44,
+            "OAI221_X1": 3,
+            "OAI33_X1": 7,
+            "OR2_X1": 30,
+            "OR3_X1": 7,
+            "OR4_X1": 4,
+            "XNOR2_X1": 76,
+            "XOR2_X1": 31
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\A[8]",
+            "\\odd[0]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 19.58,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 7.78
+        },
+        "formal": null,
+        "seconds": 42.75
+      }
+    },
+    {
+      "id": "c08",
+      "origin": "resynth:syn3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (syn3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 693.462,
+        "delay": 3005.16,
+        "depth": 55,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 55,
+        "cells": {
+          "AND2_X1": 23,
+          "AND3_X1": 7,
+          "AOI211_X1": 17,
+          "AOI21_X1": 84,
+          "AOI221_X1": 16,
+          "AOI22_X1": 15,
+          "INV_X1": 33,
+          "NAND2_X1": 63,
+          "NAND3_X1": 6,
+          "NOR2_X1": 95,
+          "NOR3_X1": 22,
+          "NOR4_X1": 2,
+          "OAI211_X1": 12,
+          "OAI21_X1": 43,
+          "OAI221_X1": 6,
+          "OAI222_X1": 6,
+          "OAI22_X1": 13,
+          "OAI33_X1": 8,
+          "OR2_X1": 19,
+          "OR3_X1": 7,
+          "XNOR2_X1": 98,
+          "XOR2_X1": 15
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[0]",
+          "\\odd[6]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 20.24,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 726.446,
+          "delay": 2965.23,
+          "depth": 53,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 53,
+          "cells": {
+            "AND2_X1": 15,
+            "AND3_X1": 4,
+            "AOI211_X1": 17,
+            "AOI21_X1": 71,
+            "AOI221_X1": 10,
+            "AOI222_X1": 3,
+            "AOI22_X1": 28,
+            "INV_X1": 38,
+            "MUX2_X1": 3,
+            "NAND2_X1": 73,
+            "NAND3_X1": 10,
+            "NOR2_X1": 103,
+            "NOR3_X1": 18,
+            "NOR4_X1": 2,
+            "OAI211_X1": 12,
+            "OAI21_X1": 64,
+            "OAI221_X1": 15,
+            "OAI222_X1": 1,
+            "OAI22_X1": 19,
+            "OAI33_X1": 4,
+            "OR2_X1": 19,
+            "OR3_X1": 4,
+            "XNOR2_X1": 95,
+            "XOR2_X1": 18
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[3]",
+            "\\odd[3]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 20.24,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 9.17
+        },
+        "formal": null,
+        "seconds": 46.21
+      }
+    },
+    {
+      "id": "c09",
+      "origin": "resynth:syn4(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (syn4) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 735.49,
+        "delay": 2946.24,
+        "depth": 57,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 57,
+        "cells": {
+          "AND2_X1": 27,
+          "AND3_X1": 10,
+          "AND4_X1": 1,
+          "AOI211_X1": 15,
+          "AOI21_X1": 74,
+          "AOI221_X1": 12,
+          "AOI222_X1": 4,
+          "AOI22_X1": 13,
+          "INV_X1": 46,
+          "MUX2_X1": 4,
+          "NAND2_X1": 64,
+          "NAND3_X1": 9,
+          "NAND4_X1": 2,
+          "NOR2_X1": 117,
+          "NOR3_X1": 24,
+          "NOR4_X1": 2,
+          "OAI211_X1": 19,
+          "OAI21_X1": 54,
+          "OAI221_X1": 7,
+          "OAI222_X1": 6,
+          "OAI22_X1": 13,
+          "OAI33_X1": 11,
+          "OR2_X1": 22,
+          "OR3_X1": 3,
+          "XNOR2_X1": 77,
+          "XOR2_X1": 23
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[2]",
+          "\\odd[7]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 21.2,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 753.578,
+          "delay": 2727.7,
+          "depth": 53,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 53,
+          "cells": {
+            "AND2_X1": 17,
+            "AND3_X1": 9,
+            "AOI211_X1": 15,
+            "AOI21_X1": 81,
+            "AOI221_X1": 15,
+            "AOI22_X1": 27,
+            "INV_X1": 45,
+            "MUX2_X1": 8,
+            "NAND2_X1": 93,
+            "NAND3_X1": 12,
+            "NAND4_X1": 1,
+            "NOR2_X1": 92,
+            "NOR3_X1": 16,
+            "NOR4_X1": 2,
+            "OAI211_X1": 10,
+            "OAI21_X1": 61,
+            "OAI221_X1": 11,
+            "OAI222_X1": 3,
+            "OAI22_X1": 20,
+            "OAI33_X1": 4,
+            "OR2_X1": 18,
+            "OR3_X1": 6,
+            "XNOR2_X1": 93,
+            "XOR2_X1": 16
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[2]",
+            "\\odd[7]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 20.41,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 7.97
+        },
+        "formal": null,
+        "seconds": 26.29
+      }
+    },
+    {
+      "id": "c10",
+      "origin": "resynth:syn2_dch(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "fail-sim",
+      "problem": "[waveform-events] Output `result` has the same settled values but the original also produces events [(1030, '111111111'), (1370, '111111111'), (2010, '111111111')] that yours does not: it re-assigns this output procedurally inside a time step. Replicate the original assignment sequence for this output exactly (same default/intermediate assignments, same statement order).",
+      "plan": "ABC logic re-synthesis (syn2_dch) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 743.47,
+        "delay": 3012.05,
+        "depth": 55,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 55,
+        "cells": {
+          "AND2_X1": 27,
+          "AND3_X1": 10,
+          "AOI211_X1": 13,
+          "AOI21_X1": 76,
+          "AOI221_X1": 13,
+          "AOI222_X1": 1,
+          "AOI22_X1": 15,
+          "INV_X1": 48,
+          "MUX2_X1": 20,
+          "NAND2_X1": 85,
+          "NAND3_X1": 11,
+          "NAND4_X1": 1,
+          "NOR2_X1": 85,
+          "NOR3_X1": 21,
+          "NOR4_X1": 2,
+          "OAI211_X1": 8,
+          "OAI21_X1": 61,
+          "OAI221_X1": 10,
+          "OAI222_X1": 3,
+          "OAI22_X1": 14,
+          "OAI33_X1": 7,
+          "OR2_X1": 23,
+          "OR3_X1": 3,
+          "OR4_X1": 2,
+          "XNOR2_X1": 86,
+          "XOR2_X1": 16
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[2]",
+          "\\odd[7]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 18.84,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 729.106,
+          "delay": 2865.26,
+          "depth": 55,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 55,
+          "cells": {
+            "AND2_X1": 31,
+            "AND3_X1": 7,
+            "AOI211_X1": 11,
+            "AOI21_X1": 85,
+            "AOI221_X1": 6,
+            "AOI222_X1": 3,
+            "AOI22_X1": 18,
+            "INV_X1": 41,
+            "MUX2_X1": 20,
+            "NAND2_X1": 70,
+            "NAND3_X1": 15,
+            "NOR2_X1": 96,
+            "NOR3_X1": 15,
+            "NOR4_X1": 3,
+            "OAI211_X1": 12,
+            "OAI21_X1": 62,
+            "OAI221_X1": 7,
+            "OAI222_X1": 2,
+            "OAI22_X1": 14,
+            "OAI33_X1": 1,
+            "OR2_X1": 20,
+            "OR3_X1": 1,
+            "OR4_X1": 1,
+            "XNOR2_X1": 93,
+            "XOR2_X1": 15
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[0]",
+            "\\odd[1]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 16.1,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "event",
+          "time": 1030,
+          "signal": "result",
+          "gold_only_events": [
+            [
+              1030,
+              "111111111"
+            ],
+            [
+              1370,
+              "111111111"
+            ],
+            [
+              2010,
+              "111111111"
+            ]
+          ],
+          "opt_only_events": [],
+          "inputs": {
+            "A": "1110011010000111",
+            "B": "10111"
+          },
+          "inputs_prev": {
+            "A": "1000011011000110",
+            "B": "10010"
+          },
+          "outputs_gold": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "outputs_opt": {
+            "result": "111111111",
+            "odd": "10011110"
+          },
+          "stimulus": "course-tb:case4_tb.v",
+          "cycle": null
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "event",
+            "time": 1030,
+            "signal": "result",
+            "gold_only_events": [
+              [
+                1030,
+                "111111111"
+              ],
+              [
+                1370,
+                "111111111"
+              ],
+              [
+                2010,
+                "111111111"
+              ]
+            ],
+            "opt_only_events": [],
+            "inputs": {
+              "A": "1110011010000111",
+              "B": "10111"
+            },
+            "inputs_prev": {
+              "A": "1000011011000110",
+              "B": "10010"
+            },
+            "outputs_gold": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "outputs_opt": {
+              "result": "111111111",
+              "odd": "10011110"
+            },
+            "stimulus": "course-tb:case4_tb.v",
+            "cycle": null
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 5.86
+        },
+        "formal": null,
+        "seconds": 21.3
+      }
+    },
+    {
+      "id": "c11",
+      "origin": "resynth:dc2x3(orig)",
+      "parent": null,
+      "depth": 0,
+      "strategy": "resynth",
+      "status": "no-gain",
+      "problem": "[metrics] area 775.9, delay 3109.1 ps, depth 55 is not better than the baseline area 756.0, delay 3097.2 ps, depth 63",
+      "plan": "ABC logic re-synthesis (dc2x3) of the original RTL",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 775.922,
+        "delay": 3109.12,
+        "depth": 55,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 55,
+        "cells": {
+          "AND2_X1": 21,
+          "AND3_X1": 11,
+          "AOI211_X1": 18,
+          "AOI21_X1": 70,
+          "AOI221_X1": 8,
+          "AOI222_X1": 4,
+          "AOI22_X1": 19,
+          "INV_X1": 62,
+          "MUX2_X1": 45,
+          "NAND2_X1": 62,
+          "NAND3_X1": 15,
+          "NOR2_X1": 91,
+          "NOR3_X1": 19,
+          "NOR4_X1": 4,
+          "OAI211_X1": 10,
+          "OAI21_X1": 63,
+          "OAI221_X1": 7,
+          "OAI222_X1": 1,
+          "OAI22_X1": 14,
+          "OAI33_X1": 5,
+          "OR2_X1": 25,
+          "OR3_X1": 2,
+          "XNOR2_X1": 86,
+          "XOR2_X1": 16
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[2]",
+          "\\odd[3]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 16.4,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 761.824,
+          "delay": 2958.91,
+          "depth": 53,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 53,
+          "cells": {
+            "AND2_X1": 20,
+            "AND3_X1": 14,
+            "AOI211_X1": 17,
+            "AOI21_X1": 59,
+            "AOI221_X1": 12,
+            "AOI222_X1": 4,
+            "AOI22_X1": 21,
+            "INV_X1": 63,
+            "MUX2_X1": 39,
+            "NAND2_X1": 80,
+            "NAND3_X1": 10,
+            "NAND4_X1": 1,
+            "NOR2_X1": 64,
+            "NOR3_X1": 19,
+            "NOR4_X1": 4,
+            "OAI211_X1": 15,
+            "OAI21_X1": 63,
+            "OAI221_X1": 8,
+            "OAI222_X1": 4,
+            "OAI22_X1": 12,
+            "OAI33_X1": 5,
+            "OR2_X1": 18,
+            "OR3_X1": 4,
+            "XNOR2_X1": 90,
+            "XOR2_X1": 13
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[2]",
+            "\\odd[0]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 15.46,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c12",
+      "origin": "rescue:minimal",
+      "parent": null,
+      "depth": 0,
+      "strategy": "minimal",
+      "status": "no-gain",
+      "problem": "[metrics] area 756.8, delay 5433.8 ps, depth 111 is not better than the baseline area 756.0, delay 3097.2 ps, depth 63",
+      "plan": "- Replace the 9-step unrolled longhand with a single behavioral `A / B` and `A % B` (one divider shared), which Yosys maps to the same/equivalent combinational divider but lets ABC optimize the whole thing as one operator instead of 9 chained compare/subtract stages.\n- Keep the B==0 guard exactly: result/odd forced to 0 when B==0 (avoids div-by-zero X and matches original).\n- Keep the exact output assignment statements (ternary on b_nonzero) so procedural style/order is unchanged.\n- This removes the duplicated 9-bit comparators and 9 subtractors; ABC can share the single divider's subtract/compare across iterations, reducing area and shortening the critical path.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 756.77,
+        "delay": 5433.83,
+        "depth": 111,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 111,
+        "cells": {
+          "AND2_X1": 27,
+          "AND3_X1": 11,
+          "AND4_X1": 1,
+          "AOI211_X1": 10,
+          "AOI21_X1": 56,
+          "AOI221_X1": 1,
+          "AOI22_X1": 2,
+          "INV_X1": 56,
+          "MUX2_X1": 62,
+          "NAND2_X1": 42,
+          "NAND3_X1": 14,
+          "NAND4_X1": 1,
+          "NOR2_X1": 91,
+          "NOR3_X1": 11,
+          "NOR4_X1": 1,
+          "OAI211_X1": 5,
+          "OAI21_X1": 51,
+          "OAI221_X1": 4,
+          "OAI22_X1": 2,
+          "OAI33_X1": 5,
+          "OR2_X1": 40,
+          "OR3_X1": 9,
+          "OR4_X1": 1,
+          "XNOR2_X1": 129,
+          "XOR2_X1": 8
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\B[7]",
+          "\\odd[1]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 12.06,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 755.44,
+          "delay": 5586.48,
+          "depth": 110,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 110,
+          "cells": {
+            "AND2_X1": 33,
+            "AND3_X1": 12,
+            "AOI211_X1": 10,
+            "AOI21_X1": 62,
+            "AOI22_X1": 5,
+            "INV_X1": 54,
+            "MUX2_X1": 48,
+            "NAND2_X1": 53,
+            "NAND3_X1": 14,
+            "NOR2_X1": 94,
+            "NOR3_X1": 11,
+            "NOR4_X1": 1,
+            "OAI211_X1": 7,
+            "OAI21_X1": 64,
+            "OAI221_X1": 4,
+            "OAI22_X1": 2,
+            "OAI33_X1": 6,
+            "OR2_X1": 42,
+            "OR3_X1": 4,
+            "OR4_X1": 1,
+            "XNOR2_X1": 113,
+            "XOR2_X1": 16
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[7]",
+            "\\odd[4]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 12.06,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": null
+    },
+    {
+      "id": "c13",
+      "origin": "init:pipeline",
+      "parent": null,
+      "depth": 0,
+      "strategy": "pipeline",
+      "status": "fail-sim",
+      "problem": "[simulation mismatch at (t=12000ps, random)] output `odd`: expected 127(0x7f), got 0.\nInputs: A=65535(0xffff), B=255(0xff).\nExpected outputs: result=128(0x80), odd=127(0x7f).\nYour outputs: result=128(0x80), odd=0.\nAnother failing case: inputs A=13759(0x35bf), B=213(0xd5); expected result=64(0x40), odd=127(0x7f); yours result=0, odd=53(0x35).\nAnother failing case: inputs A=50276(0xc464), B=184(0xb8); expected result=273(0x111), odd=44(0x2c); yours result=256(0x100), odd=12.",
+      "plan": "- Keep the exact same strict-`>` restoring algorithm and the same two output muxes (result, odd) with identical structure.\n- Replace each 9-bit compare `B < {rem,a}` with a cheaper equivalent: since rem < B always holds after a subtract step (rem <= B-1), candidate > B iff rem > B or (rem == B and a==1)... but to stay bit-exact with the strict rule, compute gt = (rem > B) | ((rem == B) & a). Actually simpler: candidate > B iff (rem > B) or (rem == B and a). Use one shared comparator on 8 bits (rem vs B) reused across all stages — but stages are chained, so each needs its own; instead compute gt as carry of rem - B - 1 (i.e. rem >= B+1) which equals rem > B, plus equality case.\n- Concretely: gt_i = (rem_i > B) | ((rem_i == B) & a_i). Since after a subtract rem_i <= B-1 < B, the equality case only occurs when rem_i == B, which can only happen at the very first step (remainder0 == B when A[15:8]==B) — but to be safe keep the general form; it is cheap: gt = carry_out of (rem - B - 1) OR (rem==B & a). Use subtractor with borrow: rem > B iff borrow of (rem - B) is 0 and rem != B.\n- Simplify: compute d = rem - B (8-bit) with borrow bo. Then rem > B iff !bo && (rem != B). rem == B iff !bo && (d==0). So gt = !bo && (rem != B || a) = !bo && (d != 0 || a). And rem_next = gt ? d : rem. This removes the 9-bit comparators, using one 8-bit subtractor per stage plus a small OR.\n- Keep result/odd assignment statements unchanged in form.",
+      "synth": {
+        "ok": true,
+        "metric": "full",
+        "area": 699.846,
+        "delay": 4557.53,
+        "depth": 75,
+        "seq_area": 0,
+        "hier_area": null,
+        "ltp": 75,
+        "cells": {
+          "AND2_X1": 18,
+          "AND3_X1": 27,
+          "AND4_X1": 2,
+          "AOI211_X1": 29,
+          "AOI21_X1": 51,
+          "AOI221_X1": 3,
+          "AOI22_X1": 4,
+          "INV_X1": 58,
+          "MUX2_X1": 21,
+          "NAND2_X1": 55,
+          "NAND3_X1": 8,
+          "NAND4_X1": 3,
+          "NOR2_X1": 92,
+          "NOR3_X1": 21,
+          "NOR4_X1": 6,
+          "OAI211_X1": 24,
+          "OAI21_X1": 41,
+          "OAI221_X1": 2,
+          "OAI22_X1": 3,
+          "OAI33_X1": 11,
+          "OR2_X1": 30,
+          "OR3_X1": 8,
+          "OR4_X1": 4,
+          "XNOR2_X1": 84,
+          "XOR2_X1": 14
+        },
+        "n_ff": 0,
+        "ltp_path": [
+          "\\A[9]",
+          "\\odd[3]"
+        ],
+        "unknown_area_cells": [],
+        "unmapped": [],
+        "error": "",
+        "seconds": 1.79,
+        "alt": {
+          "ok": true,
+          "metric": "full",
+          "area": 695.59,
+          "delay": 4708.32,
+          "depth": 77,
+          "seq_area": 0,
+          "hier_area": null,
+          "ltp": 77,
+          "cells": {
+            "AND2_X1": 22,
+            "AND3_X1": 29,
+            "AOI211_X1": 17,
+            "AOI21_X1": 46,
+            "AOI221_X1": 1,
+            "AOI22_X1": 10,
+            "INV_X1": 60,
+            "MUX2_X1": 22,
+            "NAND2_X1": 53,
+            "NAND3_X1": 14,
+            "NAND4_X1": 3,
+            "NOR2_X1": 107,
+            "NOR3_X1": 28,
+            "NOR4_X1": 6,
+            "OAI211_X1": 22,
+            "OAI21_X1": 48,
+            "OAI221_X1": 1,
+            "OAI22_X1": 2,
+            "OAI33_X1": 8,
+            "OR2_X1": 31,
+            "OR3_X1": 8,
+            "OR4_X1": 2,
+            "XNOR2_X1": 72,
+            "XOR2_X1": 18
+          },
+          "n_ff": 0,
+          "ltp_path": [
+            "\\B[1]",
+            "\\odd[5]"
+          ],
+          "unknown_area_cells": [],
+          "unmapped": [],
+          "error": "",
+          "seconds": 1.79,
+          "alt": null
+        }
+      },
+      "course": null,
+      "verify": {
+        "ok": false,
+        "relaxed": false,
+        "stage": "sim",
+        "message": "simulation mismatch on ['result', 'odd']",
+        "mismatch": {
+          "kind": "value",
+          "time": 12000,
+          "signal": "odd",
+          "gold": "1111111",
+          "opt": "0",
+          "inputs": {
+            "A": "1111111111111111",
+            "B": "11111111"
+          },
+          "inputs_prev": {
+            "A": "0",
+            "B": "0"
+          },
+          "outputs_gold": {
+            "result": "10000000",
+            "odd": "1111111"
+          },
+          "outputs_opt": {
+            "result": "10000000",
+            "odd": "0"
+          },
+          "stimulus": "random",
+          "cycle": null,
+          "more": [
+            {
+              "time": 112000,
+              "inputs": {
+                "A": "11010110111111",
+                "B": "11010101"
+              },
+              "outputs_gold": {
+                "result": "1000000",
+                "odd": "1111111"
+              },
+              "outputs_opt": {
+                "result": "0",
+                "odd": "110101"
+              },
+              "cycle": null
+            },
+            {
+              "time": 122000,
+              "inputs": {
+                "A": "1100010001100100",
+                "B": "10111000"
+              },
+              "outputs_gold": {
+                "result": "100010001",
+                "odd": "101100"
+              },
+              "outputs_opt": {
+                "result": "100000000",
+                "odd": "1100"
+              },
+              "cycle": null
+            }
+          ]
+        },
+        "evidence": "sim: 6010 vectors/cycles strict-VCD FAIL",
+        "sim": {
+          "ok": false,
+          "relaxed_ok": false,
+          "course_passed": [],
+          "error": "",
+          "mismatch": {
+            "kind": "value",
+            "time": 12000,
+            "signal": "odd",
+            "gold": "1111111",
+            "opt": "0",
+            "inputs": {
+              "A": "1111111111111111",
+              "B": "11111111"
+            },
+            "inputs_prev": {
+              "A": "0",
+              "B": "0"
+            },
+            "outputs_gold": {
+              "result": "10000000",
+              "odd": "1111111"
+            },
+            "outputs_opt": {
+              "result": "10000000",
+              "odd": "0"
+            },
+            "stimulus": "random",
+            "cycle": null,
+            "more": [
+              {
+                "time": 112000,
+                "inputs": {
+                  "A": "11010110111111",
+                  "B": "11010101"
+                },
+                "outputs_gold": {
+                  "result": "1000000",
+                  "odd": "1111111"
+                },
+                "outputs_opt": {
+                  "result": "0",
+                  "odd": "110101"
+                },
+                "cycle": null
+              },
+              {
+                "time": 122000,
+                "inputs": {
+                  "A": "1100010001100100",
+                  "B": "10111000"
+                },
+                "outputs_gold": {
+                  "result": "100010001",
+                  "odd": "101100"
+                },
+                "outputs_opt": {
+                  "result": "100000000",
+                  "odd": "1100"
+                },
+                "cycle": null
+              }
+            ]
+          },
+          "bad_outputs": [
+            "result",
+            "odd"
+          ],
+          "n_vectors": 6010,
+          "seconds": 0.33
+        },
+        "formal": null,
+        "seconds": 1.19
+      }
+    }
+  ],
+  "reproducibility": {
+    "input_sha256": "29234fb08eb361ace4da727583d7b5f4bed2d1a164fdff4811f3657da0a3ed84",
+    "python": "3.10.12",
+    "yosys_version": "0.70",
+    "liberty_sha256": "8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1",
+    "llm_model": "deepseek-v4.1-flash",
+    "budget": {
+      "metric": "full",
+      "course_guard": true,
+      "call_limit": null,
+      "arithmetic": true,
+      "allow_mem": false,
+      "allow_relaxed": true,
+      "accept": "bounded",
+      "rescue_calls": 4,
+      "resynth": "full",
+      "resynth_seconds": 30,
+      "max_calls": 7,
+      "max_refine": 2,
+      "max_repair": 1,
+      "time_limit": 900,
+      "n_init": 2,
+      "patience": 1,
+      "min_gain": 0.005
+    },
+    "formal_required": "bounded",
+    "output_sha256": "29234fb08eb361ace4da727583d7b5f4bed2d1a164fdff4811f3657da0a3ed84"
+  }
+}
