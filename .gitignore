@@ -1,0 +1,12 @@
+.env
+tools.env
+edatools/
+opti_demo_ref/
+work/
+work_hidden/
+__pycache__/
+*.pyc
+*.pyo
+*.vcd
+*.vvp
+.pytest_cache/
