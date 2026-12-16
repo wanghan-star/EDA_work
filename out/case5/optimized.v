@@ -14,15 +14,14 @@ module verified_accu(
    wire add_cnt;
    wire end_cnt;
 
-   assign add_cnt = !valid_out | valid_in;
-   assign end_cnt = add_cnt && (count == 2'd3);
-   
-   //count
+   // valid_out is only 1 when count==0 (set at end_cnt, cleared next cycle),
+   // so whenever count!=0, valid_out==0 => ready_add==1. Thus end_cnt = (count==3).
+   assign add_cnt = ~valid_out | valid_in;
+   assign end_cnt = (count == 2'd3);
+
+   //count: 2-bit counter auto-wraps 3->0
    always @(posedge clk or negedge rst_n) begin
        if(!rst_n) begin
-          count <= 2'd0;
-       end
-       else if(end_cnt) begin
           count <= 2'd0;
        end
        else if(add_cnt) begin
@@ -30,16 +29,16 @@ module verified_accu(
        end
    end
 
-    //data_out (single accumulator)
+   //data_out accumulator (single, merged)
    always @(posedge clk or negedge rst_n) begin
       if(!rst_n) begin
         data_out <= 10'd0;
       end
-      else if (add_cnt && count == 2'd0) begin
-          data_out <= {2'b00, data_in};
-      end
       else if (add_cnt) begin
-          data_out <= data_out + {2'b00, data_in};
+          if (count == 2'd0)
+              data_out <= {2'b00, data_in};
+          else
+              data_out <= data_out + {2'b00, data_in};
       end
    end
 

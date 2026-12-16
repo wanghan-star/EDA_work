@@ -8,10 +8,10 @@ summary: Flattening structural wrappers while preserving shallow LTP, don't-care
 ---
 ## Skill: Combinational Logic, Mux Tree & Structural Optimization
 
-### 1. Flatten Manual Gate/Mux Submodules (While Guarding Shallow `ltp`!)
-- Structural wrappers (e.g., 24 instances of `mux2X1`) block Yosys/ABC global optimization because the flow does NOT run `flatten`.
+### 1. Flatten Manual Gate/Mux Submodules (While Guarding Shallow `ltp` & STA Delay!)
+- Structural wrappers (e.g., 24 instances of `mux2X1`) add hierarchy clutter and block optimization in non-flattening synthesis flows.
 - Inlining small submodules into the top module unlocks constant folding (`sel ? 1'b0 : d` -> `~sel & d`) and Boolean sharing.
-- **SHALLOW `ltp` GUARD**: If baseline has very small `ltp` (e.g., `ltp <= 4` from 3 cascaded `MUX2_X1`), a generic behavioral `in >> ctrl` can accidentally increase `ltp` from `3` to `4` (due to `INV + AOI` synthesis). Instead, keep an explicit 3-stage (or direct 2-level) structure where ONLY the constant-`1'b0` muxes are simplified (e.g., collapsing chains of constant-0 shifts like `out[7] = in[7] & ~(|ctrl)`, `x[6] = in[6] & ~ctrl[2]`, or keeping `sel ? in1 : in0` on non-zero muxes so ABC maps them to single-level `MUX2_X1` and `NOR`/`AND` gates with `ltp <= 3`!).
+- **SHALLOW PATH GUARD & CONSTANT-0 COLLAPSING**: For multi-stage constant-0 shift/mux networks (`ltp <= 4`), inline the submodules and explicitly collapse cascaded constant-`1'b0` mux paths into direct Boolean AND/NOR masks (e.g., `out[7] = in[7] & ~(|ctrl)`, `s1[6] = ctrl[2] ? 1'b0 : in[6]` -> `in[6] & ~ctrl[2]`) or try direct behavioral `in >> ctrl` — this shrinks both Area and STA Delay even when `flatten` is active!
 
 ### 2. Exploiting Explicit `default: 1'bx` Don't-Cares
 - If baseline explicitly assigns `1'bx` in a `default:` branch for undefined/illegal modes or opcodes, synthesis treats those combinations as don't-cares!

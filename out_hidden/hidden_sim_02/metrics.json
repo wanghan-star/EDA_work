@@ -7,14 +7,16 @@
     "MULTI_ADD_SUB",
     "CMP_PLUS_SUB",
     "HAS_ARITH",
+    "SUM_ZERO_CHECK",
     "WIDE_MUX_TREE",
-    "HIGH_COMB_AREA"
+    "HIGH_COMB_AREA",
+    "HIGH_LTP_DEPTH"
   ],
   "baseline": {
     "ok": true,
     "area": 774.592,
     "ltp": 18,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 778.68,
     "total_cells": 519,
     "seq_cells": 58,
     "seq_area": 262.276,
@@ -46,27 +48,17 @@
       "XNOR2_X1": 51,
       "XOR2_X1": 29
     },
-    "rtl_cell_counts": {
-      "$add": 2,
-      "$dff": 9,
-      "$eq": 13,
-      "$gt": 1,
-      "$logic_not": 2,
-      "$mux": 36,
-      "$pmux": 2,
-      "$sub": 3,
-      "$xor": 1
-    },
-    "critical_path_summary": "0: \\a_r [1] -> 1: $abc$2031$new_n396 (via $abc$2031$blif$2031$206) -> ... (15 gates) ... -> 17: $abc$2031$new_n459 (via $abc$2031$blif$2031$269) -> 18: $abc$2031$auto$rtlil.cc:3445:MuxGate$1930 (via $abc$2031$blif$2031$274)",
+    "rtl_cell_counts": {},
+    "critical_path_summary": "STA=778.7ps (13 stages) | Slowest: hop9:OR4_X1(+115ps,fo=1), hop8:OR4_X1(+110ps,fo=1), hop10:OR3_X1(+83ps,fo=1)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work_hidden\\hidden_sim_02\\synth_baseline.log",
+    "log_path": "",
     "seq_area_ratio": 0.3386
   },
   "optimized": {
     "ok": true,
     "area": 774.592,
     "ltp": 18,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 778.68,
     "total_cells": 519,
     "seq_cells": 58,
     "seq_area": 262.276,
@@ -98,35 +90,25 @@
       "XNOR2_X1": 51,
       "XOR2_X1": 29
     },
-    "rtl_cell_counts": {
-      "$add": 2,
-      "$dff": 9,
-      "$eq": 13,
-      "$gt": 1,
-      "$logic_not": 2,
-      "$mux": 36,
-      "$pmux": 2,
-      "$sub": 3,
-      "$xor": 1
-    },
-    "critical_path_summary": "0: \\a_r [1] -> 1: $abc$2031$new_n396 (via $abc$2031$blif$2031$206) -> ... (15 gates) ... -> 17: $abc$2031$new_n459 (via $abc$2031$blif$2031$269) -> 18: $abc$2031$auto$rtlil.cc:3445:MuxGate$1930 (via $abc$2031$blif$2031$274)",
+    "rtl_cell_counts": {},
+    "critical_path_summary": "STA=778.7ps (13 stages) | Slowest: hop9:OR4_X1(+115ps,fo=1), hop8:OR4_X1(+110ps,fo=1), hop10:OR3_X1(+83ps,fo=1)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work_hidden\\hidden_sim_02\\synth_baseline.log",
+    "log_path": "",
     "seq_area_ratio": 0.3386
   },
   "area_delta_pct": 0.0,
-  "ltp_delta_pct": 0.0,
   "delay_delta_pct": 0.0,
+  "ltp_delta_pct": 0.0,
   "equiv_passed": false,
   "equiv_method": "unchanged_baseline",
   "improved": false,
   "best_iteration": 0,
   "stop_reason": "Reached max_iterations (3)",
-  "total_prompt_tokens": 19392,
-  "total_completion_tokens": 5305,
-  "total_tokens": 24697,
-  "total_llm_calls": 4,
-  "total_elapsed_s": 98.63,
+  "total_prompt_tokens": 36197,
+  "total_completion_tokens": 7128,
+  "total_tokens": 43325,
+  "total_llm_calls": 6,
+  "total_elapsed_s": 86.41,
   "history": [
     {
       "iteration": 1,
@@ -139,37 +121,16 @@
         "arithmetic_sharing_and_datapath",
         "sequential_register_and_fsm_opt"
       ],
-      "equiv_passed": false,
-      "equiv_method": "sim_smart_auto",
-      "area": null,
-      "ltp": null,
-      "abc_delay_ps": null,
-      "accepted_as_best": false,
-      "prompt_tokens": 4779,
-      "completion_tokens": 1210,
-      "elapsed_s": 5.75,
-      "note": "resp_data: MISMATCH at t=105ps | gold=(105, '11011110001101') vs opt=(105, '1111110110111111') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@105ps: {clk=1, meta_tag=10111011001100"
-    },
-    {
-      "iteration": 1,
-      "repair_step": 1,
-      "phase": "repair",
-      "model": "deepseek-v4-pro",
-      "thinking": false,
-      "skills_used": [
-        "yosys_abc_fundamentals",
-        "iterative_refinement_and_repair"
-      ],
       "equiv_passed": true,
       "equiv_method": "sim_smart_auto",
-      "area": 681.758,
-      "ltp": 20,
-      "abc_delay_ps": 0.0,
+      "area": 727.51,
+      "ltp": 19,
+      "abc_delay_ps": 821.52,
       "accepted_as_best": false,
-      "prompt_tokens": 4364,
-      "completion_tokens": 1268,
-      "elapsed_s": 23.77,
-      "note": "PLAN: - Target: Fix resp_data/resp_flag mismatch caused by using `op_sel` instead of registered `op_r` in combinational ALU, and incorrect `meta_saved` bit indexing (`meta_saved[1]"
+      "prompt_tokens": 19874,
+      "completion_tokens": 3502,
+      "elapsed_s": 5.57,
+      "note": "[A_safe] // OPT_PLAN: Remove dead op_r/busy_ff, shrink meta_saved(16b)->meta_xor_r(1b), merge sum_ab/sum_ba, share diff_ab/diff_ba via a_gt_b, drop reset on a_r/b_r/meta_xor_r (uno"
     },
     {
       "iteration": 2,
@@ -182,16 +143,37 @@
         "timing_and_critical_path",
         "arithmetic_sharing_and_datapath"
       ],
+      "equiv_passed": false,
+      "equiv_method": "sim_smart_auto",
+      "area": null,
+      "ltp": null,
+      "abc_delay_ps": null,
+      "accepted_as_best": false,
+      "prompt_tokens": 5667,
+      "completion_tokens": 1192,
+      "elapsed_s": 24.11,
+      "note": "iverilog compile error:\nF:\\Projects\\EDA_project\\work_hidden\\hidden_sim_02\\cand_iter2_r0.v:39: error: Unable to bind wire/reg/memory `op_r' in `tb.dut_i'\nF:\\Projects\\EDA_project\\wor"
+    },
+    {
+      "iteration": 2,
+      "repair_step": 1,
+      "phase": "repair",
+      "model": "deepseek-v4-pro",
+      "thinking": false,
+      "skills_used": [
+        "yosys_abc_fundamentals",
+        "iterative_refinement_and_repair"
+      ],
       "equiv_passed": true,
       "equiv_method": "sim_smart_auto",
-      "area": 796.67,
-      "ltp": 20,
-      "abc_delay_ps": 0.0,
+      "area": 753.046,
+      "ltp": 18,
+      "abc_delay_ps": 859.67,
       "accepted_as_best": false,
-      "prompt_tokens": 5092,
-      "completion_tokens": 1370,
-      "elapsed_s": 27.83,
-      "note": "PLAN: - Target: Critical path from `a_r[1]` through `diff_ab` subtractor + `a_gt_b` logic + `diff_ba` mux/negate to `alu_res` output mux (LTP=20). The `diff_ba = a_gt_b ? (~diff_ab"
+      "prompt_tokens": 4891,
+      "completion_tokens": 1294,
+      "elapsed_s": 24.53,
+      "note": "// OPT_PLAN: Remove dead regs (busy_ff, op_r), shrink meta_saved to 1-bit XOR, fuse op_r into state encoding, use carry-free zero-sum, and unreset datapath regs. // VERIFY: Cycle-a"
     },
     {
       "iteration": 3,
@@ -206,14 +188,14 @@
       ],
       "equiv_passed": true,
       "equiv_method": "sim_smart_auto",
-      "area": 680.428,
-      "ltp": 20,
-      "abc_delay_ps": 0.0,
+      "area": 670.054,
+      "ltp": 19,
+      "abc_delay_ps": 870.66,
       "accepted_as_best": false,
-      "prompt_tokens": 5157,
-      "completion_tokens": 1457,
-      "elapsed_s": 27.8,
-      "note": "PLAN: - Target: Critical path from `a_r[1]` through `diff_ab` subtractor, `a_gt_b` zero-check, and final mux to `resp_data`/`resp_flag` (LTP=20). The `a_gt_b` zero-check `|diff_ab["
+      "prompt_tokens": 5765,
+      "completion_tokens": 1140,
+      "elapsed_s": 23.22,
+      "note": ""
     }
   ]
 }

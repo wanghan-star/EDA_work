@@ -152,9 +152,11 @@ class AgentState(TypedDict, total=False):
     best_iteration: int
     best_score: float
 
-    # Best area-reducing equivalent candidate even if LTP regressed (for targeted LTP recovery!)
+    # Best area-reducing & best delay-reducing equivalent candidates for Pareto recovery
     last_valid_rtl: str
     last_valid_metrics: Optional[SynthMetrics]
+    last_fast_rtl: str
+    last_fast_metrics: Optional[SynthMetrics]
 
     # Compact rolling memory (strictly bounded for token efficiency)
     last_feedback: str

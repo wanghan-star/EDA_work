@@ -26,13 +26,19 @@ wire [STG_WIDTH-1:0] b3;
 wire [STG_WIDTH-1:0] a4;
 wire [STG_WIDTH-1:0] b4;
 
-// Partial sums (17-bit) replacing 32-bit operand delay chains
-reg [STG_WIDTH:0] p2_ff1;   // a2+b2 delayed 1
-reg [STG_WIDTH:0] p3_ff1;   // a3+b3 delayed 1
-reg [STG_WIDTH:0] p3_ff2;   // a3+b3 delayed 2
-reg [STG_WIDTH:0] p4_ff1;   // a4+b4 delayed 1
-reg [STG_WIDTH:0] p4_ff2;   // a4+b4 delayed 2
-reg [STG_WIDTH:0] p4_ff3;   // a4+b4 delayed 3
+// Pre-computed partial sums (17-bit) at stage 0
+wire [STG_WIDTH:0] p1 = {1'b0, a1} + {1'b0, b1};
+wire [STG_WIDTH:0] p2 = {1'b0, a2} + {1'b0, b2};
+wire [STG_WIDTH:0] p3 = {1'b0, a3} + {1'b0, b3};
+wire [STG_WIDTH:0] p4 = {1'b0, a4} + {1'b0, b4};
+
+// Unreset pipeline data FFs (written before read, not output-driving)
+reg [STG_WIDTH:0] p2_ff1;
+reg [STG_WIDTH:0] p3_ff1;
+reg [STG_WIDTH:0] p3_ff2;
+reg [STG_WIDTH:0] p4_ff1;
+reg [STG_WIDTH:0] p4_ff2;
+reg [STG_WIDTH:0] p4_ff3;
 
 reg c1;
 reg c2;
@@ -62,11 +68,6 @@ assign b3 = addb[STG_WIDTH*3-1:32];
 assign a4 = adda[STG_WIDTH*4-1:48];
 assign b4 = addb[STG_WIDTH*4-1:48];
 
-// Pre-add partial sums (combinational, before delay registers)
-wire [STG_WIDTH:0] p2 = {1'b0, a2} + {1'b0, b2};
-wire [STG_WIDTH:0] p3 = {1'b0, a3} + {1'b0, b3};
-wire [STG_WIDTH:0] p4 = {1'b0, a4} + {1'b0, b4};
-
 always @(posedge clk, negedge rst_n) begin
     if (!rst_n) begin
         stage1 <= 1'b0;
@@ -82,23 +83,14 @@ always @(posedge clk, negedge rst_n) begin
     end
 end
 
-always @(posedge clk, negedge rst_n) begin
-    if (!rst_n) begin
-        p2_ff1 <= 'd0;
-        p3_ff1 <= 'd0;
-        p3_ff2 <= 'd0;
-        p4_ff1 <= 'd0;
-        p4_ff2 <= 'd0;
-        p4_ff3 <= 'd0;
-    end
-    else begin
-        p2_ff1 <= p2;
-        p3_ff1 <= p3;
-        p3_ff2 <= p3_ff1;
-        p4_ff1 <= p4;
-        p4_ff2 <= p4_ff1;
-        p4_ff3 <= p4_ff2;
-    end
+// Unreset internal pipeline data FFs (Case A.2: written before read)
+always @(posedge clk) begin
+    p2_ff1 <= p2;
+    p3_ff1 <= p3;
+    p3_ff2 <= p3_ff1;
+    p4_ff1 <= p4;
+    p4_ff2 <= p4_ff1;
+    p4_ff3 <= p4_ff2;
 end
 
 always @(posedge clk, negedge rst_n) begin
@@ -126,7 +118,7 @@ always @(posedge clk, negedge rst_n) begin
         s1 <= 'd0;
     end
     else if (i_en) begin
-        {c1, s1} <= a1 + b1;
+        {c1, s1} <= p1;
     end
     else begin
         c1 <= c1;
@@ -140,7 +132,7 @@ always @(posedge clk, negedge rst_n) begin
         s2 <= 'd0;
     end
     else if (stage1) begin
-        {c2, s2} <= p2_ff1 + c1;
+        {c2, s2} <= p2_ff1 + {16'd0, c1};
     end
     else begin
         c2 <= c2;
@@ -154,7 +146,7 @@ always @(posedge clk, negedge rst_n) begin
         s3 <= 'd0;
     end
     else if (stage2) begin
-        {c3, s3} <= p3_ff2 + c2;
+        {c3, s3} <= p3_ff2 + {16'd0, c2};
     end
     else begin
         c3 <= c3;
@@ -168,7 +160,7 @@ always @(posedge clk, negedge rst_n) begin
         s4 <= 'd0;
     end
     else if (stage3) begin
-        {c4, s4} <= p4_ff3 + c3;
+        {c4, s4} <= p4_ff3 + {16'd0, c3};
     end
     else begin
         c4 <= c4;

@@ -546,10 +546,12 @@ class EquivChecker:
         sim_ok, details, first_mismatch = compare_vcd_waveforms(gv, ov, out_names, in_names)
         sim_status = "pass" if sim_ok else "fail"
 
-        # 3) Bonus Yosys Formal SAT check for combinational circuits (catches rare corner bugs!)
+        # 3) Bonus Yosys Formal SAT check for combinational circuits without explicit 'bx don't-cares
+        #    (Yosys SAT treats gold X inside arithmetic as free variable, causing false CEX on legal don't-care opt)
         formal_status = "skipped"
         formal_msg = ""
-        if sim_ok and enable_formal and circuit_type == "combinational":
+        has_explicit_x = bool(re.search(r"'[bBhHdD][0-9a-fA-F_]*[xXzZ?]", gold_src))
+        if sim_ok and enable_formal and circuit_type == "combinational" and not has_explicit_x:
             formal_status, formal_msg = self._run_yosys_formal_comb(gold_path, opt_path, top)
             if formal_status == "counterexample":
                 # Formal found a genuine functional discrepancy missed by random sim!

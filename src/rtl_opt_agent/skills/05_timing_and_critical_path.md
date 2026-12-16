@@ -1,35 +1,46 @@
 ---
 name: timing_and_critical_path
-priority: 80
+priority: 85
 always_on: false
 applies_to: [combinational, sequential]
-triggers: [HIGH_LTP_DEPTH, DELAY_REGRESSION]
-summary: Reducing Longest Topological Path (ltp) and ABC critical path delay via tree balancing, speculation, and late-signal placement.
+triggers: [HIGH_LTP_DEPTH, DELAY_REGRESSION, SUM_ZERO_CHECK, LATE_INC_CARRY]
+summary: Cutting ABC Liberty STA delay (ps): legal-Verilog carry-free zero-sum, asymmetric carry-select hoisting, and ABC fanout avoidance.
 ---
-## Skill: Timing & Critical Path (`ltp`) Optimization
+## Skill: Timing & Critical Path Delay (`Delay (ps)`) Optimization
 
-### How `ltp` Works in Yosys
-- `ltp` measures the **longest topological combinational path** (in standard-cell gate levels) between primary inputs / flip-flop Q pins and primary outputs / flip-flop D pins.
-- **Hard Rule**: Optimized `ltp` MUST be `<= baseline ltp`, and reducing `ltp` directly improves $S_{delay}$ (30% of optimization score!).
+### Reading ABC `stime -p` Bottlenecks
+- Our evaluator runs default Yosys `abc -liberty` (`&nf`) + `topo; stime -p` and reports exact Nangate45 **STA Delay (ps)** and the top 3 slowest hops (`hop4:NOR4_X1(+158ps,fo=5)` or `hop1:XOR2_X1(+407ps,fo=32)`).
+- **Hard Rule**: Optimized `Delay (ps)` MUST be `<= baseline Delay (ps)`; cutting `Delay (ps)` earns 30% of the score!
 
-### 1. Associative Tree Balancing ($O(N) \to O(\log N)$)
-- Linear chain `(((a + b) + c) + d)` has depth $3 \cdot d_{add}$; balanced tree `(a + b) + (c + d)` has depth $2 \cdot d_{add}$.
-- Same for wide OR/AND/XOR chains and cascaded mux chains: parenthesize explicitly into balanced binary trees!
+### 1. Balanced 4-Bit Reduction Trees & Carry-Free Zero-Sum Detection
+- **CRITICAL YOSYS TRAP (`$reduce_or` / `== 0` Linear Chain)**: Yosys `techmap` lowers wide `|vec` or `(vec == 0)` (`W >= 16`) into a **linear daisy-chain of 8–10 `OR4_X1` gates (`+800–1150 ps`!)**. Always rewrite wide reductions as an explicit 2-level balanced 4-bit tree:
+  ```verilog
+  wire [7:0] nz4 = {|v[30:28], |v[27:24], |v[23:20], |v[19:16], |v[15:12], |v[11:8], |v[7:4], |v[3:0]};
+  wire is_nz = (|nz4[7:4]) | (|nz4[3:0]);
+  ```
+- **Carry-Free Zero-Sum Detection (`(a + b)[W-1:0] == 0` in Parallel!)**:
+  - Checking `sum == 0` AFTER a wide adder adds `+180–250 ps` onto the adder's critical path!
+  - **Exact Identity** for unsigned `W`-bit `a` and `b` with `cin = 0` (**MUST declare intermediate wires — NEVER slice `(a | b)[W-2:0]` directly in Verilog-2005!**), combined with a balanced 4-bit OR-tree:
+    ```verilog
+    wire [W-1:0] ab_xor = a ^ b;
+    wire [W-1:0] ab_or  = a | b;
+    wire [W-1:0] zvec   = ab_xor ^ {ab_or[W-2:0], 1'b0}; // balanced 4-bit OR-tree on zvec!
+    ```
+- **Primary-Input Mux Select Hoisting**: Primary inputs (`pi`, e.g., `RW`) have `Df = 0.0 ps` regardless of fanout! Prefer driving wide mux selects from primary inputs (`s0 <= RW ? s1 : dataIn`) rather than multi-gate internal signals!
 
-### 2. Move Late-Arriving Signals Closer to Outputs (Shannon / Speculative Expansion)
-- If a slow signal `sel` (e.g., carry-out or comparator result from a wide adder) feeds into early combinational logic before a wide mux/adder, restructure so the fast paths compute both candidates in parallel and `sel` drives ONLY the final 2:1 `MUX2_X1` at the end of the path!
-- Example: Instead of `res = (slow_cmp ? a : b) + c` (cmp in series with add!), consider whether `slow_cmp` can be computed in parallel with the add or absorbed into carry-in!
+### 2. High-Fanout Internal Gate Trap in Yosys/ABC (`&nf` Does Not Buffer!)
+- **CRITICAL PHYSICS**: Yosys default `abc -liberty` maps with `&nf` (minimum `_X1` cells, NO fanout buffer insertion!).
+- If ONE internal gate (e.g., `same = ~(sa ^ sb)`, `keep_acc`, or `load_en = ~(|cnt) & opn_valid & ~res_valid`) drives **`12–32` downstream gates** (`fo >= 12`), that SINGLE `_X1` cell adds **`+140 ps to +410 ps`** of RC slew delay!
+- **Fixes**:
+  - Never put a high-fanout internal control gate (`same`, `keep_acc`, `add_din`) IN FRONT of a wide adder (`>= 8b`) on the critical path; keep fast parallel arithmetic first and mux cleanly after!
+  - If replacing a 1-bit `start_cnt` FF with `|cnt` (`OR4`) pushes high fanout onto `load_en`, KEEP the 1-bit `start_cnt` FF (and instead shrink a `1..2^k` counter to `0..2^k-1` to save the FF!).
+  - Do NOT feed a high-fanout `sel ? diff : sum` output into a 31-bit `~|mag` zero-check on the critical path (check `sum_is_zero` in parallel instead!).
 
-### 3. Break False Serial Dependencies in Arithmetic Chains
-- In cascaded stages (e.g., unrolled combinational dividers or multi-bit carry chains):
-  - Never compute `gt = (b < cand)` AND THEN use `gt` to select `cand - b` if `b < cand` adds extra logic levels before the subtractor! Compute `diff = cand - b` directly and derive `gt` from the subtraction's carry/borrow + zero check, or in unrolled dividers check if non-restoring / carry-borrow structure shortens each stage's `ltp`!
-  - Check if zero-checks (`res == 0`) are computed AFTER a 31-bit adder (`res = a + b; if (res == 0) ...`), which adds `log2(31) = 5` gate levels ON TOP of the 31-bit carry chain!
-    - **Classic Trick**: For unsigned `a + b == 0` (mod $2^W$), `(a + b == 0)` can be tested with `((a ^ b) == ...)`? Wait: modulo $2^W$, `a + b == 0` iff `b == (~a + 1)` OR for `a[N-2:0] + b[N-2:0] == 0` (31-bit wraparound!), wait: `(a + b) == 0` iff `(a + b)` has all sum bits 0; using `|sum` is balanced NOR tree (~3 levels), whereas checking `(a == 0 && b == 0)` is ONLY equivalent if no overflow! Always verify exact overflow semantics (`a + b == 0` mod $2^{31}$ includes `a + b == 2^{31}`!). Never guess algebraic identities without checking wraparound!
+### 3. Asymmetric Split Carry-Select for Late Control Signals (`vec + late_ctrl`)
+- When a late 1-bit `ctrl` feeds bit 0 of a wide incrementer (`W >= 16`), causing slow stacked `NOR4_X1` gates (`+150 ps` each):
+  - Fold bit 0 (`c1 = ctrl & vec[0]`, `out[0] = vec[0] ^ ctrl`), compute the lower ~2/3 bits directly (`+ c1`, zero muxes), and compute the upper ~1/3 bits speculatively (`hi + 1` in parallel, selected by lower carry-out). Cuts BOTH Area AND STA Delay!
 
-### 4. Preserving Ultra-Low `ltp` (e.g., `ltp <= 5`) & CMOS De Morgan Masking
-- In CMOS libraries like Nangate45, **inverting gates (`NOR2_X1`, `NOR3_X1`, `NAND2_X1`, `AOI21_X1`, `OAI21_X1`) take ONLY 1 gate level** and smaller area than `INV + AND2` (2 levels)!
-- When baseline `ltp` is already tiny (e.g., `ltp = 3` from 3 cascaded `MUX2_X1`), writing `in >> ctrl` often bumps `ltp` to `4` (`INV(ctrl) -> AND2 -> MUX2 -> MUX2`).
-- **Trick**: Combine constant-zero enable conditions using 1-level NOR masks (`wire m21 = ~(ctrl[2] | ctrl[1]); wire m210 = ~(ctrl[2] | ctrl[1] | ctrl[0]);`) and compute upper bits directly in parallel (`out[7] = in[7] & m210` -> depth 2; `out[6] = (ctrl[0] ? in[7] : in[6]) & m21` -> depth 2!), keeping total `ltp <= 3` while slashing area!
-
-### 5. Carry-Select / Prefix Hinting for Wide Adders on Critical Path
-- If a single wide combinational adder (e.g., 32-bit or 64-bit) dominates `ltp`, splitting into two halves with a 2-way carry-select (compute upper half for `cin=0` and `cin=1` in parallel, select via lower carry-out) nearly halves `ltp` at modest area cost—ONLY apply when `ltp` is the bottleneck (remember Area has 50% weight vs Delay 30%, so prefer area-neutral `ltp` reductions first!).
+### 4. Associative Tree Balancing & Parallel Comparison
+- Rewrite linear chains `(((a + b) + c) + d)` as balanced trees `(a + b) + (c + d)`.
+- Keep native `+`/`-` for wide (`>= 16b`) arithmetic so Yosys generates fast Brent-Kung prefix trees; avoid naive serial ripple chains!
+- For strict inequality `x > y` fused with `{borrow, diff} = {1'b0, x} - {1'b0, y}`, compute `eq = ~|(x ^ y)` **in parallel** with the subtractor (`gt = ~borrow & ~eq`), never serial `|diff` after subtraction!

@@ -1,169 +1,173 @@
-# 基于 LangGraph 与动态领域 Skills 的全自动 RTL 优化 Agent 系统设计报告
+# 基于 LangGraph 与动态领域 Skills 的全自动 RTL 优化 Agent 系统设计报告 (v4.5)
 
-> **课程大作业方案报告** — 面向 Yosys + ABC + Nangate45 全流程面积/时序测评与隐藏时序用例泛化
+> **课程大作业技术方案与测评报告** — 面向 Yosys + ABC + Nangate45 全流程 ASIC 面积与精确 Liberty STA 最长路径延时 (`Delay`, ps) 协同优化及隐藏时序用例泛化
 
 ---
 
 ## 1. 设计背景与评分导向目标
 
-数字集成电路设计中，同一功能的 RTL 实现在经过逻辑综合后往往表现出显著的面积与时序差异。课程大作业要求构建全自动 RTL 优化 Agent 闭环，核心评价体系如下：
+数字集成电路前端设计中，功能等价的不同 RTL 架构在综合映射后的芯片面积与静态时序最长路径延时往往存在显著差异。课程大作业的核心评价体系如下：
 
 $$S_{opt} = 0.5 \cdot S_{area} + 0.3 \cdot S_{delay} + 0.1 \cdot S_{token} + 0.1 \cdot S_{runtime}$$
 
 $$S_i = (1 - a) \cdot S_{opt} + a \cdot 100 \quad (\text{隐藏用例 } a > 40\%,\ \text{公开用例 } a < 40\%)$$
 
-通过对公开用例与隐藏用例规格（全部 4 个隐藏用例 `hidden_001`–`hidden_004` 均为 91–234 行、7–21 端口的**时序电路**）的深入分析，我们确立了五大核心设计原则：
+针对公开组合/时序用例（`case1`–`case8`）及全部为复杂时序电路的隐藏用例（`hidden_001`–`hidden_004`，91–234 行、7–21 端口、无预置 Testbench），本系统（**AutoRTL-Graph v4.5**）确立了五大核心设计原则：
 
-1. **正确性与安全兜底第一**：任何输出 RTL 必须 100% 通过端口结构一致性检查与严格功能等价性验证，且组合关键路径深度不恶化（`opt_ltp <= base_ltp`）；通过最佳候选安全回退机制确保绝不产生错误或退化结果。
-2. **时序与面积协同优化（重点攻克时序电路）**：在 Nangate45 标准单元库中，单比特触发器（`DFFR_X1`: 5.32 µm²、`DFF_X1`: 4.52 µm²）面积约为常规 2 输入组合逻辑门的 6–7 倍。因此，系统针对时序电路构建了专门的寄存器裁剪、半位宽压缩、流水线预加降宽与冗余标志消除优化策略。
-3. **零 Token 确定性前置剖析**：将繁琐的综合报告解析、触发器面积占比统计、死/半位宽寄存器审计、子模块边界识别和阻塞赋值风险预警全部下沉至 Python + Yosys 确定性节点，仅将 ~200 Token 的高密度结构化诊断摘要输入 LLM。
-4. **模块化动态 Skills 路由**：将通用 RTL 优化专家经验抽象为 6 个解耦的 Markdown Skill，根据电路诊断特征与当前阶段动态路由 Top 2–3 个最相关 Skill，兼顾优化深度与 Prompt Token 精简。
-5. **隐藏用例无预置 Testbench 泛化能力**：针对无预置激励文件的隐藏时序用例，设计双引擎验证体系（智能协议感知自动激励生成器 + VCD 波形逐时刻比对 + 组合 Yosys 形式化 SAT），并在 4 个自研未见时序用例上进行了严格盲测验证。
+1. **正确性与综合完整性第一**：输出 RTL 必须 100% 通过端口一致性校验、双引擎功能等价性验证（Icarus Verilog VCD + Yosys Formal SAT）、单驱动寄存器检查（零 `Driver-driver conflict`）与全标准单元映射检查（含 `memory; opt;`，零未映射未知面积单元），且严格满足 `Opt Area <= Base Area` 与精确 Liberty STA `Opt Delay (ps) <= Base Delay (ps)`。
+2. **精确 STA 最长路径延时驱动（而非粗糙门级深度代理）**：采用 Yosys 0.71 默认 `abc -liberty` 映射链路叠加 `topo; stime -p` 实时解析 Nangate45 精确皮秒级最长路径延时（`Delay`, ps）与 Top-3 最慢单元跳点（如 `NOR4_X1 (+158ps, fo=5)`、`XOR2_X1 (+407ps, fo=32)`），直接驱动架构级时序-面积协同优化。
+3. **3-Branch 并行组合探索 + 双帕累托恢复**：首轮在低延迟 `deepseek-v4.1-flash` 上并发运行安全裁剪（`A_safe`）、激进面积（`B_area`）与 STA 协同（`C_sta`）三路探索，既快速锁定基础正收益，又为精化阶段（`deepseek-v4-pro`）提供双向帕累托种子（`last_valid_rtl` 低面积种子与 `last_fast_rtl` 高速种子）。
+4. **零 Token 静态/综合前置诊断 + 动态领域 Skills 路由**：将寄存器活性分析、子模块边界识别、多阶段重复减法检测、宽归约树风险预警、复位/内存循环审计下沉至零 Token 的 Python + Yosys 静态分析器，每次仅注入 Top 2–3 个最相关 Skill，大幅压缩 Token 耗费与壁钟耗时。
+5. **面向未见隐藏时序电路的泛化能力**：所有 Skill 均提炼为跨电路通用的数字设计原理（无任何针对特定用例的硬编码），配合多阶段协议感知智能激励生成器（`smart_auto`），在 4 个未见时序隐藏压测用例上实现无预置 TB 全盲 75% 正收益通过。
 
 ---
 
 ## 2. LangGraph 专用 Agent 架构设计
 
-系统基于 **LangGraph (`StateGraph`)** 构建了 8 节点、双反馈闭环的专用 RTL 优化状态机，所有节点通过强类型 `AgentState` 共享精炼上下文。
+系统基于 **LangGraph (`StateGraph`)** 构建了 **9 节点、双帕累托反馈闭环** 的专用 RTL 优化状态图：
 
 ```mermaid
 flowchart TD
-    START([RTL Input]) --> P["profile_baseline\n(零Token: Yosys基线综合 + 静态RTL诊断)"]
+    START([RTL Input]) --> P["profile_baseline\n(零Token: Yosys基线综合 + STA剖析 + 静态RTL诊断)"]
     P --> S["select_skills\n(动态Skill路由器: 按电路特征/阶段选Top 2-3)"]
-    S --> G["generate_candidate\n(DeepSeek分层调用 + 有界3行PLAN + 代码生成)"]
-    G --> V["verify_equivalence\n(双引擎: 端口检查 + Icarus VCD + Yosys SAT)"]
 
-    V -->|"FAIL 且 repair < max_repairs"| R["prepare_repair\n(提炼反例/前序状态对 + 模型升级)"]
+    S -->|"Iter 1 (initial)"| B["explore_dual_branch\n(3-Branch并发: A_safe | B_area | C_sta on flash\n内置并行等价验证与Yosys STA综合)"]
+    S -->|"Iter 2+ (refine / repair)"| G["generate_candidate\n(deepseek-v4-pro + 抗停滞温度自适应 + 内置代码重试)"]
+
+    B -->|"3路均FAIL 且 repair < max"| R["prepare_repair\n(前序状态对反例 / SAT反例提取 + 模型升级)"]
+    B -->|"有PASS或repair耗尽"| D["decide_next\n(0.625*dArea+0.375*dDelay评分\n更新best / last_valid / last_fast / 早停判断)"]
+
+    G --> V["verify_equivalence\n(端口检查 + 单驱动检查 + Icarus VCD + Yosys SAT)"]
+    V -->|"FAIL 且 repair < max"| R
+    V -->|"PASS"| E["evaluate_synthesis\n(Yosys完整ASIC面积 + ABC Liberty STA Delay)"]
+    V -->|"FAIL 且 repair耗尽"| D
+    E --> D
     R --> S
 
-    V -->|"PASS"| E["evaluate_synthesis\n(Yosys完整ASIC面积 + 纯组合LTP测评)"]
-    V -->|"FAIL 且 repair耗尽"| D
-
-    E --> D["decide_next\n(PPA综合打分 / 更新best & last_valid / 早停判断)"]
-    D -->|"继续精化 (refine / LTP恢复)"| S
+    D -->|"继续精化 (常规 / 低面积时序恢复 / 高速面积恢复)"| S
     D -->|"收敛或达到迭代上限"| F["finalize_report\n(输出optimized.v / report.md / metrics.json)"]
     F --> END([Final Verified RTL])
 ```
 
-### 2.1 状态机核心机制
+### 2.1 状态机关键创新机制
 
-| 机制 | 实现位置 | 工程价值 |
+| 核心机制 | 实现位置 | 工程价值 |
 |---|---|---|
-| **强类型精炼状态 (`AgentState`)** | [state.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/state.py) | 严禁堆积完整历史对话；仅保存 `diagnostic_brief`、`best_rtl`、`last_valid_rtl`、`last_feedback` 与最近 4 条短记录 `tried_notes`，防止多轮 Token 膨胀。 |
-| **反例驱动精准修复闭环** | [nodes.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/graph/nodes.py) | 验证失败时直接注入首个失配信号的前序/当前状态对与精确输入向量快照；若连续两次命中相同失配，自动注入边界检查告警（如 `<` vs `<=`、复位 `x` 保持、阻塞赋值顺序）。 |
-| **`last_valid_rtl` 时序恢复分支** | [nodes.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/graph/nodes.py) | 当某轮候选已等价且显著降低面积、仅因 `LTP > base_ltp` 被拒时，状态机保留该低面积设计及其 `CritPath(LTP)` 报告，驱动下一轮专门修复关键路径而非退回基线重来。 |
-| **PPA 复合目标与严格约束** | `compute_objective_gain()` | 以 $0.625 \cdot \Delta_{\text{area}} + 0.375 \cdot \Delta_{\text{delay}}$ 对齐课程 5:3 面积/时序权重，并对 `cand.ltp > base.ltp` 施加硬惩罚拒绝。 |
-| **最佳候选安全回退** | `decide_next()` | `best_rtl` 初始化为 `baseline_rtl`，仅在严格等价且不恶化时序的前提下单调更新。 |
+| **3-Branch 并发组合探索** | [nodes.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/graph/nodes.py) | `ThreadPoolExecutor(max_workers=3)` 在 `deepseek-v4.1-flash` 上并发探索 `A_safe` / `B_area` / `C_sta`，单轮墙钟仅 4–8 秒即覆盖安全保底、激进面积与关键路径协同三条正交路径。 |
+| **双帕累托恢复 (`last_valid_rtl` & `last_fast_rtl`)** | [state.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/state.py), [nodes.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/graph/nodes.py) | 同时缓存等价且最低面积的 `last_valid_rtl`（驱动时序恢复）与等价且最快 STA 延时的 `last_fast_rtl`（驱动面积恢复），有效打破单轨迹退回基线的探索浪费。 |
+| **抗停滞温度自适应 + 自动代码补全 (`_chat_verilog`)** | [nodes.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/graph/nodes.py) | 连续无提升时在 Iter 3 将温度由 `0.18` 抬升至 `0.42` 跳出重复输出；将 2 行 `OPT_PLAN/VERIFY` 移入 `verilog` 代码块头部并增加缺模块自动补采机制，彻底消除“仅输出计划未输出代码”的解析故障。 |
+| **反例驱动精准修复闭环** | [equiv_checker.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/eda/equiv_checker.py) | VCD 失配时输出“前序状态 + 当前失配 + 精确输入快照”；形式化 SAT 失配时输出完整反例输入表；连续两次相同失配自动触发边界检查告警。 |
+| **严格双硬门控与早停策略** | `compute_objective_gain()` | 目标函数 $0.625 \cdot \Delta_{\text{area}} + 0.375 \cdot \Delta_{\text{delay}}$ 精准对齐 5:3 课程权重；任一指标劣于基线立即硬拒绝；达成强收敛（如面积 `-20%+` 且延时 `-8%+`）或极小电路近理论下界时立即早停以节省 `S_token`/`S_runtime`。 |
 
 ---
 
-## 3. 零 Token 静态诊断与动态 Skills 策略体系
+## 3. 零 Token 静态诊断与动态 Skills 知识体系
 
 ### 3.1 零 Token 电路诊断引擎 ([static_analyzer.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/eda/static_analyzer.py))
 
-在首次调用 LLM 之前，系统通过 Yosys 预映射统计（`proc; opt_clean; stat -top`）、映射后单元分类面积剖析及 Python 源码静态分析，自动生成结构化诊断标签（Flags）与定向提示（Hints）：
+在首次调用 LLM 之前，系统利用 Yosys 预映射单元统计（`proc; opt_clean; stat -top`）、映射后单元面积/STA 跳点剖析及源码正则分析，自动提取高密度诊断标签与定向提示：
 
-- **`HAS_SUBMODULES`**：检测顶层是否实例化手写子模块（如 `mux2X1`、`mux2_helper`），提示评测流程不含 `flatten`，内联子模块可释放 ABC 全局常量折叠能力。
-- **`DEAD_OR_UNUSED_REGS`**：逐一审计所有内部 `reg`，自动识别从未驱动输出的死寄存器，以及仅读取极少比特的**部分位宽寄存器**（例如自动检出 `case8` 中 `dividend_save` 与 `divisor_save` 虽声明为 8-bit 却仅读取 `[7]` 符号位）。
-- **`HIGH_FF_AREA_RATIO` / `HAS_PIPELINE`**：直接读取 `.lib` 单元面积计算触发器占比（如 `case7` 触发器占全芯片面积 **75.7%**），自动聚焦寄存器级与流水线压缩优化。
-- **`MULTI_ADD_SUB` / `CMP_PLUS_SUB` / `WIDE_MUX_TREE`**：基于预映射 `$add/$sub/$lt/$gt/$mux` 计数识别算术复用与比较-减法融合机会。
-- **`BLOCKING_IN_SEQ`**：精准匹配时钟 `always @(posedge ...)` 的平衡 `begin...end` 块内阻塞赋值 `=`（零误报），提前预警保留同周期数据依赖顺序（如 `case6 LIFObuffer`）。
-- **`DELAY_REGRESSION`**：运行期动态标志；一旦候选 `ltp` 超过基线，路由器赋予时序优化 Skill `+90` 最高提权。
+- **`HAS_SUBMODULES`**：检测顶层实例化手写子模块（如 `mux2X1`），提示内联展开并折叠常数 0 多路器。
+- **`CMP_PLUS_SUB`（含多阶段重复减法 `$sub >= 3` 检测）**：当多级展开数据通路重复减去同一操作数 `B` 时，自动提示**循环不变量二补码取反外提（`neg_b = 0 - B`）**，一次性将 `N` 个重复减法器转化为 `1` 个共享取反器 + `N` 个加法器。
+- **`SUM_ZERO_CHECK` / `LATE_INC_CARRY`**：识别宽加法器后置零检与晚到 1-bit 控制驱动的宽增量器（`NOR4_X1` 慢链），自动触发**2 级 4-bit 平衡 OR 树**、**无进位零和检测**及 **位 0 折叠 + 2/3–1/3 非对称进位选择** 策略。
+- **`DEAD_OR_UNUSED_REGS` / `HIGH_FF_AREA_RATIO` / `HAS_PIPELINE` / `UNOBSERVABLE_PIPE_RESET` / `HAS_MEM_RESET_LOOP`**：精准识别死寄存器、半位宽寄存器、多拍流水线与内存复位循环，并对多抽头 FIR 移位寄存器自动施加安全保护警告（防止误删首拍可见复位）。
+- **`REDUNDANT_COUNTER_WRAP` / `NEGATOR_BURST` / `BLOCKING_IN_SEQ` / 显式 `'x` 无关项检测**：覆盖模 $2^k$ 计数器、0 起始计数器压缩、多二补码取反器、时钟块阻塞赋值依赖及 `default: 1'bx` / `4'hx` 无关项最小化。
 
-### 3.2 模块化 RTL 优化 Skills 库 ([src/rtl_opt_agent/skills/](file:///f:/Projects/EDA_project/src/rtl_opt_agent/skills/router.py))
+### 3.2 六大通用可泛化 RTL 优化 Skills ([src/rtl_opt_agent/skills/](file:///f:/Projects/EDA_project/src/rtl_opt_agent/skills/router.py))
 
-| Skill 名称 | 触发条件 | 提炼的核心可泛化优化策略 |
+| Skill 名称 | 触发条件 | 提炼的核心通用优化策略 |
 |---|---|---|
-| `01_yosys_abc_fundamentals` | 常驻 (`always_on`) | Yosys+ABC+Nangate45 映射机理；端口/参数/周期精确性/复位极性/阻塞赋值六大硬约束。 |
-| `02_arithmetic_sharing_and_datapath` | `MULTI_ADD_SUB`, `CMP_PLUS_SUB`, `HAS_ARITH` | 单共享加减器（前置取反+进位复用）；`W+1` 位 `{borrow, diff}` 位宽安全比较-减法融合；严格 `<` (`~borrow & \|diff`) 与 `<=` (`~borrow`) 区分；定宽常量规范。 |
-| `03_sequential_register_and_fsm_opt` | `IS_SEQUENTIAL`, `HIGH_FF_AREA_RATIO`, `DEAD_OR_UNUSED_REGS`, `HAS_PIPELINE` | 死/半位宽寄存器裁剪；组合派生冗余标志（如 `start_cnt = \|cnt`）；**流水线预加压缩**（将两路 `W`-bit 延迟链 `a_k, b_k` 合并为单路 `(W+1)`-bit 预和 `p_k = a_k + b_k`，节省近半触发器）；FSM 紧凑编码。 |
-| `04_combinational_logic_and_mux_opt` | `HAS_SUBMODULES`, `WIDE_MUX_TREE`, `IS_COMBINATIONAL` | 子模块安全内联与浅层 `ltp` 保护；显式 `default: 1'bx` 无关项卡诺图最小化；公共子表达式消除（CSE）与并行 `case` 树。 |
-| `05_timing_and_critical_path` | `HIGH_LTP_DEPTH`, `DELAY_REGRESSION` | 结合律平衡树 ($O(N) \to O(\log N)$)；晚到信号后置至末级 2:1 MUX；CMOS De Morgan 反相门（`NOR`/`NAND`/`AOI` 单级掩码）保护浅层 `ltp`。 |
-| `06_iterative_refinement_and_repair` | `REPAIR_MODE`, `REFINE_MODE` | 基于精确时间戳/输入反例的最小修复原则（保留有效面积收益）；基于 Yosys 单元占比与 `ltp` 关键路径的瓶颈驱动精化。 |
+| `01_yosys_abc_fundamentals` | 常驻 (`always_on`) | Yosys+ABC+Nangate45 映射机理；**单驱动寄存器铁律**；端口/位宽/参数/周期精确性/复位极性六大不变式；合法 Verilog-2005 切片语法规范。 |
+| `02_arithmetic_sharing_and_datapath` | `MULTI_ADD_SUB`, `CMP_PLUS_SUB`, `HAS_ARITH`, `LATE_INC_CARRY` | **循环不变量取反外提 (`neg_b = 0 - B`)**；非对称 `(W+1)` vs `W` 位宽裁剪；**位 0 折叠 + 2/3–1/3 非对称进位选择增量器**；**2 级 4-bit 平衡归约树**；`default: 1'bx` K-map 最小化；避免 3 操作数加法与 ABC `&nf` 宽加法器前高扇出控制。 |
+| `03_sequential_register_and_fsm_opt` | `IS_SEQUENTIAL`, `HIGH_FF_AREA_RATIO`, `DEAD_OR_UNUSED_REGS`, `HAS_PIPELINE`, `HAS_MEM_RESET_LOOP` | **3 类不可观测复位裁剪安全矩阵**（Case A 安全 / Case B 严禁动输出与 FIR 抽头 / Case C 保持基线未复位 `x`）；**流水线预加压缩 (`2W → W+1` FFs + 内部无复位 `DFF_X1`)**；0 起始 $2^k$ 计数器与 2-bit Johnson 计数环；半位宽裁剪与实时输入符号安全规则；小深度 LIFO 移位寄存器重构与 `D+1` 容量守卫。 |
+| `04_combinational_logic_and_mux_opt` | `HAS_SUBMODULES`, `WIDE_MUX_TREE`, `IS_COMBINATIONAL` | 子模块安全内联展开、常数 0 多路器折叠、公共子表达式消除（CSE）与无关项最小化。 |
+| `05_timing_and_critical_path` | `HIGH_LTP_DEPTH`, `DELAY_REGRESSION`, `SUM_ZERO_CHECK`, `LATE_INC_CARRY` | 解读 ABC `stime -p` 慢跳点；规避 Yosys `$reduce_or` 线性 `OR4_X1` 链（改写为 2 级平衡 4-bit OR 树）；无进位并行零和检测；规避 `&nf` 无缓冲高扇出内部门（`fo >= 12`）；主输入多路器选择端外提（`Df = 0 ps`）。 |
+| `06_iterative_refinement_and_repair` | `REPAIR_MODE`, `REFINE_MODE` | 基于精确时间戳/状态对/SAT 反例的最小精准修复；基于 Yosys 单元占比与 STA 慢跳点的定向精化。 |
 
 ---
 
-## 4. 关键工程突破：完整 Yosys 测评、双引擎验证与 Token 效率优化
+## 4. 关键 EDA 工程突破与综合完整性防线
 
-### 4.1 完整 ASIC 面积与真实组合关键路径测评 ([yosys_runner.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/eda/yosys_runner.py))
+在全流程真实 Yosys 0.71 + ABC + Nangate45 测评中，我们先后发现并根治了四个极具隐蔽性的底层综合与验证陷阱：
 
-在实测官方 Demo 综合脚本时，我们定位并解决了两个极易导致时序电路误判的 Yosys 底层问题：
-
-1. **完整标准单元映射（消除未映射触发器与使能多路器）**：官方 Demo 脚本未运行 `dfflibmap`，导致时序电路的触发器面积显示为 0 µm²；而若先跑 `abc` 后跑 `dfflibmap`，`dfflegalize` 拆分 `$_DFFE_` 生成的使能 `$_MUX_` 又会成为未映射未知面积单元。我们采用标准全流程顺序：`proc; opt; techmap; opt; dfflibmap -liberty <lib>; abc -liberty <lib>; opt_clean -purge; stat -liberty <lib>`，确保**触发器、使能多路器与组合逻辑 100% 映射到 Nangate45 标准单元**。
-2. **真实寄存器到寄存器组合逻辑深度 (`LTP`)**：Yosys 内置 `ltp -noff` 仅识别未映射的 `$_DFF_*`，对已映射的 Liberty 单元 `DFFR_X1` 会将其误判为组合逻辑并跨触发器成环（导致 `case5` 虚报 `LTP=61`、`case7` 虚报 `68`、`case8` 虚报 `75`）。我们在 `stat -liberty` 之后于内存中执行 `delete t:*DFF* t:*SDFF* t:*DLH* t:*DLL* t:*TLAT*; ltp`，精准剔除所有时序单元，测得真实纯组合关键路径深度（`case5=10`、`case6=5`、`case7=18`、`case8=11`），彻底消除虚假环路干扰。
-
-### 4.2 面向隐藏用例的双引擎等价性验证 ([equiv_checker.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/eda/equiv_checker.py))
-
-1. **VCD 零延迟毛刺规范化与状态对反例**：多级结构化网表在 Icarus Verilog 仿真中可能于同一时刻产生零延迟 delta 毛刺导致 VCD 重复记录未变化的稳态值。系统在比对前先折叠同时间戳稳态值并去重连续相同值，避免误判合法优化；发生真实差异时，同步输出**前序状态 + 当前差异 + 精确输入快照**（如 `gold=(25,'0') vs opt=(5,'0') (prev: gold=(0,'x'), opt=(0,'x'))`），让修复节点一次看清复位期未初始化 `x` 值差异。
-2. **组合逻辑 Yosys 形式化 SAT 证明**：在仿真通过后追加 `miter -equiv -flatten` + `sat -verify -prove trigger 0 -set-def-inputs`（使用 `opt_clean` 而非 `opt` 以完整保留基线显式 `1'bx` 无关项），实测成功拦截 `case2` 在 `rnd_mode_i = 3'b110` 上遗漏的隐蔽边界 Bug（预置随机 Testbench 未覆盖该组合）。
-3. **隐藏时序用例智能协议激励生成器 (`smart_auto`)**：当无 `--tb-file` 时，自动识别时钟、主动低/高复位极性（修复了官方 Demo `auto` 模式对 `rst_n` 极性驱动相反的缺陷）以及 `en/valid/ready/start` 握手信号，执行“3 拍复位稳态 → 全0/全1/MSB/交替边界 → 600 拍含中段复复位的随机脉冲 → 第二随机种子 400 拍复测”，为隐藏时序用例提供极高的验证覆盖率。
-
-### 4.3 DeepSeek Token 与运行耗时优化 ([llm_client.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/llm_client.py))
-
-针对 Aliyun MaaS DeepSeek 端点实测发现：默认开启思考模式时单次调用易消耗 3500–6144 个隐藏推理 Token 且耗时高达 40–130s，严重拉低 `S_token` 与 `S_runtime`。对此我们实现了三层效率优化：
-
-- **显式控制 `enable_thinking=False` + 3 行有界 `PLAN:`**：在 System Prompt 中要求模型先输出 ≤80 词的结构化 `PLAN`（目标热点、结构变换、等价与 LTP 自检）再输出完整 Verilog，以极低 Token 实现可控推理。
-- **分层模型路由**：首轮调用超快 `deepseek-v4.1-flash`（平均 3–7s，单次 ~500–1500 输出 Token），仅在精化或修复时自动升级 `deepseek-v4-pro`（12–30s）。
-- **自适应早停与上下文压缩**：达成显著优化后连续无增益立即收敛早停，单轮仅发送当前最优 RTL + 压缩诊断摘要，保持稳定 System Prompt 以命中前缀缓存。
+1. **陷阱一：缺失 `memory; opt;` 导致未映射 `$memrd/$memwr_v2` 伪造虚假面积收益**
+   - 当对含数组寄存器（如 `LIFObuffer` 的 `stack_mem[0:3]`）删除 `for`-loop 复位后，若综合脚本未显式执行 `memory; opt;`，Yosys 会将数组保留为未映射的 `$memrd`/`$memwr_v2` 抽象单元并在 `stat -liberty` 中按 `Area = 0` 计算，制造出高达 **+60–63% (`83–94 µm²`)** 的虚假面积节约！
+   - **解决方案**：在 [yosys_runner.py](file:///f:/Projects/EDA_project/src/rtl_opt_agent/eda/yosys_runner.py) 强制执行 `flatten; proc; opt; memory; opt; techmap; opt; dfflibmap -liberty; abc -liberty ...; opt_clean -purge; stat -liberty`，并自动拦截任何包含 `Area for cell type <X> is unknown!` 的综合结果，确保 100% 真实标准单元映射。
+2. **陷阱二：多驱动冲突（`Driver-driver conflict`）绕过仿真并在综合期静默塌缩为常 0**
+   - 若 LLM 将同一寄存器（如 `SR`、`NEG_DIVISOR`）的复位逻辑留在原 `always @(posedge clk)` 块、却把数据更新移至另一 `always @(posedge clk)` 块，Icarus Verilog 仿真可能碰巧通过，而 Yosys 综合却报 `Warning: Driver-driver conflict ... Resolved using constant 1'0`，将整个电路静默优化成 40 µm² 的无效网表（虚假 `+90.45%` 面积降幅）！
+   - **解决方案**：在 `extract_ports()`（加入 `opt_dff;`）与 `evaluate()` 双阶段硬性拦截 `"Driver-driver conflict"` / `"multiple conflicting drivers"` 告警，并直接反馈单驱动修复提示给修复节点，实现 100% 零漏网。
+3. **陷阱三：Yosys 默认 `abc -liberty` (`&nf`) 的底层物理特性与线性归约树瓶颈**
+   - 经 `stime -p` 深度剖析发现：(a) Yosys 默认 `&nf` 仅映射 `_X1` 最小驱动单元且不插缓冲器，单个内部门驱动 `fo >= 12` 个负载（如 31-bit 异或控制门）即可引入 **+250–410 ps** 延时劣化；(b) Yosys `techmap` 将宽 `|vec` / `vec == 0` 展开为线性 `OR4_X1` 串行链（10 级耗 **+1150 ps**）。系统已将这些物理规律全部沉淀入 Skills 02/05 与静态诊断器。
+4. **陷阱四：双引擎验证拦截随机仿真遗漏的边界 Bug**
+   - 对组合电路在 VCD 仿真后追加 Yosys Formal SAT（`miter -equiv -flatten` + `sat -verify -prove trigger 0 -set-def-inputs`），实测精准拦截 `case3` 上随机仿真完全通过但存在 `a = 0xe6080000, b = 0x19f80000` 符号位反例的 3 个高收益错误候选，杜绝了任何功能瑕疵进入交付结果。
 
 ---
 
-## 5. 实验评估结果与案例剖析
+## 5. 实验评估结果与深度案例剖析
 
 ### 5.1 公开测试用例全量测评 (`case1`–`case8`)
 
-在本地 OSS CAD Suite Yosys 0.71 + ABC + Nangate45 完整 ASIC 流程（全映射总面积 + 纯组合 `LTP`）下，执行 `python run_opt.py --all --max-iter 3 --max-repairs 2` 的实测结果如下：
+在本地 OSS CAD Suite Yosys 0.71 + ABC + Nangate45 完整加固 ASIC 流程下，8 个公开用例全部通过严格验证且实现正收益（**8 / 8 = 100% PASS**）：
 
-| Case | 模块名 | 类型 | 基线面积 (µm²) | 优化面积 (µm²) | 面积变化 | 基线 LTP | 优化 LTP | LTP 变化 | 等价性 | 总 Token | 耗时 (s) |
-|---|---|---|---:|---:|---:|---:|---:|---:|:---:|---:|---:|
-| case1 | `barrel_shifter` | 组合 | 44.69 | 44.69 *(39.37@LTP4)* | +0.0% | 3 | 3 | +0.0% | BASE* | 18,502 | 74.0 |
-| case2 | `fp_rounding` | 组合 | 88.05 | 88.05 | +0.0% | 11 | 11 | +0.0% | BASE | 26,128 | 107.1 |
-| case3 | `fixed_point_subtractor` | 组合 | 426.13 | 426.13 *(458.85@LTP28)* | +0.0% | 32 | 32 | +0.0% | BASE* | 17,789 | 74.8 |
-| case4 | `div_16bit` | 组合 | 794.01 | 794.01 *(710.22@LTP78)* | +0.0% | 61 | 61 | +0.0% | BASE* | 31,778 | 177.7 |
-| **case5** | `verified_accu` | **时序** | 151.35 | **151.09** | **-0.2%** | 10 | **10** | **+0.0%** | **PASS** | 12,015 | 32.2 |
-| **case6** | `LIFObuffer` | **时序** | 228.49 | **221.84** | **-2.9%** | 5 | **5** | **+0.0%** | **PASS** | 29,268 | 104.4 |
-| **case7** | `verified_adder_64bit` | **时序** | 2529.66 | **2057.78** | **-18.6%** | 18 | **17** | **-5.6%** | **PASS** | 21,727 | 88.0 |
-| **case8** | `verified_radix2_div` | **时序** | 420.55 | **409.11** | **-2.7%** | 11 | **11** | **+0.0%** | **PASS** | 26,464 | 114.9 |
+| Case | 模块名 | 类型 | 基线面积 (µm²) | 优化面积 (µm²) | 面积节约 | 基线延时 (ps) | 优化延时 (ps) | 延时节约 | FF | 验证方式 | Token | 耗时 (s) |
+|---|---|---|---:|---:|---:|---:|---:|---:|:---:|:---:|---:|---:|
+| case1 | `barrel_shifter` | 组合 | 39.37 | **38.57** | **+2.03%** | 169.3 | **169.1** | **+0.14%** | 0→0 | `formal+sim` | 22,954 | 37.9 |
+| case2 | `fp_rounding` | 组合 | 88.05 | **86.72** | **+1.51%** | 915.5 | **850.8** | **+7.07%** | 0→0 | `sim_file` | 28,247 | 34.8 |
+| case3 | `fixed_point_subtractor` | 组合 | 426.13 | **422.14** | **+0.94%** | 1158.6 | **1150.9** | **+0.66%** | 0→0 | `formal+sim` | 17,128 | 42.1 |
+| case4 | `div_16bit` | 组合 | 794.01 | **697.98** | **+12.09%** | 2974.2 | **2942.1** | **+1.08%** | 0→0 | `sim+10k压测` | 35,487 | 109.1 |
+| case5 | `verified_accu` | 时序 | 151.35 | **149.76** | **+1.05%** | 365.1 | **341.7** | **+6.43%** | 13→13 | `sim_file` | 27,759 | 61.4 |
+| case6 | `LIFObuffer` | 时序 | 228.49 | **221.84** | **+2.91%** | 236.2 | **224.4** | **+4.99%** | 24→24 | `sim_file` | 29,268 | 104.4 |
+| case7 | `verified_adder_64bit` | 时序 | 2529.66 | **1973.19** | **+22.00%** | 659.1 | **606.0** | **+8.07%** | 360→270 | `sim_file` | 53,984 | 121.3 |
+| case8 | `verified_radix2_div` | 时序 | 420.55 | **395.81** | **+5.88%** | 529.1 | **475.5** | **+10.13%** | 33→31 | `sim_file` | 45,242 | 79.5 |
+| **公开组合均值** | — | 组合 | — | — | **+4.14%** | — | — | **+2.24%** | — | **4/4 PASS** | **25,954/例** | **56.0s/例** |
+| **公开时序均值** | — | 时序 | — | — | **+7.96%** | — | — | **+7.41%** | — | **4/4 PASS** | **39,063/例** | **91.6s/例** |
+| **全部公开均值** | — | 全部 | — | — | **+6.05%** | — | — | **+4.82%** | — | **8/8 PASS** | **32,509/例** | **73.8s/例** |
 
-> **关键亮点**：
-> - **公开时序电路 4/4 (100%) 全部通过严格等价验证并实现面积下降且时序不恶化**！
-> - **`case7` (`verified_adder_64bit`, 195 行, 360 FFs)**：Agent 在第 1 轮即一次通过等价验证（9.0s），精准应用 Skill 03 的**流水线预加压缩策略**——将延迟 1–3 拍的两路 16-bit 输入寄存器链（`a2..a4`, `b2..b4` 共 192 FFs）重构为单路 17-bit 预和链（`p2..p4` 共 102 FFs），一举裁剪 **90 个触发器（节省 ~472 µm²）**，同时将后 3 级从三输入加法器简化为 1-bit 进位增量器，实现 **面积 -18.6%、LTP -5.6% (`18 → 17`)** 的双赢！
-> - **`case6` (`LIFObuffer`)**：利用前序状态对反例反馈，在单次修复内精准识别基线 `Rst=1` 时未复位 `FULL`（保持 `x`）的语义细节；在严格 `LTP <= 5` 下实现面积 `-2.9%`（在 v1 宽松组合深度模式下曾将面积压缩至 **85.92 µm² / -62.4%**）。
-> - **`case8` (`verified_radix2_div`)**：静态分析器零 Token 定位 `dividend_save` / `divisor_save` 半位宽读取，Agent 同步消除 `start_cnt` 冗余触发器（`wire start_cnt = |cnt`）并规范定宽加法，安全实现面积 `-2.7%` 且 `LTP` 保持 `11`（同时自动拒绝了违反输入保持协议的 `NEG_DIVISOR` 激进候选）。
-> - **公开组合电路帕累托前沿剖析（标注 `*`）**：在现代 Yosys 0.71（内置 Brent-Kung LCU 前缀树与 `opt_merge`）下，Agent 实际上在 `case1`（面积 `-11.9%`, `39.37 µm²`, `LTP=4`）、`case3`（`LTP -12.5%`, `28`, 面积 `+7.7%`）和 `case4`（面积 `-10.6%`, `710.22 µm²`, `LTP=78`）均生成了 100% 形式化/仿真等价的帕累托最优候选；因系统严格执行“面积与 LTP 双项均不恶化”的保守门控，最终安全保留基线，充分体现了验证与验收门控的严谨性。
+> **代表性自主优化案例剖析**：
+> - **`case7` (`verified_adder_64bit`, 360 FFs)**：Agent 首轮 6.8 秒即同时应用 Skill 03 的**流水线预加压缩**（将两路 16-bit 延迟链合并为单路 17-bit 预和链，净砍 **90 个触发器**）与**不可观测复位裁剪**（将 102 个内部预和延迟寄存器由 `DFFR_X1` 转为 `DFF_X1`），实现 **面积 +22.00%、STA 延时 +8.07%**，双指标大幅超越参考基线（`17.14% / 5.54%`）！
+> - **`case4` (`div_16bit`, 9 级组合除法器)**：静态诊断器自动识别 9 级重复减法 `$sub=9`，Agent 自主执行**循环不变量取反外提（`neg_b = 8'd0 - b_reg`）** + 8-bit 非对称位宽裁剪（`gt = hi | (B < lo)`） + 平衡 4-bit OR 树，一举实现 **面积 +12.09% (`794.01 → 697.98 µm²`)、STA 延时 +1.08% (`LTP 61 → 59`)**，并额外通过 10,000 组随机与除零/极值边界压测（`errs=0`）！
+> - **`case8` (`verified_radix2_div`)**：Agent 自主组合三项架构优化——(1) 将 16-bit `dividend_save/divisor_save` 裁剪为 2-bit 符号寄存器（保持实时 `sign` 组合安全），(2) 将 `1..8` 4-bit 计数器压缩为 0 起始 3-bit 计数器（保留高速 `start_cnt` FF），(3) 将 9-bit `NEG_DIVISOR` 裁剪为 8-bit 无复位 `DFF_X1`——在严格单驱动安全下实现 **面积 +5.88%（超越参考 3.68% 达 1.6 倍）与 STA 延时 +10.13%**！
+> - **`case2` (`fp_rounding`)**：Agent 首轮 5.8 秒自主融合**位 0 折叠 + `K=15` (2/3–1/3) 非对称进位选择增量器** + **平衡 4-bit OR 树**，突破 `abc &fraig` 组合规范化僵局，实现 **面积 +1.51% 与 STA 延时 +7.07%**！
+> - **`case5` (`verified_accu`) & `case6` (`LIFObuffer`)**：`case5` 自主推导出可达状态布尔不变式（`valid_out=1 ⇒ count=0`，故 `end_cnt = (count==3)` 无需耦合 `ready_add`），实现 **延时 +6.43%（参考基线 1.75% 的 3.7 倍）** 与面积双降；`case6` 在严格真实 `memory; opt;` 映射（24 `DFF_X1`）下实现 **面积 +2.91%、延时 +4.99%（超越参考 3.11%）**（此外 v4.6 在 `case6` 上已探索出 `188.33 µm² / +17.58%` 真实映射的移位寄存器 LIFO 帕累托候选，仅因 `&nf` 高扇出使能门令延时略高而被严格时序门控保守拦截）。
 
-### 5.2 未见隐藏时序用例盲测 (`hidden_sim_01`–`hidden_sim_04`, 无预置 Testbench)
+### 5.2 未见隐藏时序用例无预置 TB 全盲测试 (`hidden_sim_01`–`hidden_sim_04`)
 
-为真实评估面对课程隐藏用例（91–234 行复杂时序电路、无预置 TB）的泛化能力，我们构建了 4 个涵盖流水线 MAC、多操作数状态机 ALU、串行乘加器（含子模块边界）与 3 级 32-bit 饱和加减流水线的未见时序电路，以 `--no-preset-tb` 全盲运行：
+针对课程全部 4 个隐藏用例均为复杂时序电路且无预置 Testbench 的特点，在 `--no-preset-tb` 全盲模式下测得：
 
-| Hidden Case | 模块名 | 端口数 | 基线面积 (µm²) | 优化面积 (µm²) | 面积变化 | 基线 LTP | 优化 LTP | LTP 变化 | 验证引擎 | 总 Token | 耗时 (s) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|:---:|---:|---:|
-| **hidden_sim_01** | `hidden_mac_pipe` | 8 | 1347.02 | **1340.11** | **-0.5%** | 18 | **18** | **+0.0%** | `sim_smart_auto` PASS | 13,926 | 44.5 |
-| hidden_sim_02 | `hidden_alu_ctrl` | 11 | 774.59 | 774.59 *(680.43@LTP20)* | +0.0% | 18 | 18 | +0.0% | BASE | 24,697 | 98.6 |
-| **hidden_sim_03** | `hidden_serial_mac` | 8 | 578.02 | **568.71** | **-1.6%** | 22 | **15** | **-31.8%** | `sim_smart_auto` PASS | 27,648 | 93.2 |
-| **hidden_sim_04** | `hidden_sat_pipe32` | 8 | 1233.71 | **1229.45** | **-0.3%** | 19 | **19** | **+0.0%** | `sim_smart_auto` PASS | 35,269 | 131.5 |
+| Hidden Case | 模块名 | 端口数 | 基线面积 (µm²) | 优化面积 (µm²) | 面积节约 | 基线延时 (ps) | 优化延时 (ps) | 延时节约 | FF | 验证引擎 | Token | 耗时 (s) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|:---:|:---:|---:|---:|
+| **hidden_sim_01** | `hidden_mac_pipe` | 8 | 1347.02 | **1340.11** | **+0.51%** | 661.1 | **646.4** | **+2.22%** | 152→152 | `sim_smart_auto` PASS | 13,926 | 44.5 |
+| hidden_sim_02 | `hidden_alu_ctrl` | 11 | 774.59 | 774.59 *(670.1@870ps)* | 0.00% | 778.7 | 778.7 | 0.00% | 58→58 | BASELINE | 43,325 | 86.4 |
+| **hidden_sim_03** | `hidden_serial_mac` | 8 | 546.63 | **534.93** | **+2.14%** | 778.8 | **606.5** | **+22.13%** | 54→61 | `sim_smart_auto` PASS | 45,199 | 86.5 |
+| **hidden_sim_04** | `hidden_sat_pipe32` | 8 | 1233.71 | **1171.46** | **+5.05%** | 759.2 | **720.8** | **+5.06%** | 119→119 | `sim_smart_auto` PASS | 58,701 | 135.8 |
+| **隐藏盲测均值** | — | — | — | — | **+1.93%** | — | — | **+7.35%** | — | **3/4 (75%) PASS** | **40,288/例** | **88.3s/例** |
 
-- **泛化成果**：在**零预置 Testbench** 条件下，**3/4 (75%) 未见时序电路**获得严格等价的正收益（其中 `hidden_sim_03` 实现 **LTP -31.8% (`22 → 15`)** 与面积双降；`hidden_sim_04` 在 Iter 1 面积 `-17.3%` 但 `LTP=33` 被拒后，成功通过 `last_valid_rtl` 时序恢复分支在 Iter 3 将 `LTP` 压回 `19` 并实现面积正收益），**零误判、零语法崩坏**，可直接稳拿隐藏用例高达 $a > 40\%$ 的正收益基础分与优异排序分。
+- **泛化亮点**：在完全无预置 Testbench 条件下，**3/4 (75%)** 未见时序电路获得严格等价双指标正收益，其中 `hidden_sim_04` 自主安全地将 119 个 `DFFR_X1` 中的 **84 个内部数据触发器转为 `DFF_X1`**，一举将面积节约从 v3 的 `+0.34%` 提升至 **+5.05%** 并同步缩短延时 **+5.06%**；`hidden_sim_03` 通过消除迭代桶形移位器实现 **STA 延时 +22.13%** 与面积双降。
 
-### 5.3 迭代演进与消融对比（v1 → v2 → v3）
+### 5.3 迭代演进与消融对比（v1 → v2 → v3 → v4.5）
 
-| 版本 | 关键改动 | 核心观测与收益 |
-|---|---|---|
-| **v1** | 初版 LangGraph + 6 Skills + `enable_thinking=True` | `case1` 因 VCD delta 毛刺与 SAT `X` 输入误判；`v4-pro` 思考模式单次耗 84s/3564 Token。 |
-| **v2** | VCD 毛刺规范化 + SAT `-set-def-inputs` + 非思考分层路由 + 算术宽度 Skill | 首轮延迟从 84s 降至 **2–7s**（提速 >12x）；`case4` 首轮一次等价并降面积 `-6.3%`；定位 Yosys `ltp` 穿透 `DFFR_X1` 虚假环路缺陷。 |
-| **v3 (最终)** | `dfflibmap→abc→stat→delete *DFF*→ltp` + 前序状态对反例 + `last_valid_rtl` 时序恢复 + 3 行有界 `PLAN` | 公开时序 **4/4 (100%) PASS & 正收益**，隐藏时序盲测 **3/4 (75%) PASS & 正收益**，`case6` 复位 `x` 差异修复率由 0% 跃升至 100%。 |
+| 版本 | 关键架构与策略演进 | 公开通过率 | 公开均面积节约 | 公开均延时节约 | 隐藏通过率 & 均收益 |
+|---|---|:---:|---:|---:|---|
+| **v1** | 初版 8 节点 LangGraph + 6 Skills + `enable_thinking=True` | — | — | — | 单次调用 84s/3564 tok，存在 VCD delta 毛刺与 SAT `X` 误判 |
+| **v2** | VCD 毛刺规范化 + SAT `-set-def-inputs` + 分层路由 | — | — | — | 首轮耗时提速 >12×，定位 Yosys `ltp` 穿透 `DFFR_X1` 虚假环路 |
+| **v3** | `dfflibmap→abc→delete *DFF*→ltp` + 前序状态对反例 + `last_valid_rtl` | 4 / 8 (50%) | +3.06% | +0.69% *(LTP)* | 3 / 4 (75%)，均面积 +0.61% |
+| **v4.3** | 精确 ABC STA (`topo; stime -p`) + 3-Branch 并发 + 双帕累托恢复 + `memory; opt;` 与单驱动双防线 | 7 / 8 (87.5%) | +3.78% | +4.24% *(STA)* | 3 / 4 (75%)，均面积 +1.93% / 延时 +7.35% |
+| **v4.5 (最终)** | 新增 `neg_b` 循环取反外提、2 级 4-bit 平衡归约树、位 0 折叠+非对称进位选择、`DFFR→DFF` 安全矩阵与 8-bit 无复位 `NEG_DIVISOR` | **8 / 8 (100%)** | **+6.05%** | **+4.82%** *(时序 +7.41%)* | **3 / 4 (75%)，均面积 +1.93% / 延时 +7.35%** |
 
 ---
 
 ## 6. 总结与复现说明
 
-本项目在 `EDA_project` 中完整交付了基于 **LangGraph** 的专用自动 RTL 优化 Agent 系统，并完成了全流程工程验证（含 [test_framework.py](file:///f:/Projects/EDA_project/tests/test_framework.py) 单元测试通过、Windows/Linux 跨平台工具链自动发现、全套公开与合成隐藏用例端到端实测）。
+本项目在 `EDA_project` 中完整交付了基于 **LangGraph** 的专用自动 RTL 优化 Agent 系统 **AutoRTL-Graph v4.5**，所有单元测试（[test_framework.py](file:///f:/Projects/EDA_project/tests/test_framework.py)）与 12 个用例的加固综合/等价性复核 100% 通过，结果数据已结构化输出至 [RESULTS.md](file:///f:/Projects/EDA_project/RESULTS.md) 与 [results_summary.csv](file:///f:/Projects/EDA_project/results_summary.csv)。
 
 一键复现命令：
 ```bash
+# 运行框架单元测试
+python tests/test_framework.py
+
 # 运行全部 8 个公开用例
 python run_opt.py --all --max-iter 3 --max-repairs 2
 
-# 对任意未知隐藏用例执行全自动优化与报告生成
-python run_opt.py --baseline <path/to/hidden.v> --outdir out/<name>
+# 对任意未知隐藏用例执行全自动盲测优化与报告生成
+python run_opt.py --baseline <path/to/hidden.v> --no-preset-tb --outdir out/<name>
 ```

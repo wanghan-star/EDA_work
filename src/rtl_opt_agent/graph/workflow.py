@@ -1,8 +1,7 @@
-"""LangGraph StateGraph Assembly for the RTL Optimization Agent."""
+"""LangGraph StateGraph Assembly for the RTL Optimization Agent (v4 Dual-Branch)."""
 from __future__ import annotations
 
 import os
-from typing import Any, Dict
 
 from langgraph.graph import END, StateGraph
 
@@ -10,6 +9,22 @@ from ..config import AppConfig
 from ..eda.yosys_runner import detect_top_module
 from ..state import AgentState
 from .nodes import RTLOptNodes
+
+
+def _route_after_skills(state: AgentState) -> str:
+    # Iteration 1 initial pass fans out 2 complementary fast flash branches in parallel!
+    if state.get("phase") == "initial" and state.get("iteration", 1) == 1:
+        return "explore_dual_branch"
+    return "generate_candidate"
+
+
+def _route_after_dual_branch(state: AgentState) -> str:
+    eq = state["candidate_equiv"]
+    if eq.passed:
+        return "decide_next"
+    if state["repair_attempts"] < state["max_repairs"]:
+        return "prepare_repair"
+    return "decide_next"
 
 
 def _route_after_verify(state: AgentState) -> str:
@@ -28,7 +43,7 @@ def _route_after_decide(state: AgentState) -> str:
 
 
 class RTLOptimizationGraph:
-    """Dedicated LangGraph multi-stage RTL optimization agent."""
+    """Dedicated LangGraph multi-stage RTL optimization agent with parallel dual-branch exploration."""
 
     def __init__(self, cfg: AppConfig, verbose: bool = True) -> None:
         self.cfg = cfg
@@ -40,6 +55,7 @@ class RTLOptimizationGraph:
 
         sg.add_node("profile_baseline", self.nodes.profile_baseline)
         sg.add_node("select_skills", self.nodes.select_skills)
+        sg.add_node("explore_dual_branch", self.nodes.explore_dual_branch)
         sg.add_node("generate_candidate", self.nodes.generate_candidate)
         sg.add_node("verify_equivalence", self.nodes.verify_equivalence)
         sg.add_node("prepare_repair", self.nodes.prepare_repair)
@@ -49,9 +65,25 @@ class RTLOptimizationGraph:
 
         sg.set_entry_point("profile_baseline")
         sg.add_edge("profile_baseline", "select_skills")
-        sg.add_edge("select_skills", "generate_candidate")
-        sg.add_edge("generate_candidate", "verify_equivalence")
 
+        sg.add_conditional_edges(
+            "select_skills",
+            _route_after_skills,
+            {
+                "explore_dual_branch": "explore_dual_branch",
+                "generate_candidate": "generate_candidate",
+            },
+        )
+        sg.add_conditional_edges(
+            "explore_dual_branch",
+            _route_after_dual_branch,
+            {
+                "decide_next": "decide_next",
+                "prepare_repair": "prepare_repair",
+            },
+        )
+
+        sg.add_edge("generate_candidate", "verify_equivalence")
         sg.add_conditional_edges(
             "verify_equivalence",
             _route_after_verify,

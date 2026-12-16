@@ -5,6 +5,8 @@
   "static_flags": [
     "HIGH_FF_AREA_RATIO",
     "BLOCKING_IN_SEQ",
+    "HAS_MEM_RESET_LOOP",
+    "UNOBSERVABLE_PIPE_RESET",
     "MULTI_ADD_SUB",
     "HAS_ARITH",
     "WIDE_MUX_TREE"
@@ -13,7 +15,7 @@
     "ok": true,
     "area": 228.494,
     "ltp": 5,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 236.19,
     "total_cells": 147,
     "seq_cells": 24,
     "seq_area": 108.528,
@@ -38,28 +40,17 @@
       "OR3_X1": 2,
       "XOR2_X1": 2
     },
-    "rtl_cell_counts": {
-      "$add": 1,
-      "$dff": 8,
-      "$eq": 27,
-      "$logic_and": 2,
-      "$logic_not": 9,
-      "$mux": 164,
-      "$not": 3,
-      "$pmux": 9,
-      "$reduce_bool": 3,
-      "$sub": 1
-    },
-    "critical_path_summary": "0: \\RW -> 1: $abc$2259$new_n91 (via $abc$2259$blif$2259$32) -> 2: $abc$2259$new_n137 (via $abc$2259$blif$2259$78) -> 3: $abc$2259$new_n139 (via $abc$2259$blif$2259$80) -> 4: $abc$2259$new_n140 (via $abc$2259$blif$2259$81) -> 5: $abc$2259$auto$rtlil.cc:3445:MuxGate$2153 (via $abc$2259$blif$2259$115)",
+    "rtl_cell_counts": {},
+    "critical_path_summary": "STA=236.2ps (5 stages) | Slowest: hop2:NOR2_X1(+88ps,fo=11), hop4:AND2_X1(+45ps,fo=4), hop1:INV_X1(+40ps,fo=9)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work\\case6\\synth_baseline.log",
+    "log_path": "",
     "seq_area_ratio": 0.475
   },
   "optimized": {
     "ok": true,
     "area": 221.844,
     "ltp": 5,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 224.4,
     "total_cells": 136,
     "seq_cells": 24,
     "seq_area": 108.528,
@@ -87,14 +78,14 @@
       "XOR2_X1": 2
     },
     "rtl_cell_counts": {},
-    "critical_path_summary": "0: \\RW -> 1: $abc$1372$new_n78 (via $abc$1372$blif$1372$19) -> 2: $abc$1372$new_n122 (via $abc$1372$blif$1372$63) -> 3: $abc$1372$new_n124 (via $abc$1372$blif$1372$65) -> 4: $abc$1372$new_n125 (via $abc$1372$blif$1372$66) -> 5: $abc$1372$auto$rtlil.cc:3445:MuxGate$1310 (via $abc$1372$blif$1372$79)",
+    "critical_path_summary": "STA=224.4ps (5 stages) | Slowest: hop1:NOR2_X1(+92ps,fo=9), hop3:AOI211_X1(+66ps,fo=1), hop5:OAI22_X1(+26ps,fo=1)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work\\case6\\synth_iter3_r1.log",
+    "log_path": "",
     "seq_area_ratio": 0.4892
   },
   "area_delta_pct": -2.91,
+  "delay_delta_pct": -4.99,
   "ltp_delta_pct": 0.0,
-  "delay_delta_pct": 0.0,
   "equiv_passed": true,
   "equiv_method": "sim_file",
   "improved": true,

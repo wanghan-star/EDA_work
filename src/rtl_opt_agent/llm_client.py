@@ -118,9 +118,15 @@ def extract_verilog_and_note(text: str, top_module: str = "") -> tuple[str, str]
                 if pat.search(blk):
                     chosen = blk.strip()
                     break
-        # Extract brief note outside code blocks
+        # Extract brief note outside code blocks, or from // OPT_PLAN comments inside code
         outside = re.sub(r"```.*?```", "", text, flags=re.S).strip()
         note_lines = [ln.strip() for ln in outside.splitlines() if ln.strip()]
+        if not note_lines:
+            note_lines = [
+                ln.strip().lstrip("/").strip()
+                for ln in chosen.splitlines()[:6]
+                if ln.strip().startswith("//")
+            ]
         note = " ".join(note_lines)[:260]
         return chosen, note
     return text.strip(), ""

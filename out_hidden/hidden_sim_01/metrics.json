@@ -6,15 +6,17 @@
     "DEAD_OR_UNUSED_REGS",
     "HIGH_FF_AREA_RATIO",
     "HAS_PIPELINE",
+    "UNOBSERVABLE_PIPE_RESET",
     "MULTI_ADD_SUB",
     "HAS_ARITH",
-    "WIDE_MUX_TREE"
+    "WIDE_MUX_TREE",
+    "HIGH_LTP_DEPTH"
   ],
   "baseline": {
     "ok": true,
     "area": 1347.024,
     "ltp": 18,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 661.1,
     "total_cells": 550,
     "seq_cells": 152,
     "seq_area": 808.64,
@@ -42,22 +44,17 @@
       "XNOR2_X1": 54,
       "XOR2_X1": 39
     },
-    "rtl_cell_counts": {
-      "$add": 4,
-      "$adff": 13,
-      "$gt": 1,
-      "$mux": 9
-    },
-    "critical_path_summary": "0: \\d0 [1] -> 1: $abc$1696$new_n460 (via $abc$1696$blif$1696$174) -> ... (15 gates) ... -> 17: $abc$1696$new_n545 (via $abc$1696$blif$1696$259) -> 18: $abc$1696$auto$rtlil.cc:3445:MuxGate$1419 (via $abc$1696$blif$1696$261)",
+    "rtl_cell_counts": {},
+    "critical_path_summary": "STA=661.1ps (17 stages) | Slowest: hop16:AOI211_X1(+68ps,fo=1), hop4:AOI21_X1(+58ps,fo=3), hop6:OR2_X1(+56ps,fo=2)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work_hidden\\hidden_sim_01\\synth_baseline.log",
+    "log_path": "",
     "seq_area_ratio": 0.6003
   },
   "optimized": {
     "ok": true,
     "area": 1340.108,
     "ltp": 18,
-    "abc_delay_ps": 0.0,
+    "abc_delay_ps": 646.4,
     "total_cells": 537,
     "seq_cells": 152,
     "seq_area": 808.64,
@@ -85,14 +82,14 @@
       "XOR2_X1": 37
     },
     "rtl_cell_counts": {},
-    "critical_path_summary": "0: \\d0 [1] -> 1: $abc$1670$new_n569 (via $abc$1670$blif$1670$283) -> ... (15 gates) ... -> 17: $abc$1670$new_n653 (via $abc$1670$blif$1670$367) -> 18: $abc$1670$auto$rtlil.cc:3445:MuxGate$1299 (via $abc$1670$blif$1670$369)",
+    "critical_path_summary": "STA=646.4ps (17 stages) | Slowest: hop4:AOI21_X1(+58ps,fo=3), hop6:OR2_X1(+56ps,fo=2), hop11:AOI21_X1(+53ps,fo=2)",
     "error": "",
-    "log_path": "F:\\Projects\\EDA_project\\work_hidden\\hidden_sim_01\\synth_iter2_r1.log",
+    "log_path": "",
     "seq_area_ratio": 0.6034
   },
   "area_delta_pct": -0.51,
+  "delay_delta_pct": -2.22,
   "ltp_delta_pct": 0.0,
-  "delay_delta_pct": 0.0,
   "equiv_passed": true,
   "equiv_method": "sim_smart_auto",
   "improved": true,

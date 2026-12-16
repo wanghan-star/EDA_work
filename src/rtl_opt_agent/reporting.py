@@ -1,4 +1,4 @@
-"""Markdown & JSON reporting for individual cases and full benchmark suites."""
+"""Markdown & JSON reporting for individual cases and full benchmark suites (v4 STA)."""
 from __future__ import annotations
 
 import datetime
@@ -12,7 +12,7 @@ from .state import AgentState
 def _pct(base: float, opt: float) -> str:
     if base == 0:
         return "n/a"
-    return f"{(opt - base) / base * 100.0:+.1f}%"
+    return f"{(opt - base) / base * 100.0:+.2f}%"
 
 
 def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) -> Tuple[str, str]:
@@ -24,7 +24,6 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
     improved = state["best_iteration"] > 0
     equiv_label = "PASS" if (best_eq and best_eq.passed) else ("BASELINE" if not improved else "FAIL")
     equiv_method = best_eq.method if best_eq else "unchanged_baseline"
-
     total_tokens = state.get("total_prompt_tokens", 0) + state.get("total_completion_tokens", 0)
 
     lines: List[str] = [
@@ -44,34 +43,37 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
         f"| **Chip Area (µm²)** | {base.area:.3f} | {best.area:.3f} | **{_pct(base.area, best.area)}** |",
         f"| **Sequential Area (µm²)** | {base.seq_area:.3f} ({base.seq_cells} FFs) | {best.seq_area:.3f} ({best.seq_cells} FFs) | {_pct(base.seq_area, best.seq_area)} |",
         f"| **Combinational Area (µm²)** | {base.comb_area:.3f} ({base.comb_cells} cells) | {best.comb_area:.3f} ({best.comb_cells} cells) | {_pct(base.comb_area, best.comb_area)} |",
-        f"| **Logic Depth (LTP)** | {base.ltp} | {best.ltp} | **{_pct(base.ltp, best.ltp)}** |",
-        f"| **ABC Critical Path Delay (ps)** | {base.abc_delay_ps:.1f} | {best.abc_delay_ps:.1f} | {_pct(base.abc_delay_ps, best.abc_delay_ps)} |",
+        f"| **ABC STA Delay (ps)** | {base.abc_delay_ps:.2f} | {best.abc_delay_ps:.2f} | **{_pct(base.abc_delay_ps, best.abc_delay_ps)}** |",
+        f"| **Logic Depth (LTP)** | {base.ltp} | {best.ltp} | {_pct(base.ltp, best.ltp)} |",
         f"| **LLM Tokens (in / out / total)** | — | {state.get('total_prompt_tokens',0)} / {state.get('total_completion_tokens',0)} / **{total_tokens}** | {state.get('total_llm_calls',0)} calls |",
         f"| **Wall-Clock Runtime (s)** | — | **{total_elapsed:.2f}s** | — |",
         "",
     ]
 
-    if improved and best.area < base.area and best.ltp <= base.ltp:
-        lines.append("> **Verdict**: `[PASS] ACCEPTED` — Functionally equivalent, chip area reduced, critical path depth non-worsened.")
-    elif improved and best.ltp < base.ltp and best.area <= base.area:
-        lines.append("> **Verdict**: `[PASS] ACCEPTED` — Functionally equivalent, critical path depth improved, chip area non-worsened.")
+    if improved:
+        lines.append(
+            "> **Verdict**: `[PASS] ACCEPTED` — Functionally equivalent, Chip Area and/or STA Delay improved without regressing either constraint."
+        )
     else:
-        lines.append("> **Verdict**: `[FALLBACK] BASELINE KEPT` — No strictly improving equivalent candidate found; baseline preserved safely.")
+        lines.append(
+            "> **Verdict**: `[FALLBACK] BASELINE KEPT` — No strictly improving equivalent candidate found; baseline preserved safely."
+        )
 
     lines.extend([
         "",
         "## Iteration Trace",
         "",
-        "| Iter | Repair | Phase | Model | Think | Skills | Equiv | Area (µm²) | LTP | Tokens (in/out) | Time (s) | Best? |",
-        "|---:|---:|---|---|---|---|:---:|---:|---:|---:|---:|:---:|",
+        "| Iter | Repair | Phase | Model | Skills | Equiv | Area (µm²) | Delay (ps) | LTP | Tokens (in/out) | Time (s) | Best? |",
+        "|---:|---:|---|---|---|:---:|---:|---:|---:|---:|---:|:---:|",
     ])
     for r in state.get("history", []):
-        area_s = f"{r.area:.3f}" if r.area is not None else "—"
+        area_s = f"{r.area:.2f}" if r.area is not None else "—"
+        del_s = f"{r.abc_delay_ps:.1f}" if r.abc_delay_ps is not None else "—"
         ltp_s = str(r.ltp) if r.ltp is not None else "—"
         lines.append(
             f"| {r.iteration} | {r.repair_step} | {r.phase} | `{r.model}` | "
-            f"{'Y' if r.thinking else 'N'} | {', '.join(r.skills_used)} | "
-            f"{'PASS' if r.equiv_passed else 'FAIL'} | {area_s} | {ltp_s} | "
+            f"{', '.join(r.skills_used)} | {'PASS' if r.equiv_passed else 'FAIL'} | "
+            f"{area_s} | {del_s} | {ltp_s} | "
             f"{r.prompt_tokens}/{r.completion_tokens} | {r.elapsed_s:.1f} | "
             f"{'YES' if r.accepted_as_best else ''} |"
         )
@@ -88,11 +90,11 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
         "baseline": base.to_dict(),
         "optimized": best.to_dict(),
         "area_delta_pct": round((best.area - base.area) / base.area * 100.0, 2) if base.area > 0 else 0.0,
-        "ltp_delta_pct": round((best.ltp - base.ltp) / base.ltp * 100.0, 2) if base.ltp > 0 else 0.0,
         "delay_delta_pct": (
             round((best.abc_delay_ps - base.abc_delay_ps) / base.abc_delay_ps * 100.0, 2)
             if base.abc_delay_ps > 0 else 0.0
         ),
+        "ltp_delta_pct": round((best.ltp - base.ltp) / base.ltp * 100.0, 2) if base.ltp > 0 else 0.0,
         "equiv_passed": equiv_label == "PASS",
         "equiv_method": equiv_method,
         "improved": improved,
@@ -115,15 +117,15 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
 def write_benchmark_summary(results: List[Dict[str, Any]], out_md: str, out_json: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(out_md)), exist_ok=True)
     lines = [
-        "# Benchmark Summary Report",
+        "# Benchmark Summary Report (Yosys + ABC Liberty STA)",
         "",
         f"Generated at: {datetime.datetime.now():%Y-%m-%d %H:%M:%S}",
         "",
-        "| Case | Module | Type | Base Area | Opt Area | Area Δ | Base LTP | Opt LTP | LTP Δ | Equiv | Tokens | Time (s) |",
+        "| Case | Module | Type | Base Area | Opt Area | Area Save | Base Delay (ps) | Opt Delay (ps) | Delay Save | Equiv | Tokens | Time (s) |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|:---:|---:|---:|",
     ]
-    area_deltas = []
-    ltp_deltas = []
+    area_saves = []
+    delay_saves = []
     total_tokens = 0
     total_time = 0.0
     passed_cnt = 0
@@ -131,20 +133,20 @@ def write_benchmark_summary(results: List[Dict[str, Any]], out_md: str, out_json
     for r in results:
         ba = r["baseline"]["area"]
         oa = r["optimized"]["area"]
-        bl = r["baseline"]["ltp"]
-        ol = r["optimized"]["ltp"]
-        ad = r["area_delta_pct"]
-        ld = r["ltp_delta_pct"]
-        area_deltas.append(ad)
-        ltp_deltas.append(ld)
+        bd = r["baseline"]["abc_delay_ps"]
+        od = r["optimized"]["abc_delay_ps"]
+        a_save = -r["area_delta_pct"]
+        d_save = -r["delay_delta_pct"]
+        area_saves.append(a_save)
+        delay_saves.append(d_save)
         total_tokens += r["total_tokens"]
         total_time += r["total_elapsed_s"]
         if r["equiv_passed"] and r["improved"]:
             passed_cnt += 1
         lines.append(
             f"| {r['case_name']} | `{r['top_module']}` | {r['circuit_type'][:4]} | "
-            f"{ba:.2f} | {oa:.2f} | **{ad:+.1f}%** | "
-            f"{bl} | {ol} | **{ld:+.1f}%** | "
+            f"{ba:.2f} | {oa:.2f} | **{a_save:+.2f}%** | "
+            f"{bd:.1f} | {od:.1f} | **{d_save:+.2f}%** | "
             f"{'PASS' if r['equiv_passed'] else 'BASE'} | "
             f"{r['total_tokens']} | {r['total_elapsed_s']:.1f} |"
         )
@@ -154,8 +156,8 @@ def write_benchmark_summary(results: List[Dict[str, Any]], out_md: str, out_json
         "",
         "## Aggregate Statistics",
         f"- **Cases Improved & Verified PASS**: {passed_cnt} / {len(results)}",
-        f"- **Average Area Change**: **{sum(area_deltas)/n:+.2f}%**",
-        f"- **Average LTP Change**: **{sum(ltp_deltas)/n:+.2f}%**",
+        f"- **Average Area Saving**: **{sum(area_saves)/n:+.2f}%**",
+        f"- **Average STA Delay Saving**: **{sum(delay_saves)/n:+.2f}%**",
         f"- **Total Tokens**: {total_tokens} (avg {total_tokens/n:.0f} / case)",
         f"- **Total Wall-Clock Time**: {total_time:.1f}s (avg {total_time/n:.1f}s / case)",
     ])

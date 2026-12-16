@@ -81,15 +81,30 @@ class YosysRunner:
         )
 
     def extract_ports(self, rtl_path: str, top: str) -> Dict[str, Tuple[str, int]]:
-        """Return {port_name: (direction, width)} via Yosys JSON export."""
+        """Return {port_name: (direction, width)} via Yosys JSON export + multi-driver check."""
         with tempfile.TemporaryDirectory() as td:
             jf = to_yosys_path(os.path.join(td, "ports.json"))
             rtl = to_yosys_path(rtl_path)
-            script = f'read_verilog -sv "{rtl}"; hierarchy -top {top}; proc; write_json "{jf}"'
+            script = f'read_verilog -sv "{rtl}"; hierarchy -top {top}; proc; opt_dff; opt_clean; write_json "{jf}"'
             p = self._run_yosys(script)
+            combined = (p.stdout or "") + "\n" + (p.stderr or "")
             if p.returncode != 0 or not os.path.isfile(jf):
-                err = (p.stderr or p.stdout)[-600:]
+                err_lines = [
+                    ln.strip() for ln in combined.splitlines()
+                    if "ERROR" in ln or "syntax error" in ln.lower()
+                ]
+                err = "\n".join(err_lines[-6:]) if err_lines else combined[-600:]
                 raise RuntimeError(f"Yosys port extraction failed for {top}: {err}")
+            # Reject illegal multi-driver RTL (e.g., same reg assigned in two separate always blocks!)
+            if "Driver-driver conflict" in combined or "multiple conflicting drivers" in combined.lower():
+                conflict_lines = [
+                    ln.strip() for ln in combined.splitlines()
+                    if "Driver-driver conflict" in ln or "conflicting drivers" in ln.lower()
+                ][:4]
+                raise RuntimeError(
+                    "Synthesizability error (multiple drivers): NEVER assign the same register in two separate always blocks! "
+                    + " | ".join(conflict_lines)
+                )
             data = json.load(open(jf, encoding="utf-8"))
         mod = data.get("modules", {}).get(top)
         if not mod:
@@ -190,6 +205,36 @@ class YosysRunner:
             summary = f"{nodes[0]} -> {nodes[1]} -> ... ({len(nodes)-4} gates) ... -> {nodes[-2]} -> {nodes[-1]}"
         return ltp, summary[:320]
 
+    @staticmethod
+    def _parse_stime_path(log_text: str) -> tuple[float, str]:
+        """Extract exact ABC Liberty Delay (ps) and a compact STA bottleneck summary."""
+        delay_matches = re.findall(r"Delay\s*=\s*([0-9.]+)\s*ps", log_text)
+        abc_delay = float(delay_matches[-1]) if delay_matches else 0.0
+
+        # Extract top path hops from `stime -p` (e.g., "ABC: Path  4 -- ... NOR4_X1 ... Df = 355.8 ...")
+        path_lines = re.findall(
+            r"ABC:\s+Path\s+(\d+)\s+--\s+\d+\s*:\s*\d+\s+(\d+)\s+(\S+)\s+A\s*=\s*[0-9.]+\s+Df\s*=\s*([0-9.]+)",
+            log_text,
+        )
+        if not path_lines:
+            return abc_delay, ""
+
+        # Compute per-hop incremental delay and highlight top 3 slowest cells on the critical path
+        hops = []
+        prev_df = 0.0
+        for idx_s, fanout_s, cell, df_s in path_lines:
+            df = float(df_s)
+            inc = max(0.0, df - prev_df)
+            prev_df = df
+            if cell != "pi":
+                hops.append((inc, int(idx_s), cell, int(fanout_s), df))
+        top_slow = sorted(hops, key=lambda x: -x[0])[:3]
+        slow_str = ", ".join(
+            f"hop{idx}:{cell}(+{inc:.0f}ps,fo={fo})" for inc, idx, cell, fo, _ in top_slow
+        )
+        summary = f"STA={abc_delay:.1f}ps ({len(hops)} stages) | Slowest: {slow_str}"
+        return abc_delay, summary[:300]
+
     def evaluate(
         self,
         rtl_path: str,
@@ -198,23 +243,22 @@ class YosysRunner:
         include_rtl_profile: bool = False,
         use_dfflibmap: bool = True,
     ) -> SynthMetrics:
-        """Run full Yosys ASIC synthesis + Nangate45 DFF/ABC mapping + LTP evaluation."""
+        """Run full Yosys ASIC synthesis + Nangate45 DFF/ABC mapping + exact Liberty STA (ps) + LTP."""
         rtl = to_yosys_path(rtl_path)
         lib = to_yosys_path(self.cfg.lib_file)
 
-        # Complete Yosys ASIC evaluation flow:
-        # 1) dfflibmap maps ALL FFs (and decomposes $_DFFE_ enable muxes)
-        # 2) abc -liberty maps ALL combinational logic (including FF enable muxes -> ZERO unmapped $_MUX_!)
-        # 3) stat -liberty reports 100% complete chip area (Seq FFs + Comb gates)
-        # 4) delete sequential cells in-memory, then ltp measures TRUE register-to-register comb depth (ZERO FF loops!)
+        # Standard ABC script identical to Yosys default + `topo; stime -p` for exact Liberty STA (ps)
+        abc_script = "+strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf;&put;topo;stime,-p"
+
+        # Full ASIC flow: flatten -> proc -> opt -> memory -> opt -> techmap -> opt -> dfflibmap -> abc(STA) -> stat -> comb-only ltp
         if use_dfflibmap:
             script = (
                 f'read_verilog -sv "{rtl}"; '
                 f'read_liberty -lib "{lib}"; '
                 f'hierarchy -top {top}; '
-                f'proc; opt; techmap; opt; '
+                f'flatten; proc; opt; memory; opt; techmap; opt; '
                 f'dfflibmap -liberty "{lib}"; '
-                f'abc -liberty "{lib}"; '
+                f'abc -liberty "{lib}" -script "{abc_script}"; '
                 f'opt_clean -purge; '
                 f'stat -liberty "{lib}"; '
                 f'delete t:*DFF* t:*SDFF* t:*DLH* t:*DLL* t:*TLAT*; '
@@ -225,8 +269,8 @@ class YosysRunner:
                 f'read_verilog -sv "{rtl}"; '
                 f'read_liberty -lib "{lib}"; '
                 f'hierarchy -top {top}; '
-                f'proc; opt; techmap; opt; '
-                f'abc -liberty "{lib}"; '
+                f'flatten; proc; opt; memory; opt; techmap; opt; '
+                f'abc -liberty "{lib}" -script "{abc_script}"; '
                 f'opt_clean -purge; '
                 f'stat -liberty "{lib}"; '
                 f'ltp -noff'
@@ -247,22 +291,34 @@ class YosysRunner:
             err_msg = "\n".join(err_lines[-6:]) if err_lines else full_log[-500:]
             return SynthMetrics(ok=False, error=err_msg, log_path=log_path)
 
+        # Integrity guard: reject multi-driver conflicts or unmapped cells with unknown area!
+        if "Driver-driver conflict" in full_log or "multiple conflicting drivers" in full_log.lower():
+            return SynthMetrics(
+                ok=False,
+                error="Synthesis integrity error: Driver-driver conflict (same reg assigned in two always blocks)!",
+                log_path=log_path,
+            )
+        unk_cells = re.findall(r"Area for cell type (\S+) is unknown!", full_log)
+        if unk_cells:
+            return SynthMetrics(
+                ok=False,
+                error=f"Synthesis integrity error: Unmapped cell(s) with unknown area: {', '.join(unk_cells[:5])}",
+                log_path=log_path,
+            )
+
         # Prefer "Chip area for top module" (includes submodules!), fallback to "Chip area for module"
         area_matches = re.findall(r"Chip area for top module '[^']*':\s*([0-9.]+)", full_log)
         if not area_matches:
             area_matches = re.findall(r"Chip area for module '[^']*':\s*([0-9.]+)", full_log)
         area = float(area_matches[-1]) if area_matches else 0.0
 
-        # Also extract Yosys's own reported sequential area when available
         seq_area_reported = re.findall(
             r"of which used for sequential elements:\s*([0-9.]+)", full_log
         )
 
-        ltp, crit_summary = self._parse_ltp_summary(full_log)
-
-        # Extract ABC Delay in ps if present
-        delay_matches = re.findall(r"Delay\s*=\s*([0-9.]+)\s*ps", full_log)
-        abc_delay = float(delay_matches[-1]) if delay_matches else 0.0
+        ltp, ltp_summary = self._parse_ltp_summary(full_log)
+        abc_delay, sta_summary = self._parse_stime_path(full_log)
+        crit_summary = sta_summary if sta_summary else ltp_summary
 
         cell_counts = self._parse_stat_cells(full_log, top)
         total_cells = sum(cell_counts.values())

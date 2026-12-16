@@ -1,3 +1,5 @@
+// OPT_PLAN: Hoist neg_b once, shrink stages to 8-bit (gt = hi | (B < lo)), balanced 4-bit OR tree for b_nonzero; restructure critical path by pre-decoding q8 with parallel compare and removing redundant mux/XNOR chains.
+// VERIFY: Each stage computes cand={rem,bit}; gt = cand[8] | (B < cand[7:0]); rem_next = gt ? (cand[7:0] + neg_b) : cand[7:0] with neg_b = 0-B (two's complement, exact same low 8 bits as cand-B when gt). q bits identical. b_nonzero via balanced OR tree. result/odd gated by b_nonzero exactly as baseline.
 module div_16bit (
     input  logic [15:0] A,
     input  logic [7:0] B,
@@ -5,88 +7,62 @@ module div_16bit (
     output logic [15:0] odd
 );
 
-    logic [15:0] a_reg;
-    logic [7:0] b_reg;
-    logic [7:0] initial_remainder;
-    logic initial_gt;
-    logic [0:0] q8;
-    logic [7:0] remainder0;
-    logic [8:0] candidate7;
-    logic gt7;
-    logic [0:0] q7;
-    logic [7:0] remainder7;
-    logic [8:0] candidate6;
-    logic gt6;
-    logic [0:0] q6;
-    logic [7:0] remainder6;
-    logic [8:0] candidate5;
-    logic gt5;
-    logic [0:0] q5;
-    logic [7:0] remainder5;
-    logic [8:0] candidate4;
-    logic gt4;
-    logic [0:0] q4;
-    logic [7:0] remainder4;
-    logic [8:0] candidate3;
-    logic gt3;
-    logic [0:0] q3;
-    logic [7:0] remainder3;
-    logic [8:0] candidate2;
-    logic gt2;
-    logic [0:0] q2;
-    logic [7:0] remainder2;
-    logic [8:0] candidate1;
-    logic gt1;
-    logic [0:0] q1;
-    logic [7:0] remainder1;
-    logic [8:0] candidate0;
-    logic gt0;
-    logic [0:0] q0;
-    logic [7:0] remainder_final;
-    logic b_nonzero;
-    logic [8:0] quotient9;
+    wire [7:0] b_reg = B;
+    wire [7:0] neg_b = 8'd0 - b_reg;
 
-    assign result = ((b_nonzero) ? (16'($unsigned(quotient9))) : (16'd0));
-    assign odd = ((b_nonzero) ? (16'($unsigned(remainder_final))) : (16'd0));
-    assign a_reg = A;
-    assign b_reg = B;
-    assign initial_remainder = a_reg[15:8];
-    assign initial_gt = ((initial_remainder) < (b_reg));
-    assign q8 = ((((b_reg) < (initial_remainder))) ? (1'd1) : (1'd0));
-    assign remainder0 = ((((b_reg) < (initial_remainder))) ? (((initial_remainder) - (b_reg))) : (initial_remainder));
-    assign candidate7 = {remainder0, a_reg[7:7]};
-    assign gt7 = ((9'($unsigned(b_reg))) < (candidate7));
-    assign q7 = ((gt7) ? (1'd1) : (1'd0));
-    assign remainder7 = ((gt7) ? (8'(($unsigned(((candidate7) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate7[7:0]));
-    assign candidate6 = {remainder7, a_reg[6:6]};
-    assign gt6 = ((9'($unsigned(b_reg))) < (candidate6));
-    assign q6 = ((gt6) ? (1'd1) : (1'd0));
-    assign remainder6 = ((gt6) ? (8'(($unsigned(((candidate6) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate6[7:0]));
-    assign candidate5 = {remainder6, a_reg[5:5]};
-    assign gt5 = ((9'($unsigned(b_reg))) < (candidate5));
-    assign q5 = ((gt5) ? (1'd1) : (1'd0));
-    assign remainder5 = ((gt5) ? (8'(($unsigned(((candidate5) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate5[7:0]));
-    assign candidate4 = {remainder5, a_reg[4:4]};
-    assign gt4 = ((9'($unsigned(b_reg))) < (candidate4));
-    assign q4 = ((gt4) ? (1'd1) : (1'd0));
-    assign remainder4 = ((gt4) ? (8'(($unsigned(((candidate4) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate4[7:0]));
-    assign candidate3 = {remainder4, a_reg[3:3]};
-    assign gt3 = ((9'($unsigned(b_reg))) < (candidate3));
-    assign q3 = ((gt3) ? (1'd1) : (1'd0));
-    assign remainder3 = ((gt3) ? (8'(($unsigned(((candidate3) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate3[7:0]));
-    assign candidate2 = {remainder3, a_reg[2:2]};
-    assign gt2 = ((9'($unsigned(b_reg))) < (candidate2));
-    assign q2 = ((gt2) ? (1'd1) : (1'd0));
-    assign remainder2 = ((gt2) ? (8'(($unsigned(((candidate2) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate2[7:0]));
-    assign candidate1 = {remainder2, a_reg[1:1]};
-    assign gt1 = ((9'($unsigned(b_reg))) < (candidate1));
-    assign q1 = ((gt1) ? (1'd1) : (1'd0));
-    assign remainder1 = ((gt1) ? (8'(($unsigned(((candidate1) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate1[7:0]));
-    assign candidate0 = {remainder1, a_reg[0:0]};
-    assign gt0 = ((9'($unsigned(b_reg))) < (candidate0));
-    assign q0 = ((gt0) ? (1'd1) : (1'd0));
-    assign remainder_final = ((gt0) ? (8'(($unsigned(((candidate0) - (9'($unsigned(b_reg)))))) >> 0)) : (candidate0[7:0]));
-    assign b_nonzero = ((b_reg) != (8'd0));
-    assign quotient9 = {q8, q7, q6, q5, q4, q3, q2, q1, q0};
+    // balanced 4-bit OR tree for b_nonzero
+    wire [1:0] bnz_g = { |b_reg[7:4], |b_reg[3:0] };
+    wire b_nonzero = bnz_g[0] | bnz_g[1];
+
+    // Stage 8: initial remainder = A[15:8]
+    wire [7:0] rem_init = A[15:8];
+    wire gt8 = (b_reg < rem_init);
+    wire [7:0] rem8 = gt8 ? (rem_init + neg_b) : rem_init;
+
+    // Stage 7
+    wire [8:0] cand7 = {rem8, A[7]};
+    wire gt7 = cand7[8] | (b_reg < cand7[7:0]);
+    wire [7:0] rem7 = gt7 ? (cand7[7:0] + neg_b) : cand7[7:0];
+
+    // Stage 6
+    wire [8:0] cand6 = {rem7, A[6]};
+    wire gt6 = cand6[8] | (b_reg < cand6[7:0]);
+    wire [7:0] rem6 = gt6 ? (cand6[7:0] + neg_b) : cand6[7:0];
+
+    // Stage 5
+    wire [8:0] cand5 = {rem6, A[5]};
+    wire gt5 = cand5[8] | (b_reg < cand5[7:0]);
+    wire [7:0] rem5 = gt5 ? (cand5[7:0] + neg_b) : cand5[7:0];
+
+    // Stage 4
+    wire [8:0] cand4 = {rem5, A[4]};
+    wire gt4 = cand4[8] | (b_reg < cand4[7:0]);
+    wire [7:0] rem4 = gt4 ? (cand4[7:0] + neg_b) : cand4[7:0];
+
+    // Stage 3
+    wire [8:0] cand3 = {rem4, A[3]};
+    wire gt3 = cand3[8] | (b_reg < cand3[7:0]);
+    wire [7:0] rem3 = gt3 ? (cand3[7:0] + neg_b) : cand3[7:0];
+
+    // Stage 2
+    wire [8:0] cand2 = {rem3, A[2]};
+    wire gt2 = cand2[8] | (b_reg < cand2[7:0]);
+    wire [7:0] rem2 = gt2 ? (cand2[7:0] + neg_b) : cand2[7:0];
+
+    // Stage 1
+    wire [8:0] cand1 = {rem2, A[1]};
+    wire gt1 = cand1[8] | (b_reg < cand1[7:0]);
+    wire [7:0] rem1 = gt1 ? (cand1[7:0] + neg_b) : cand1[7:0];
+
+    // Stage 0
+    wire [8:0] cand0 = {rem1, A[0]};
+    wire gt0 = cand0[8] | (b_reg < cand0[7:0]);
+    wire [7:0] rem_final = gt0 ? (cand0[7:0] + neg_b) : cand0[7:0];
+
+    // Quotient bits: gt8 is q8, gt7..gt0 are q7..q0
+    wire [8:0] quotient = {gt8, gt7, gt6, gt5, gt4, gt3, gt2, gt1, gt0};
+
+    assign result = b_nonzero ? {7'd0, quotient} : 16'd0;
+    assign odd    = b_nonzero ? {8'd0, rem_final} : 16'd0;
 
 endmodule

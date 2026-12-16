@@ -12,9 +12,10 @@ module verified_radix2_div(
     output wire [15:0] result
 );
 
-    reg dividend_sign, divisor_sign;
     reg [15:0] SR;
-    reg [8:0] NEG_DIVISOR;
+    reg [7:0]  NEG_DIVISOR;
+    reg        div_sign_r;   // dividend[7] latched
+    reg        dvs_sign_r;   // divisor[7] latched
 
     wire [7:0] REMAINER, QUOTIENT;
     assign REMAINER = SR[15:8];
@@ -24,42 +25,50 @@ module verified_radix2_div(
     wire [7:0] remainer, quotient;
 
     assign divident_abs = (sign & dividend[7]) ? (~dividend + 8'd1) : dividend;
-    assign remainer = (sign & dividend_sign) ? (~REMAINER + 8'd1) : REMAINER;
-    assign quotient = (sign & (dividend_sign ^ divisor_sign)) ? (~QUOTIENT + 8'd1) : QUOTIENT;
+    assign remainer = (sign & div_sign_r) ? (~REMAINER + 8'd1) : REMAINER;
+    assign quotient = (sign & (div_sign_r ^ dvs_sign_r)) ? (~QUOTIENT + 8'd1) : QUOTIENT;
     assign result = {remainer, quotient};
 
-    wire CO;
-    wire [8:0] sub_result;
-    wire [8:0] mux_result;
+    wire       CO;
+    wire [7:0] sub_result;
+    wire [7:0] mux_result;
 
-    assign {CO, sub_result} = {1'b0, REMAINER} + NEG_DIVISOR;
-    assign mux_result = CO ? sub_result : {1'b0, REMAINER};
+    assign {CO, sub_result} = {1'b0, REMAINER} + {1'b0, NEG_DIVISOR};
+    assign mux_result = CO ? sub_result : REMAINER;
 
-    reg [3:0] cnt;
-    wire start_cnt = |cnt;
+    reg [2:0] cnt;
+    reg       start_cnt;
+
+    wire cnt_done = (cnt == 3'd7);
 
     always @(posedge clk) begin
         if (rst) begin
             SR <= 16'd0;
-            dividend_sign <= 1'b0;
-            divisor_sign <= 1'b0;
-            cnt <= 4'd0;
+            div_sign_r <= 1'b0;
+            dvs_sign_r <= 1'b0;
+            cnt <= 3'd0;
+            start_cnt <= 1'b0;
         end
         else if (~start_cnt & opn_valid & ~res_valid) begin
-            cnt <= 4'd1;
-            dividend_sign <= dividend[7];
-            divisor_sign <= divisor[7];
+            cnt <= 3'd0;
+            start_cnt <= 1'b1;
+
+            div_sign_r <= dividend[7];
+            dvs_sign_r <= divisor[7];
+
             SR[15:0] <= {7'b0, divident_abs, 1'b0};
-            NEG_DIVISOR <= (sign & divisor[7]) ? {1'b1, divisor} : (~{1'b0, divisor} + 9'd1);
+            NEG_DIVISOR <= (sign & divisor[7]) ? divisor : (~divisor + 8'd1);
         end
         else if (start_cnt) begin
-            if (cnt[3]) begin
-                cnt <= 4'd0;
-                SR[15:8] <= mux_result[7:0];
-                SR[0] <= CO;
+            if (cnt_done) begin
+                cnt <= 3'd0;
+                start_cnt <= 1'b0;
+
+                SR[15:8] <= mux_result;
+                SR[0]    <= CO;
             end
             else begin
-                cnt <= cnt + 4'd1;
+                cnt <= cnt + 3'd1;
                 SR[15:0] <= {mux_result[6:0], SR[7:1], CO, 1'b0};
             end
         end
@@ -67,9 +76,13 @@ module verified_radix2_div(
 
     wire data_go;
     assign data_go = res_valid & res_ready;
+
     always @(posedge clk) begin
-        res_valid <= rst     ? 1'b0 :
-                     cnt[3]  ? 1'b1 :
-                     data_go ? 1'b0 : res_valid;
+        if (rst)
+            res_valid <= 1'b0;
+        else if (cnt_done & start_cnt)
+            res_valid <= 1'b1;
+        else if (data_go)
+            res_valid <= 1'b0;
     end
 endmodule
