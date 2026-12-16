@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import concurrent.futures
 import os
+import hashlib
+from pathlib import Path
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import AppConfig
 from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
+from ..eda.portfolio import synthesize_portfolio
 from ..llm_client import DeepSeekClient, extract_verilog_and_note
 from ..skills import SkillRegistry
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
@@ -41,7 +44,8 @@ def compute_objective_gain(base: SynthMetrics, cand: SynthMetrics) -> float:
     Aligns directly with course rubric: 50% area + 30% delay (normalized 0.625 / 0.375),
     with a strict penalty if STA Delay (ps) worsens beyond baseline.
     """
-    if not base.ok or not cand.ok or base.area <= 0:
+    if (not base.ok or not cand.ok or base.area <= 0 or cand.area <= 0
+            or (base.abc_delay_ps > 0) != (cand.abc_delay_ps > 0)):
         return -1e9
     area_gain = (base.area - cand.area) / base.area
     bd = primary_delay(base)
@@ -57,7 +61,7 @@ def compute_objective_gain(base: SynthMetrics, cand: SynthMetrics) -> float:
 
 def is_valid_improvement(base: SynthMetrics, best: SynthMetrics, cand: SynthMetrics) -> bool:
     """True iff candidate satisfies BOTH Area <= base AND STA Delay (ps) <= base and strictly beats best."""
-    if not cand.ok:
+    if compute_objective_gain(base, cand) < 0:
         return False
     bd, cd = primary_delay(base), primary_delay(cand)
     if cd > bd + 1e-4:
@@ -75,6 +79,15 @@ def is_valid_improvement(base: SynthMetrics, best: SynthMetrics, cand: SynthMetr
     ):
         return True
     return False
+
+
+def _generation_record(state, tag, rtl, response):
+    return {
+        "tag": tag, "model": response.model,
+        "skills": state["active_skill_names"],
+        "sha256": hashlib.sha256(rtl.rstrip().encode("utf-8")).hexdigest(),
+        "tokens": response.total_tokens,
+    }
 
 
 class RTLOptNodes:
@@ -103,7 +116,7 @@ class RTLOptNodes:
         os.makedirs(workdir, exist_ok=True)
         os.makedirs(state["outdir"], exist_ok=True)
 
-        rtl_src = open(baseline_path, encoding="utf-8").read()
+        rtl_src = Path(baseline_path).read_text(encoding="utf-8")
         ports = self.yosys.extract_ports(baseline_path, top)
         base_log = os.path.join(workdir, "synth_baseline.log")
         base_metrics = self.yosys.evaluate(
@@ -156,6 +169,34 @@ class RTLOptNodes:
             "history": [],
         }
 
+    def local_search(self, state: AgentState) -> Dict[str, Any]:
+        """Measure first, then verify in descending objective order."""
+        base = state["baseline_metrics"]
+        results = synthesize_portfolio(state, self.yosys)
+        updates = {"local_trials": [t for t, _, _ in results]}
+        if state["offline"]:
+            updates["stop_reason"] = "Local search exhausted"
+        ranked = sorted((r for r in results if r[2] is not None),
+                        key=lambda r: compute_objective_gain(base, r[2]), reverse=True)
+        for trial, path, metrics in ranked:
+            if not is_valid_improvement(base, base, metrics):
+                break
+            eq = self.equiv.verify(
+                state["baseline_path"], str(path), state["top_module"],
+                str(path.parent / ("verify_" + path.stem)), state["circuit_type"],
+                state["tb_file"], state["enable_formal"])
+            if not eq.passed:
+                trial.update(status="rejected", error=(eq.first_mismatch or eq.error)[:400])
+                continue
+            trial["status"] = "verified"
+            self._log(f"Local winner {path.stem}: {metrics.area:.3f} um^2, {metrics.abc_delay_ps:.2f} ps")
+            updates.update(best_rtl=path.read_text(encoding="utf-8"), best_metrics=metrics,
+                           best_equiv=eq, best_iteration=1, best_score=compute_objective_gain(base, metrics))
+            if state["offline"]:
+                updates["stop_reason"] = "Local winner " + path.stem
+            break
+        return updates
+
     # ------------------------------------------------------------------
     # Node 2: Dynamic Skill Router
     # ------------------------------------------------------------------
@@ -169,7 +210,7 @@ class RTLOptNodes:
             if "DELAY_REGRESSION" not in flags:
                 flags.append("DELAY_REGRESSION")
 
-        max_sk = 2 if phase == "repair" else 3
+        max_sk = {"repair": 2, "refine": 4}.get(phase, 3)
         chosen = self.skills.select(
             circuit_type=state["circuit_type"],
             flags=flags,
@@ -177,11 +218,15 @@ class RTLOptNodes:
             max_skills=max_sk,
         )
         names = [s.name for s in chosen]
-        rendered = self.skills.render_skills(chosen)
+        rendered = self.skills.render_skills(chosen, flags)
+        # Retain the original architecture through repair, even with a smaller
+        # prompt budget that only selects the base and repair skills.
+        focus = self.skills.design_focus(chosen, flags) or state.get("design_focus", "")
         self._log(f"Iter {state['iteration']} ({phase}) -> Skills routed: {names}")
         return {
             "active_skill_names": names,
             "active_skills_text": rendered,
+            "design_focus": focus,
         }
 
     def _chat_verilog(
@@ -225,56 +270,37 @@ class RTLOptNodes:
             resp.completion_tokens += resp2.completion_tokens
             resp.total_tokens += resp2.total_tokens
             resp.elapsed_s += resp2.elapsed_s
+            resp.calls += 1
         return cand_rtl, note, resp
 
     # ------------------------------------------------------------------
-    # Node 3A: Parallel 3-Branch Portfolio Exploration (Iteration 1)
+    # Node 3A: Parallel Architecture Exploration (Iteration 1)
     # ------------------------------------------------------------------
-    def explore_dual_branch(self, state: AgentState) -> Dict[str, Any]:
-        """Run 3 complementary fast flash branches in parallel (Safe-Prune | Area-Arch | STA+Area Co-Design)."""
+    def explore_branches(self, state: AgentState) -> Dict[str, Any]:
+        """Generate independent RTL designs and screen them under the same flow."""
         base_m = state["baseline_metrics"]
         model = self.cfg.llm_model_fast
 
         branch_specs = [
-            (
-                "A_safe",
-                "Strategy Focus (Branch A — High-Confidence Safe Pruning & Clean Sharing): "
-                "Apply 100% cycle-accurate, low-risk wins: delete dead/shadow regs & unused logic, "
-                "shrink partial-bit regs (`meta_xor_r <= meta_tag[15]^meta_tag[0]`, keep live primary inputs like `sign` combinational!), "
-                "merge commutative `a+b`/`b+a` duplicates, inline wrapper submodules & collapse constant-0 muxes (`out[7]=in[7]&~(|ctrl)`), "
-                "tighten partial-sum widths (`W+1` not `W+2`), replace `<< step` barrel shifters with shift registers, "
-                "hoist loop-invariant `neg_b = {W{1'b0}} - B` ONCE before repeated `lo - B` unrolled stages (`gt = hi | (B < lo); rem = gt ? (lo + neg_b) : lo;`), "
-                "and use 2-level balanced 4-bit OR-trees for wide `== 0` / `|vec` checks! "
-                "NEVER remove reset from output regs (`data_out`, `sum_out`, `y_out`) or FIR shift-register taps (`d0..d3`)!",
-                0.10,
-            ),
-            (
-                "B_area",
-                "Strategy Focus (Branch B — Aggressive Area-First Architectural Refactor): "
-                "Maximally cut real mapped Chip Area (FFs + Comb, ZERO multi-driver conflicts!): for small LIFO stacks (depth 4-8), convert indexed memory+reset loop into an unreset bidirectional shift-register stack (`s0..s3`, driven by primary input `RW`: `s0 <= RW ? s1 : dataIn`) "
-                "with minimal interior thermometer occupancy (`m1..m3` reset to 0, reusing `EMPTY` as `~occ[0]`, `do_push = ~RW & ~m3`) and preserve baseline `dataOut <= do_pop ? s0 : 4'hx` on non-pop cycles; "
-                "remove unobservable reset (`DFFR_X1->DFF_X1`) ONLY on valid/FSM-masked internal data regs (`p2_ff..p4_ff`, `thresh_r1/r2`, `a_r/b_r/op_r` — move ALL writes of each unreset reg into ONE always block, NEVER multi-drive!); "
-                "pre-compute `2W -> W+1` pipeline partial sums (keeping Stage-0 `{c1, s1} <= a1 + b1` clean!), replace 2-bit mod-4 counters with a Johnson ring (`q <= {q[0], ~q[1]}`), "
-                "compress `1..2^k` counters with `start_cnt` to `0..2^k-1` (`k` bits) & 3-state one-hot FSMs to 2 bits, "
-                "trim redundant MSBs on negated divisor regs (9b->8b, unreset), hoist shared `neg_b = 0 - B` on multi-stage subtractors, "
-                "and K-map minimize explicit `default: 1'bx` don't-cares while keeping STA Delay <= baseline!",
-                0.22,
-            ),
-            (
-                "C_sta",
-                "Strategy Focus (Branch C — Joint STA Delay (ps) & Area Co-Design): "
-                "Attack the exact STA critical path slowest hops: for late-carry incrementers (`vec + ctrl`), fold bit 0 (`c1 = ctrl & vec[0]`) and split ~2/3 direct `+ c1` + ~1/3 parallel `hi + 1` carry-select with K-map `1'bx` minimization; "
-                "replace wide `|vec` / `== 0` checks with explicit 2-level balanced 4-bit OR-trees (eliminates serial `OR4_X1` chains!); "
-                "shrink zero-extended compares `(sum[W+1:0] > {2'b0, thresh})` to `(|sum[W+1:W]) | (sum[W-1:0] > thresh)`; "
-                "use legal-Verilog Carry-Free Zero-Sum (`wire ab_xor=a^b; wire ab_or=a|b; zvec=ab_xor^{ab_or[W-2:0],1'b0}`) with balanced 4-bit OR-tree; "
-                "break control feedback loops via reachable-state invariants (`end_cnt = &count` or Johnson `q[1]&~q[0]`); "
-                "hoist `neg_b = 0 - B` on unrolled dividers; drive shift-stack muxes from primary input `RW`; "
-                "avoid high-fanout (`fo>=12`) internal gates before wide adders under ABC `&nf`, and keep dedicated 1-bit `start_cnt` FF if `|cnt` slows `load_en`!",
-                0.32,
-            ),
+            ("A_safe", "Use native word-level operators. Reduce redundancy and widths, "
+             "flatten small wrappers, and exploit only provable invariants. Prefer minimal edits.", 0.1),
+            ("B_area", "Redesign for minimum area. Apply the most specific matching Skill "
+             "to share bit logic or change stored representation. Implement the recommended "
+             "architecture in full wherever its preconditions hold. Keep timing within budget.", 0.22),
+            ("C_sta", "Target the critical path. Choose a different topology using parallel "
+             "prefixes, reordered stages or retiming where applicable. Keep area within budget.", 0.32),
         ]
 
+        if state.get("wide_search"):
+            branch_specs.extend([
+                ("D_structure", "Reconstruct the RTL using only applicable Skill steps. "
+                 "Check boundary cases first. Use generate loops to keep the solution compact.", 0.15),
+                ("E_review", "Preserve the control truth table and observable state. "
+                 "Derive the minimum sufficient internal state and only change the datapath.", 0.48),
+            ])
+
         def _run_branch(tag: str, focus_prompt: str, temp: float) -> Dict[str, Any]:
+            targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
             sections = [
                 f"## Active Optimization Skills\n{state['active_skills_text']}",
                 f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
@@ -282,8 +308,31 @@ class RTLOptNodes:
                 f"Baseline Target: Area={base_m.area:.3f} um^2, STA Delay={base_m.abc_delay_ps:.1f} ps, LTP={base_m.ltp}.",
                 f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```",
             ]
+            system = SYSTEM_PROMPT
+            if targeted:
+                system = (
+                    "你是 RTL 实现工程师。按照所给算法翻译成完整 Verilog，严格保持原始参数、端口、"
+                    "每一拍行为和四态语义。禁止换算法、增加延迟、多重驱动、外部依赖。"
+                    "请用简短的可综合代码，直接输出一个完整的 ```verilog 代码块，不要解释。"
+                )
+                variant = ("使用简洁向量表达式与命名中间线。" if tag == "B_area"
+                           else "逐项核对位宽与寄存器更新时刻，优先用 generate 和连续赋值。")
+                sections = [sections[-1], "## 实现要求\n" + state["design_focus"], variant]
+                if tag == "C_sta":
+                    # Put the architecture constraints in the system role and keep the
+                    # reference in a separate message so examples cannot override them.
+                    system += "\n" + state["design_focus"]
+                    sections = [sections[0], variant + "用新的局部变量实现上述方法，保持端口行为。"]
+            elif tag == "D_structure" and state["design_focus"]:
+                sections.append("Mandatory architecture where applicable. Follow each equation, "
+                                "retain the original interface and derive the implementation yourself.\n"
+                                + state["design_focus"])
+            elif tag != "A_safe":
+                sections.append("Apply the matching Skill mechanisms explicitly in RTL. Avoid cosmetic "
+                                "changes or expecting synthesis to discover them. Test the exact zero, "
+                                "equality, carry, maximum input, invalid mode and reset branches mentally.")
             messages = [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
             ]
             cand_rtl, note, resp = self._chat_verilog(
@@ -324,7 +373,7 @@ class RTLOptNodes:
                 "metrics": synth_m,
             }
 
-        self._log(f"Running 3-branch parallel exploration on {model} (A_safe | B_area | C_sta)...")
+        self._log(f"Generating {len(branch_specs)} independent RTL candidates...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             futs = [pool.submit(_run_branch, t, fp, tmp) for t, fp, tmp in branch_specs]
             results = [f.result() for f in futs]
@@ -358,7 +407,7 @@ class RTLOptNodes:
             def _fail_rank(r: Dict[str, Any]) -> int:
                 m = r["equiv"].method
                 if "sim" in m or "formal" in m:
-                    return 2
+                    return 3 if state.get("design_focus") and r["tag"] != "A_safe" else 2
                 if "port" in m:
                     return 1
                 return 0
@@ -366,7 +415,12 @@ class RTLOptNodes:
             winner = results[0]
             losers = results[1:]
 
-        # Record non-winning branch summaries in tried_notes so Iter 2 can synthesize best of all 3!
+        # A passing but nearly unchanged rewrite can otherwise hide a useful
+        # architecture whose first attempt only missed an edge or a bit.
+        retry = next((r for r in losers if r["tag"] != "A_safe"
+                      and not r["equiv"].passed and r["equiv"].first_mismatch), None)
+
+        # Keep a bounded summary of other architectures for refinement.
         tried_notes = list(state.get("tried_notes", []))
         for loser in losers:
             if loser["equiv"].passed and loser["metrics"].ok:
@@ -379,7 +433,7 @@ class RTLOptNodes:
                     f"Iter 1 [{loser['tag']}] FAIL: {(loser['equiv'].first_mismatch or loser['equiv'].error)[:85]}"
                 )
 
-        # Track BOTH lowest-area and lowest-delay valid candidates for Pareto recovery!
+        # Keep both area and delay extremes for subsequent recovery attempts.
         last_valid_rtl = state.get("last_valid_rtl", "")
         last_valid_m = state.get("last_valid_metrics")
         last_fast_rtl = state.get("last_fast_rtl", "")
@@ -394,10 +448,15 @@ class RTLOptNodes:
                 last_fast_m = rm
 
         return {
+            "alternative_rtl": retry["rtl"] if retry else "",
+            "alternative_feedback": retry["equiv"].feedback_text() if retry else "",
+            "generations": [
+                _generation_record(state, r["tag"], r["rtl"], r["resp"]) for r in results
+            ],
             "candidate_rtl": winner["rtl"],
             "candidate_path": winner["path"],
             "candidate_rationale": f"[{winner['tag']}] {winner['note']}",
-            "candidate_model": model,
+            "candidate_model": winner["resp"].model,
             "candidate_thinking": False,
             "candidate_prompt_tokens": total_in,
             "candidate_completion_tokens": total_out,
@@ -411,7 +470,7 @@ class RTLOptNodes:
             "tried_notes": tried_notes,
             "total_prompt_tokens": state.get("total_prompt_tokens", 0) + total_in,
             "total_completion_tokens": state.get("total_completion_tokens", 0) + total_out,
-            "total_llm_calls": state.get("total_llm_calls", 0) + len(results),
+            "total_llm_calls": state.get("total_llm_calls", 0) + sum(r["resp"].calls for r in results),
         }
 
     # ------------------------------------------------------------------
@@ -442,6 +501,13 @@ class RTLOptNodes:
             sections.append(f"## Reference Baseline RTL (Ground Truth Semantics)\n```verilog\n{state['baseline_rtl']}\n```")
             sections.append(f"## Failing Candidate RTL (To Fix)\n```verilog\n{state['candidate_rtl']}\n```")
 
+        elif iteration == 2 and state.get("alternative_rtl") and state["best_score"] < 0.02:
+            sections.extend([
+                "## Original RTL\n" + state["baseline_rtl"],
+                "## Rejected alternative from this run\n" + state["alternative_rtl"],
+                "Repair this architecture, preserving its structural savings. Trace the earliest "
+                "mismatched bit or clock and check the other outputs.\n" + state["alternative_feedback"],
+            ])
         else:  # refine
             area_save = (base_m.area - best_m.area) / base_m.area * 100.0
             delay_save = (
@@ -488,12 +554,14 @@ class RTLOptNodes:
                     + (f"### Previous Attempt Notes\n{tried_str}\n" if tried_str else "")
                     + anti_repeat
                     + f"Restructure THAT candidate's slowest critical-path hops to bring STA Delay <= {base_m.abc_delay_ps:.1f} ps "
-                      f"(e.g., pre-decode `next_full`/`next_empty` directly from `SP` + separate unreset memory block with minimal index bits, "
-                      f"shrink zero-extended compares `(|sum[W+1:W])|(sum[W-1:0]>thresh)`, eliminate high-fanout internal gates before adders, "
-                      f"or use clean `generate` 8-bit `hi|(B<lo)` + `lo-B`) while KEEPING Area < {base_m.area:.3f} um^2 and 100% equivalence!"
+                      f"(e.g., block carry-skip, asymmetric carry-select, balanced 4-bit reduction trees, parallel carry-free zero-sum, "
+                      f"eliminating high-fanout internal control gates before adders, or thermometer one-hot indexing) "
+                      f"while KEEPING Area < {base_m.area:.3f} um^2 and 100% equivalence!"
                 )
                 sections.append(f"## Lower-Area Candidate RTL (Fix Delay to <= {base_m.abc_delay_ps:.1f} ps)\n```verilog\n{lv_rtl}\n```")
             else:
+                best_rtl_for_llm = state["best_rtl"]
+                rtl_header = "## Current Best RTL"
                 sections.append(
                     f"## Task (Iteration {iteration}: Deep Area + STA Delay Co-Refinement)\n"
                     f"Baseline: Area={base_m.area:.3f} um^2, STA Delay={base_m.abc_delay_ps:.1f} ps, LTP={base_m.ltp}.\n"
@@ -503,12 +571,17 @@ class RTLOptNodes:
                     + (f"### Previous Attempt Notes\n{tried_str}\n" if tried_str else "")
                     + (f"### Last Feedback\n{state['last_feedback']}\n" if state.get("last_feedback") else "")
                     + anti_repeat
-                    + "Push BOTH Area AND STA Delay (ps) even further with a CONCRETE architectural improvement "
-                      "(NEVER remove reset from output ports like `data_out`/`sum_out`/`y_out` or FIR shift-taps!). "
+                    + "Push BOTH Area AND STA Delay (ps) even further with a CONCRETE architectural improvement from the Active Skills "
+                      "(strictly preserve observable resets on output ports, control registers, and multi-tap shift registers, and 4-state `'x` semantics). "
                       f"Must stay 100% equivalent and satisfy Area <= {base_m.area:.3f} & Delay <= {base_m.abc_delay_ps:.1f} ps."
                 )
-                sections.append(f"## Current Best RTL\n```verilog\n{state['best_rtl']}\n```")
+                sections.append(f"{rtl_header}\n```verilog\n{best_rtl_for_llm}\n```")
 
+        if state["design_focus"]:
+            sections.append("Audit the previous design against these Skill steps. Implement missing "
+                            "steps and check the edge cases carefully.\n" + state["design_focus"])
+        if phase == "refine" and state["best_iteration"]:
+            sections.append(f"## Original behavior for cross-checking\n{state['baseline_rtl']}")
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(sections)},
@@ -536,6 +609,7 @@ class RTLOptNodes:
         )
 
         return {
+            "generations": state["generations"] + [_generation_record(state, tag, cand_rtl, resp)],
             "candidate_rtl": cand_rtl,
             "candidate_path": cand_path,
             "candidate_rationale": note,
@@ -546,7 +620,7 @@ class RTLOptNodes:
             "candidate_elapsed_s": resp.elapsed_s,
             "total_prompt_tokens": state.get("total_prompt_tokens", 0) + resp.prompt_tokens,
             "total_completion_tokens": state.get("total_completion_tokens", 0) + resp.completion_tokens,
-            "total_llm_calls": state.get("total_llm_calls", 0) + 1,
+            "total_llm_calls": state.get("total_llm_calls", 0) + resp.calls,
         }
 
     # ------------------------------------------------------------------
@@ -716,7 +790,8 @@ class RTLOptNodes:
                 feedback = reason + "\nMust satisfy BOTH Area <= baseline AND STA Delay <= baseline."
         else:
             no_improve_streak += 1
-            reason = f"FAILED equivalence after repairs: {(cand_eq.first_mismatch or cand_eq.error)[:150]}"
+            reason = (f"Synthesis failed: {cand_m.error[:200]}" if cand_eq.passed
+                      else f"Equivalence failed: {(cand_eq.first_mismatch or cand_eq.error)[:150]}")
             tried_notes.append(f"Iter {iteration} {reason}")
             feedback = reason + ". Try a cleaner, safer optimization strategy."
 
@@ -798,6 +873,10 @@ class RTLOptNodes:
 
         outdir = state["outdir"]
         os.makedirs(outdir, exist_ok=True)
+        if not state["offline"] and state["best_iteration"]:
+            digest = hashlib.sha256(state["best_rtl"].rstrip().encode("utf-8")).hexdigest()
+            if not any(item["sha256"] == digest for item in state["generations"]):
+                raise RuntimeError("Selected RTL does not match any model generation in this run")
         opt_path = os.path.join(outdir, "optimized.v")
         with open(opt_path, "w", encoding="utf-8") as fh:
             fh.write(state["best_rtl"].rstrip() + "\n")

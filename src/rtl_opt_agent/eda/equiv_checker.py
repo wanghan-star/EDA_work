@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
 import subprocess
 from typing import Dict, List, Optional, Tuple
@@ -36,7 +37,7 @@ def check_ports_match(
 
 
 def load_preset_tb(path: str) -> str:
-    text = open(path, encoding="utf-8").read()
+    text = Path(path).read_text(encoding="utf-8")
     text = text.replace('"__VCD__"', "`VCD_PATH")
     text = text.replace("__VCD__", "`VCD_PATH")
     text = text.replace("__SEED__", f"32'h{AUTO_STIM_SEED:08X}")
@@ -45,6 +46,10 @@ def load_preset_tb(path: str) -> str:
 
 def _is_active_low_reset(name: str, rtl_src: str) -> bool:
     low = name.lower()
+    if re.search(rf"posedge\s+{re.escape(name)}\b", rtl_src):
+        return False
+    if re.search(rf"if\s*\(\s*{re.escape(name)}\s*(?:==\s*(?:1'b)?1)?\s*\)", rtl_src):
+        return False
     if low.endswith(("_n", "n", "_b")) or low.startswith(("n_", "nrst", "nreset")):
         return True
     # Check RTL sensitivity or if(!rst)
@@ -52,7 +57,7 @@ def _is_active_low_reset(name: str, rtl_src: str) -> bool:
         return True
     if re.search(rf"if\s*\(\s*[!~]\s*{re.escape(name)}\b", rtl_src):
         return True
-    if re.search(rf"if\s*\(\s*{re.escape(name)}\s*==\s*1?'?b?0\b", rtl_src):
+    if re.search(rf"if\s*\(\s*{re.escape(name)}\s*==\s*(?:1'b)?0\b", rtl_src):
         return True
     return False
 
@@ -81,9 +86,12 @@ def _gen_smart_auto_tb(
         (n for n, w in ins if w == 1 and re.match(r"^(?:i_)?(?:clk|clock)(?:_i)?$", n, re.I)),
         None,
     )
+    if not clk:
+        clk = next((n for n, w in ins if w == 1 and not re.search("rst|reset", n, re.I)
+                    and re.search(rf"\b(?:pos|neg)edge\s+{re.escape(n)}\b", gold_src)), None)
     rsts: List[Tuple[str, bool]] = []
     for n, w in ins:
-        if w == 1 and re.search(r"rst|reset", n, re.I):
+        if clk and w == 1 and re.search(r"rst|reset", n, re.I):
             rsts.append((n, _is_active_low_reset(n, gold_src)))
     rst_names = {n for n, _ in rsts}
 
@@ -103,6 +111,16 @@ def _gen_smart_auto_tb(
     L.append(f"  {top} dut_i({conn});")
     L.append("  integer k;")
     L.append("  reg [31:0] rnd;")
+    # A fixed-stride LCG can leave a 1-bit control constant for the whole run.
+    L.extend([
+        "  function automatic [31:0] next_random(input [31:0] x);",
+        "    begin",
+        "      x = x ^ (x << 13);",
+        "      x = x ^ (x >> 17);",
+        "      next_random = x ^ (x << 5);",
+        "    end",
+        "  endfunction",
+    ])
 
     def emit_tick() -> List[str]:
         if clk:
@@ -112,7 +130,7 @@ def _gen_smart_auto_tb(
     def emit_rand_assign(indent: str, n: str, w: int) -> List[str]:
         lines = []
         if w <= 32:
-            lines.append(f"{indent}rnd = (rnd * 1103515245 + 12345) & 32'hFFFFFFFF;")
+            lines.append(f"{indent}rnd = next_random(rnd);")
             if n in en_signals:
                 # Active ~75% of cycles to exercise both active & hold paths
                 lines.append(f"{indent}{n} = (rnd[1:0] != 2'b00);")
@@ -127,7 +145,7 @@ def _gen_smart_auto_tb(
             bit_lo = 0
             while rem > 0:
                 take = min(32, rem)
-                lines.append(f"{indent}rnd = (rnd * 1103515245 + 12345) & 32'hFFFFFFFF;")
+                lines.append(f"{indent}rnd = next_random(rnd);")
                 lines.append(f"{indent}{n}[{bit_lo + take - 1}:{bit_lo}] = rnd[{take - 1}:0];")
                 bit_lo += take
                 rem -= take
@@ -135,7 +153,7 @@ def _gen_smart_auto_tb(
 
     L.append("  initial begin")
     L.append("    $dumpfile(`VCD_PATH);")
-    L.append(f"    rnd = 32'h{seed:08X};")
+    L.append(f"    rnd = 32'h{seed or 1:08X};")
 
     # Initialize all inputs cleanly
     for n, w in ins:
@@ -188,6 +206,21 @@ def _gen_smart_auto_tb(
                     reps = (w + 1) // 2
                     L.append(f"    {n} = {{{reps}{{2'b10}}}};")
         L.extend(emit_tick())
+
+    # Exercise rare combinations (e.g. all-zero data and a nonzero opcode).
+    # Exhaust small combinational interfaces, bounding the sweep to 4096 vectors.
+    if not clk and data_ins:
+        total = sum(w for _, w in data_ins)
+        sweep = data_ins if total <= 12 else [(n, w) for n, w in data_ins if w <= 4]
+        bits = sum(w for _, w in sweep)
+        if 0 < bits <= 12:
+            for n, w in data_ins:
+                if (n, w) not in sweep:
+                    L.append(f"    {n} = {w}'d0;")
+            L.append(f"    for (k = 0; k < {1 << bits}; k = k + 1) begin")
+            L.append("      {" + ", ".join(n for n, _ in sweep) + "} = k;")
+            L.extend(emit_tick())
+            L.append("    end")
 
     # Main randomized stimulus loop (with mid-run reset check for sequential circuits)
     L.append(f"    for (k = 0; k < {steps}; k = k + 1) begin")
@@ -367,6 +400,8 @@ class EquivChecker:
         abs_tb = os.path.abspath(tb_path)
         abs_rtl = os.path.abspath(rtl_path)
         abs_vcd = os.path.abspath(vcd_path)
+        if os.path.exists(abs_vcd):
+            os.remove(abs_vcd)
         vvp_path = os.path.join(abs_workdir, f"sim_{label}.vvp")
         vcd_macro = to_yosys_path(abs_vcd)
         cmd_cc = [
@@ -416,37 +451,42 @@ class EquivChecker:
             return False, "Simulation produced no VCD file"
         return True, log
 
-    def _run_yosys_formal_comb(self, gold_path: str, opt_path: str, top: str) -> Tuple[str, str]:
+    def _run_yosys_formal_comb(self, gold_path: str, opt_path: str, top: str,
+                               gold_x: bool = False) -> Tuple[str, str]:
         """Run Yosys miter+SAT formal check for combinational modules.
 
         Returns (status, message) where status in {'proven', 'counterexample', 'inconclusive'}.
         """
         g = to_yosys_path(gold_path)
         o = to_yosys_path(opt_path)
+        # Keep X-bearing logic in the SAT model. For binary arithmetic, reduce
+        # equivalent internal cones before SAT (especially unrolled dividers).
+        with open(opt_path, encoding="utf-8", errors="replace") as fh:
+            candidate_x = bool(re.search(r"'[bBhHdD]?[0-9a-fA-F_]*[xXzZ?]", fh.read()))
+        reduce_miter = ""
+        if not gold_x and not candidate_x:
+            reduce_miter = "opt; techmap; opt; abc -g AND -script +strash;&get,-n;&fraig,-x;&put;dc2;map; "
         script = (
             f'read_verilog -sv "{g}"; hierarchy -top {top}; proc; flatten; opt_clean; rename {top} gold; '
             f'design -stash gold_d; '
             f'read_verilog -sv "{o}"; hierarchy -top {top}; proc; flatten; opt_clean; rename {top} gate; '
             f'design -copy-from gold_d -as gold gold; '
-            f'miter -equiv -flatten gold gate miter; '
+            f'miter -equiv -flatten {"-ignore_gold_x" if gold_x else ""} gold gate miter; '
+            f'{reduce_miter}'
             f'sat -verify -prove trigger 0 -set-def-inputs -show-inputs -show-outputs miter'
         )
         try:
-            p = subprocess.run(
-                [self.cfg.yosys_bin, "-p", script],
-                capture_output=True,
-                text=True,
-                env=self.env,
-                timeout=12,
-                encoding="utf-8",
-                errors="replace",
-            )
+            p = self.yosys._run_yosys(script, timeout=12)
+            # Some Windows ABC builds occasionally exit while importing the BLIF.
+            # Retry on the unreduced miter to get an independent SAT verdict.
+            if reduce_miter and p.returncode and "proof did fail" not in p.stderr.lower() and "FAIL!" not in p.stdout:
+                p = self.yosys._run_yosys(script.replace(reduce_miter, ""), timeout=12)
         except subprocess.TimeoutExpired:
-            return "inconclusive", "Yosys SAT timed out (>20s)"
+            return "inconclusive", "Yosys SAT timed out (>12s)"
 
         out = (p.stdout or "") + "\n" + (p.stderr or "")
         if "SUCCESS!" in out and p.returncode == 0:
-            return "proven", "Yosys SAT mathematically proved 100% combinational equivalence."
+            return "proven", "Yosys SAT proved equivalence on defined reference outputs."
         if "FAIL!" in out or "Proof failed" in out:
             # Extract counterexample lines from SAT output
             cex_lines = []
@@ -493,12 +533,12 @@ class EquivChecker:
         problems = check_ports_match(gp, op)
         if problems:
             err = "Port interface mismatch:\n" + "\n".join(problems)
-            open(log_path, "w", encoding="utf-8").write(err + "\n")
+            Path(log_path).write_text(err + "\n", encoding="utf-8")
             return EquivResult(passed=False, method="port_mismatch", error=err, details=problems, log_path=log_path)
 
         in_names = [n for n, (d, _) in sorted(gp.items()) if d in ("input", "inout")]
         out_names = [n for n, (d, _) in sorted(gp.items()) if d in ("output", "inout")]
-        gold_src = open(gold_path, encoding="utf-8", errors="replace").read()
+        gold_src = Path(gold_path).read_text(encoding="utf-8", errors="replace")
 
         # 2) Simulation VCD verification (preset tb if available, else smart auto tb)
         if tb_file and os.path.isfile(tb_file):
@@ -509,19 +549,15 @@ class EquivChecker:
             tb_source = "smart_auto"
 
         tb_path = os.path.join(workdir, f"tb_{tb_source}.v")
-        open(tb_path, "w", encoding="utf-8").write(tb_src + "\n")
+        Path(tb_path).write_text(tb_src + "\n", encoding="utf-8")
 
         vcd_g = os.path.join(workdir, f"gold_{tb_source}.vcd")
         vcd_o = os.path.join(workdir, f"opt_{tb_source}.vcd")
-        for f in (vcd_g, vcd_o):
-            if os.path.exists(f):
-                os.remove(f)
-
         ok_g, log_g = self._run_sim(tb_path, gold_path, vcd_g, workdir, f"gold_{tb_source}")
         ok_o, log_o = self._run_sim(tb_path, opt_path, vcd_o, workdir, f"opt_{tb_source}")
 
         if not ok_o:
-            open(log_path, "w", encoding="utf-8").write(log_o + "\n")
+            Path(log_path).write_text(log_o + "\n", encoding="utf-8")
             return EquivResult(
                 passed=False,
                 method=f"sim_{tb_source}",
@@ -531,7 +567,7 @@ class EquivChecker:
                 log_path=log_path,
             )
         if not ok_g:
-            open(log_path, "w", encoding="utf-8").write(log_g + "\n")
+            Path(log_path).write_text(log_g + "\n", encoding="utf-8")
             return EquivResult(
                 passed=False,
                 method=f"sim_{tb_source}",
@@ -546,18 +582,17 @@ class EquivChecker:
         sim_ok, details, first_mismatch = compare_vcd_waveforms(gv, ov, out_names, in_names)
         sim_status = "pass" if sim_ok else "fail"
 
-        # 3) Bonus Yosys Formal SAT check for combinational circuits without explicit 'bx don't-cares
-        #    (Yosys SAT treats gold X inside arithmetic as free variable, causing false CEX on legal don't-care opt)
+        # 3) SAT checks defined outputs. Strict four-state comparison still applies in simulation.
         formal_status = "skipped"
         formal_msg = ""
-        has_explicit_x = bool(re.search(r"'[bBhHdD][0-9a-fA-F_]*[xXzZ?]", gold_src))
-        if sim_ok and enable_formal and circuit_type == "combinational" and not has_explicit_x:
-            formal_status, formal_msg = self._run_yosys_formal_comb(gold_path, opt_path, top)
+        has_explicit_x = bool(re.search(r"'[bBhHdD]?[0-9a-fA-F_]*[xXzZ?]", gold_src))
+        if sim_ok and enable_formal and circuit_type == "combinational":
+            formal_status, formal_msg = self._run_yosys_formal_comb(gold_path, opt_path, top, has_explicit_x)
             if formal_status == "counterexample":
                 # Formal found a genuine functional discrepancy missed by random sim!
                 details.append("Yosys Formal SAT: COUNTEREXAMPLE FOUND")
-                open(log_path, "w", encoding="utf-8").write(
-                    "\n".join(details) + "\n\nFormal Counterexample:\n" + formal_msg + "\n"
+                Path(log_path).write_text(
+                    "\n".join(details) + "\n\nFormal Counterexample:\n" + formal_msg + "\n", encoding="utf-8"
                 )
                 return EquivResult(
                     passed=False,
@@ -570,28 +605,35 @@ class EquivChecker:
                     log_path=log_path,
                 )
             elif formal_status == "proven":
-                details.append("Yosys Formal SAT: PROVEN 100% EQUIVALENT")
+                details.append(formal_msg)
+            else:
+                details.append("Yosys Formal SAT inconclusive: " + formal_msg)
 
-        # 4) Extra hidden-case stress check when no preset TB was supplied: run a second seed
-        if sim_ok and tb_source == "smart_auto":
-            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=400, seed=0x13579BDF)
+        # Preset benches can miss stalls, illegal opcodes, or mid-flight resets.
+        if sim_ok:
+            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=1600, seed=0x13579BDF)
             tb_path2 = os.path.join(workdir, "tb_smart_auto_s2.v")
-            open(tb_path2, "w", encoding="utf-8").write(tb_src2 + "\n")
+            Path(tb_path2).write_text(tb_src2 + "\n", encoding="utf-8")
             vcd_g2 = os.path.join(workdir, "gold_s2.vcd")
             vcd_o2 = os.path.join(workdir, "opt_s2.vcd")
-            ok_g2, _ = self._run_sim(tb_path2, gold_path, vcd_g2, workdir, "gold_s2")
+            ok_g2, log_g2 = self._run_sim(tb_path2, gold_path, vcd_g2, workdir, "gold_s2")
             ok_o2, log_o2 = self._run_sim(tb_path2, opt_path, vcd_o2, workdir, "opt_s2")
             if ok_g2 and ok_o2:
                 ok2, details2, mm2 = compare_vcd_waveforms(parse_vcd(vcd_g2), parse_vcd(vcd_o2), out_names, in_names)
+                details.extend("Stress: " + line for line in details2)
                 if not ok2:
                     sim_ok = False
                     sim_status = "fail"
                     first_mismatch = f"[Seed2 Stress Test] {mm2}"
-                    details.extend(details2)
+            else:
+                sim_ok = False
+                sim_status = "error"
+                first_mismatch = "[Seed2 Stress Test] " + (log_g2 if not ok_g2 else log_o2)
+                details.append(first_mismatch)
 
         method = f"formal+sim_{tb_source}" if formal_status == "proven" else f"sim_{tb_source}"
-        open(log_path, "w", encoding="utf-8").write(
-            f"Verdict: {'PASS' if sim_ok else 'FAIL'} ({method})\n" + "\n".join(details) + "\n"
+        Path(log_path).write_text(
+            f"Verdict: {'PASS' if sim_ok else 'FAIL'} ({method})\n" + "\n".join(details) + "\n", encoding="utf-8"
         )
         return EquivResult(
             passed=sim_ok,

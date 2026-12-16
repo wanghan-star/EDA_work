@@ -21,6 +21,7 @@ class LLMResponse:
     completion_tokens: int
     total_tokens: int
     elapsed_s: float
+    calls: int = 1
 
 
 class DeepSeekClient:

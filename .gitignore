@@ -10,3 +10,6 @@ __pycache__/
 *.vcd
 *.vvp
 .pytest_cache/
+/work_*/
+/out/
+/out_hidden/

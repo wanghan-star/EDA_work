@@ -3,21 +3,14 @@ name: combinational_logic_and_mux_opt
 priority: 85
 always_on: false
 applies_to: [combinational, sequential]
-triggers: [HAS_SUBMODULES, WIDE_MUX_TREE, IS_COMBINATIONAL, HIGH_COMB_AREA]
-summary: Flattening structural wrappers while preserving shallow LTP, don't-care simplification, CSE, and parallel muxes.
+triggers: [HAS_SUBMODULES, WIDE_MUX_TREE, IS_COMBINATIONAL, HIGH_COMB_AREA, VARIABLE_SHIFT, TWO_WAY_SHIFT, PRIORITY_SELECT]
+summary: Flattening structural wrappers, constant-0 mux collapsing, don't-care Karnaugh minimization with 4-state X safety, CSE, and parallel muxes.
 ---
-## Skill: Combinational Logic, Mux Tree & Structural Optimization
+## Factor the selection network
+Inline small mux wrappers. Constant-zero arms may reduce to masks. For a barrel shifter identify direction and fill. Same-direction zero-fill power-of-two stages commute. Try a new permutation with middle shifts first, smallest next and largest last. Compare native shift with explicit stages and mask vs mux. In bidirectional rotations share a half-turn when width permits. Preserve out-of-range behavior.
+In priority encoders use parallel local winners plus a priority tree across groups. Prove overlapping requests keep the original winner. Share common terms and use one-hot OR reduction only for disjoint enables. For explicit unknown defaults simplify the defined truth table, then preserve the exact unknown mask at every output.
+<!-- focus HAS_SUBMODULES|VARIABLE_SHIFT --> If this is a staged same-direction barrel shifter, flatten and explicitly permute the commuting stages. Write one vector expression per stage using constant shifts. No per-bit indexing. Connect the original input directly to the first stage. Start with the middle distance using complementary replicated bit masks and OR with the shifted term written first. Use constant shift operators throughout. Then use the smallest distance and finish with largest, using ordinary conditional selects on these remaining stages. Preserve direction and fill.
+<!-- focus TWO_WAY_SHIFT --> For bidirectional rotations by a variable amount, try a single rotation with the modular negated distance for the opposite direction. Alternatively share the half-turn stage and use two parallel lower distance rotations. Preserve rotation by zero and all enable/reset semantics.
+<!-- focus PRIORITY_SELECT --> For a priority data bus, derive group valid and group winners independently in pairs. Combine groups in priority order. Preserve the held value for no requests even with the global enable asserted.
 
-### 1. Flatten Manual Gate/Mux Submodules (While Guarding Shallow `ltp` & STA Delay!)
-- Structural wrappers (e.g., 24 instances of `mux2X1`) add hierarchy clutter and block optimization in non-flattening synthesis flows.
-- Inlining small submodules into the top module unlocks constant folding (`sel ? 1'b0 : d` -> `~sel & d`) and Boolean sharing.
-- **SHALLOW PATH GUARD & CONSTANT-0 COLLAPSING**: For multi-stage constant-0 shift/mux networks (`ltp <= 4`), inline the submodules and explicitly collapse cascaded constant-`1'b0` mux paths into direct Boolean AND/NOR masks (e.g., `out[7] = in[7] & ~(|ctrl)`, `s1[6] = ctrl[2] ? 1'b0 : in[6]` -> `in[6] & ~ctrl[2]`) or try direct behavioral `in >> ctrl` — this shrinks both Area and STA Delay even when `flatten` is active!
-
-### 2. Exploiting Explicit `default: 1'bx` Don't-Cares
-- If baseline explicitly assigns `1'bx` in a `default:` branch for undefined/illegal modes or opcodes, synthesis treats those combinations as don't-cares!
-- Simplify the Boolean decode logic directly into minimal bit-level sum-of-products (Karnaugh minimization) over the defined modes—this eliminates redundant mode comparators, cuts gate count, and shortens `ltp` while remaining 100% equivalent on all defined inputs!
-
-### 3. Common Subexpression Elimination (CSE) & Parallel Muxes
-- Pull shared subexpressions (`|sticky`, `a == b`, `x == 0`) out of `if/else` and `case` branches.
-- Convert mutually exclusive `if / else if` priority chains into parallel `case` or balanced mux trees ($O(\log K)$ depth).
-- Narrow zero-extended expressions before muxing (`{7'b0, q}` instead of `16'($unsigned(q))` inside wide muxes).
+<!-- focus HAS_SUBMODULES|VARIABLE_SHIFT --> 若是单向桶形移位，每级只写一个整向量表达式，用常量位移运算。第一级先写移位数据与重复选择位的按位与，再或上未移位数据与重复反选位的按位与。后续每级用条件表达式。禁止手写各位索引和拼接。

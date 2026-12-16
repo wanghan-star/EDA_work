@@ -1,6 +1,7 @@
 """Markdown & JSON reporting for individual cases and full benchmark suites (v4 STA)."""
 from __future__ import annotations
 
+import hashlib
 import datetime
 import json
 import os
@@ -25,6 +26,7 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
     equiv_label = "PASS" if (best_eq and best_eq.passed) else ("BASELINE" if not improved else "FAIL")
     equiv_method = best_eq.method if best_eq else "unchanged_baseline"
     total_tokens = state.get("total_prompt_tokens", 0) + state.get("total_completion_tokens", 0)
+    mode = "offline search" if state.get("offline") else "skill + LLM"
 
     lines: List[str] = [
         f"# RTL Optimization Report — `{state['case_name']}` (`{state['top_module']}`)",
@@ -35,6 +37,7 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
         f"- **Circuit Type**: `{state['circuit_type']}` | **Diagnostic Flags**: `{', '.join(state.get('static_flags', [])) or 'none'}`",
         f"- **Best Iteration**: {state['best_iteration']} / {state['max_iterations']} ({state.get('stop_reason', '')})",
         f"- **Equivalence Verification**: **{equiv_label}** (`{equiv_method}`)",
+        f"- **Run mode**: {mode}. Runtime and API tokens cover this run only.",
         "",
         "## PPA & Efficiency Summary",
         "",
@@ -59,6 +62,11 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
             "> **Verdict**: `[FALLBACK] BASELINE KEPT` — No strictly improving equivalent candidate found; baseline preserved safely."
         )
 
+    if state.get("local_trials"):
+        lines.extend(["", "## Local candidate screening", "",
+                      "| Candidate | Area (µm²) | Delay (ps) | Status |", "|---|---:|---:|---|"])
+        for t in state["local_trials"]:
+            lines.append(f"| {t['name']} | {t.get('area', '—')} | {t.get('delay_ps', '—')} | {t['status']} |")
     lines.extend([
         "",
         "## Iteration Trace",
@@ -84,6 +92,11 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
 
     summary_json: Dict[str, Any] = {
         "case_name": state["case_name"],
+        "run_mode": mode,
+        "wide_search": state.get("wide_search", False),
+        "generations": state.get("generations", []),
+        "baseline_sha256": hashlib.sha256(state["baseline_rtl"].rstrip().encode("utf-8")).hexdigest(),
+        "selected_sha256": hashlib.sha256(state["best_rtl"].rstrip().encode("utf-8")).hexdigest(),
         "top_module": state["top_module"],
         "circuit_type": state["circuit_type"],
         "static_flags": state.get("static_flags", []),
@@ -97,6 +110,8 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
         "ltp_delta_pct": round((best.ltp - base.ltp) / base.ltp * 100.0, 2) if base.ltp > 0 else 0.0,
         "equiv_passed": equiv_label == "PASS",
         "equiv_method": equiv_method,
+        "formal_status": best_eq.formal_status if best_eq else "skipped",
+        "local_trials": state.get("local_trials", []),
         "improved": improved,
         "best_iteration": state["best_iteration"],
         "stop_reason": state.get("stop_reason", ""),
@@ -135,8 +150,8 @@ def write_benchmark_summary(results: List[Dict[str, Any]], out_md: str, out_json
         oa = r["optimized"]["area"]
         bd = r["baseline"]["abc_delay_ps"]
         od = r["optimized"]["abc_delay_ps"]
-        a_save = -r["area_delta_pct"]
-        d_save = -r["delay_delta_pct"]
+        a_save = (ba - oa) * 100 / ba if ba else 0.0
+        d_save = (bd - od) * 100 / bd if bd else 0.0
         area_saves.append(a_save)
         delay_saves.append(d_save)
         total_tokens += r["total_tokens"]

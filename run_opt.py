@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -32,7 +33,6 @@ from rtl_opt_agent.reporting import write_benchmark_summary  # noqa: E402
 def _resolve_preset_tb(baseline_path: str, case_name: str) -> str:
     d = os.path.dirname(os.path.abspath(baseline_path))
     candidates = [
-        os.path.join(ROOT, "case", "tb", f"{case_name}_tb.v"),
         os.path.join(os.path.dirname(d), "tb", f"{case_name}_tb.v"),
         os.path.join(d, f"{case_name}_tb.v"),
     ]
@@ -68,6 +68,8 @@ def main() -> int:
     ap.add_argument("--tb-file", default="", help="Optional preset testbench file (auto-generated if omitted)")
     ap.add_argument("--no-preset-tb", action="store_true", help="Ignore preset TB (simulate hidden-case mode)")
     ap.add_argument("--no-formal", action="store_true", help="Disable Yosys formal SAT check")
+    ap.add_argument("--wide-search", action="store_true", help="Generate two more independent first-round designs")
+    ap.add_argument("--offline", action="store_true", help="Use local RTL search without calling an LLM")
     ap.add_argument("--max-iter", type=int, default=3, help="Max optimization iterations (default: 3)")
     ap.add_argument("--max-repairs", type=int, default=2, help="Max equivalence repair retries per iteration (default: 2)")
     ap.add_argument("--all", action="store_true", help="Run all 8 public cases under case/")
@@ -82,9 +84,12 @@ def main() -> int:
         env_file=args.env_file or None,
         tools_env_file=args.tools_env or None,
     )
-    if not cfg.llm_api_key:
-        print("[ERROR] LLM_API_KEY is not configured in .env or environment.", file=sys.stderr)
-        return 1
+    if args.max_iter < 1 or args.max_repairs < 0:
+        ap.error("Use at least one iteration and a nonnegative repair budget.")
+    if args.offline and args.wide_search:
+        ap.error("--wide-search requires online generation.")
+    if not args.offline and not cfg.llm_api_key:
+        ap.error("Set LLM_API_KEY or use --offline to run only Yosys.")
     if not os.path.isfile(cfg.yosys_bin):
         print(f"[ERROR] Yosys binary not found: {cfg.yosys_bin}", file=sys.stderr)
         return 1
@@ -120,6 +125,8 @@ def main() -> int:
                 max_iterations=args.max_iter,
                 max_repairs=args.max_repairs,
                 enable_formal=not args.no_formal,
+                wide_search=args.wide_search,
+                offline=args.offline,
             )
             with open(final_state["metrics_json_path"], encoding="utf-8") as fh:
                 summary_rows.append(json.load(fh))
@@ -128,7 +135,7 @@ def main() -> int:
         sum_json = os.path.join(out_root, "benchmark_summary.json")
         write_benchmark_summary(summary_rows, sum_md, sum_json)
         print(f"\nBenchmark summary written to: {sum_md}", flush=True)
-        print(open(sum_md, encoding="utf-8").read())
+        print(Path(sum_md).read_text(encoding="utf-8"))
         return 0
 
     # Single-case mode
@@ -154,8 +161,10 @@ def main() -> int:
         max_iterations=args.max_iter,
         max_repairs=args.max_repairs,
         enable_formal=not args.no_formal,
+        wide_search=args.wide_search,
+        offline=args.offline,
     )
-    print(open(final_state["report_path"], encoding="utf-8").read())
+    print(Path(final_state["report_path"]).read_text(encoding="utf-8"))
     return 0
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import tempfile
@@ -49,15 +50,18 @@ def is_sequential_stdcell(cell_name: str) -> bool:
 
 
 def detect_top_module(rtl_path: str) -> str:
-    """Detect the top module name (first non-comment module declaration)."""
-    text = open(rtl_path, encoding="utf-8", errors="replace").read()
+    """Prefer a unique uninstantiated module, even when a helper comes first."""
+    text = Path(rtl_path).read_text(encoding="utf-8", errors="replace")
     # Strip block and line comments
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     text = re.sub(r"//.*", "", text)
-    m = re.search(r"\bmodule\s+([A-Za-z_][A-Za-z0-9_]*)\b", text)
-    if not m:
+    names = re.findall(r"\bmodule\s+([A-Za-z_][A-Za-z0-9_]*)\b", text)
+    if not names:
         raise ValueError(f"Could not detect top module in {rtl_path}")
-    return m.group(1)
+    bodies = re.sub(r"\bmodule\s+\w+[^;]*;", "", text)
+    roots = [n for n in names if not re.search(
+        rf"\b{re.escape(n)}\s*(?:#\s*\([^;]*?\)\s*)?\w+\s*\(", bodies)]
+    return roots[0] if len(roots) == 1 else names[0]
 
 
 class YosysRunner:
@@ -85,13 +89,13 @@ class YosysRunner:
         with tempfile.TemporaryDirectory() as td:
             jf = to_yosys_path(os.path.join(td, "ports.json"))
             rtl = to_yosys_path(rtl_path)
-            script = f'read_verilog -sv "{rtl}"; hierarchy -top {top}; proc; opt_dff; opt_clean; write_json "{jf}"'
+            script = f'read_verilog -sv "{rtl}"; hierarchy -top {top}; proc; flatten; check -assert; opt_dff; opt_clean; write_json "{jf}"'
             p = self._run_yosys(script)
             combined = (p.stdout or "") + "\n" + (p.stderr or "")
             if p.returncode != 0 or not os.path.isfile(jf):
                 err_lines = [
                     ln.strip() for ln in combined.splitlines()
-                    if "ERROR" in ln or "syntax error" in ln.lower()
+                    if "ERROR" in ln or "syntax error" in ln.lower() or "conflicting" in ln.lower()
                 ]
                 err = "\n".join(err_lines[-6:]) if err_lines else combined[-600:]
                 raise RuntimeError(f"Yosys port extraction failed for {top}: {err}")
@@ -105,12 +109,19 @@ class YosysRunner:
                     "Synthesizability error (multiple drivers): NEVER assign the same register in two separate always blocks! "
                     + " | ".join(conflict_lines)
                 )
-            data = json.load(open(jf, encoding="utf-8"))
+            with open(jf, encoding="utf-8") as fh:
+                data = json.load(fh)
         mod = data.get("modules", {}).get(top)
         if not mod:
             raise RuntimeError(f"Top module '{top}' not found in Yosys JSON")
         ports: Dict[str, Tuple[str, int]] = {}
+        input_bits = set()
         for name, info in mod.get("ports", {}).items():
+            if info["direction"] == "input":
+                for bit in info["bits"]:
+                    if not isinstance(bit, int) or bit in input_bits:
+                        raise RuntimeError(f"Input {name} tied to constant or aliased by conflicting assignments")
+                    input_bits.add(bit)
             ports[name] = (info["direction"], len(info["bits"]))
         return ports
 
@@ -277,6 +288,9 @@ class YosysRunner:
             )
         try:
             p = self._run_yosys(script, timeout=180)
+            # Some Windows builds occasionally exit during ABC path printing.
+            if p.returncode and "ABC: Path" in p.stdout and "ERROR:" not in p.stderr:
+                p = self._run_yosys(script, timeout=180)
         except subprocess.TimeoutExpired:
             return SynthMetrics(ok=False, error="Yosys synthesis timed out (>180s)", log_path=log_path)
 
@@ -287,7 +301,7 @@ class YosysRunner:
                 fh.write(full_log)
 
         if p.returncode != 0:
-            err_lines = [ln for ln in full_log.splitlines() if "ERROR" in ln or "syntax error" in ln.lower()]
+            err_lines = [ln for ln in full_log.splitlines() if "ERROR" in ln or "syntax error" in ln.lower() or "conflicting" in ln.lower()]
             err_msg = "\n".join(err_lines[-6:]) if err_lines else full_log[-500:]
             return SynthMetrics(ok=False, error=err_msg, log_path=log_path)
 
@@ -311,6 +325,8 @@ class YosysRunner:
         if not area_matches:
             area_matches = re.findall(r"Chip area for module '[^']*':\s*([0-9.]+)", full_log)
         area = float(area_matches[-1]) if area_matches else 0.0
+        if not area_matches:
+            return SynthMetrics(ok=False, error="Missing mapped area in Yosys stat", log_path=log_path)
 
         seq_area_reported = re.findall(
             r"of which used for sequential elements:\s*([0-9.]+)", full_log

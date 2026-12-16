@@ -1,4 +1,4 @@
-"""LangGraph StateGraph Assembly for the RTL Optimization Agent (v4 Dual-Branch)."""
+"""LangGraph StateGraph Assembly for the RTL Optimization Agent (Skill-guided exploration)."""
 from __future__ import annotations
 
 import os
@@ -12,13 +12,13 @@ from .nodes import RTLOptNodes
 
 
 def _route_after_skills(state: AgentState) -> str:
-    # Iteration 1 initial pass fans out 2 complementary fast flash branches in parallel!
+    # Only the first pass fans out. Repairs work on a single candidate.
     if state.get("phase") == "initial" and state.get("iteration", 1) == 1:
-        return "explore_dual_branch"
+        return "explore_branches"
     return "generate_candidate"
 
 
-def _route_after_dual_branch(state: AgentState) -> str:
+def _route_after_exploration(state: AgentState) -> str:
     eq = state["candidate_equiv"]
     if eq.passed:
         return "decide_next"
@@ -43,7 +43,7 @@ def _route_after_decide(state: AgentState) -> str:
 
 
 class RTLOptimizationGraph:
-    """Dedicated LangGraph multi-stage RTL optimization agent with parallel dual-branch exploration."""
+    """Dedicated LangGraph multi-stage RTL optimization agent with parallel exploration."""
 
     def __init__(self, cfg: AppConfig, verbose: bool = True) -> None:
         self.cfg = cfg
@@ -55,7 +55,7 @@ class RTLOptimizationGraph:
 
         sg.add_node("profile_baseline", self.nodes.profile_baseline)
         sg.add_node("select_skills", self.nodes.select_skills)
-        sg.add_node("explore_dual_branch", self.nodes.explore_dual_branch)
+        sg.add_node("explore_branches", self.nodes.explore_branches)
         sg.add_node("generate_candidate", self.nodes.generate_candidate)
         sg.add_node("verify_equivalence", self.nodes.verify_equivalence)
         sg.add_node("prepare_repair", self.nodes.prepare_repair)
@@ -64,19 +64,24 @@ class RTLOptimizationGraph:
         sg.add_node("finalize_report", self.nodes.finalize_report)
 
         sg.set_entry_point("profile_baseline")
-        sg.add_edge("profile_baseline", "select_skills")
+        sg.add_node("local_search", self.nodes.local_search)
+        sg.add_conditional_edges(
+            "profile_baseline", lambda s: "local_search" if s["offline"] else "select_skills",
+            ["local_search", "select_skills"],
+        )
+        sg.add_edge("local_search", "finalize_report")
 
         sg.add_conditional_edges(
             "select_skills",
             _route_after_skills,
             {
-                "explore_dual_branch": "explore_dual_branch",
+                "explore_branches": "explore_branches",
                 "generate_candidate": "generate_candidate",
             },
         )
         sg.add_conditional_edges(
-            "explore_dual_branch",
-            _route_after_dual_branch,
+            "explore_branches",
+            _route_after_exploration,
             {
                 "decide_next": "decide_next",
                 "prepare_repair": "prepare_repair",
@@ -118,7 +123,11 @@ class RTLOptimizationGraph:
         max_iterations: int = 3,
         max_repairs: int = 2,
         enable_formal: bool = True,
+        offline: bool = False,
+        wide_search: bool = False,
     ) -> AgentState:
+        if not offline and not self.cfg.llm_api_key:
+            raise ValueError("Online optimization requires LLM_API_KEY. Use --offline for Yosys only.")
         abs_base = os.path.abspath(baseline_path)
         top = top_module or detect_top_module(abs_base)
         cname = case_name or os.path.basename(os.path.dirname(abs_base)) or top
@@ -131,7 +140,9 @@ class RTLOptimizationGraph:
             "workdir": os.path.abspath(workdir),
             "tb_file": os.path.abspath(tb_file) if tb_file and os.path.isfile(tb_file) else "",
             "enable_formal": enable_formal,
+            "wide_search": wide_search,
+            "offline": offline,
             "max_iterations": max_iterations,
             "max_repairs": max_repairs,
         }
-        return self.graph.invoke(init_state, config={"recursion_limit": 50})
+        return self.graph.invoke(init_state, config={"recursion_limit": max(50, 10 + 6 * max_iterations * (max_repairs + 1))})

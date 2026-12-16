@@ -199,125 +199,64 @@ def analyze_rtl_profile(
                 f"Prioritize eliminating redundant FFs, narrowing pipeline/delay registers, and deriving flags combinationally where timing matches."
             )
 
-        # Pipeline / delay-chain detection
-        if metrics.seq_cells >= 64 or len(re.findall(r"_ff\d+|stage\d+|pipe\d+", body, re.I)) >= 3:
+        if metrics.seq_cells >= 64 or len(re.findall(r"\w+\s*<=\s*\w+\s*;", body)) >= 3:
             flags.append("HAS_PIPELINE")
-            hints.append(
-                "PIPELINE/WIDE-FF STRUCTURE: Check if wide operand delay chains (e.g., delaying both A and B across stages) can pre-compute narrower partial results early while preserving exact enable/reset cycle-by-cycle behavior."
-            )
-
-        # Blocking assignment warning
         if _detect_blocking_in_seq(body):
             flags.append("BLOCKING_IN_SEQ")
-            hints.append(
-                "CAUTION (BLOCKING '=' IN CLOCKED ALWAYS): Baseline uses blocking assignments inside `always @(posedge ...)`. "
-                "Preserve exact same-cycle evaluation order when refactoring to non-blocking!"
-            )
-
-        # Unobservable pipeline/memory reset detection (DFFR_X1 5.32 vs DFF_X1 4.52 = -15% to -63% Area!)
-        has_mem_array = bool(re.search(r"\breg\s*\[[^\]]+\]\s*[A-Za-z_]\w*\s*\[[^\]]+\]\s*;", body))
-        has_reset_for_loop = bool(re.search(r"for\s*\([^)]*\)\s*(?:begin)?\s*[A-Za-z_]\w*\s*\[[^\]]+\]\s*(?:<=|=)\s*[^;]*0", body))
-        # Detect multi-tap shift-register / FIR chains (e.g. d1 <= d0; d2 <= d1;) — DO NOT remove reset from shift taps!
-        has_shift_taps = bool(re.search(r"\b([A-Za-z_]+)1\s*<=\s*\1[0]\b.*\b\1[2]\s*<=\s*\1[1]\b", body, re.S))
-        if has_mem_array and has_reset_for_loop:
-            flags.append("HAS_MEM_RESET_LOOP")
-            flags.append("UNOBSERVABLE_PIPE_RESET")
-            hints.append(
-                "MEMORY RESET & SHIFT-STACK AUDIT: Baseline resets an internal memory array in a `for`-loop and/or clears popped slots. "
-                "Removing the unobservable reset loop + dead pop-clear writes saves reset/mux area; for small LIFO stacks (depth 4-8), "
-                "converting the indexed array + pointer adders into an unreset bidirectional shift-register stack (`s0..s3`) with thermometer occupancy (`occ[3:0]`) "
-                "eliminates adders/decoders/4:1 muxes and cuts both real mapped Area and Delay! (Keep exact output reset behavior and single-driver always blocks!)"
-            )
-        elif "HAS_PIPELINE" in flags and re.search(r"negedge\s+\w*rst|if\s*\(\s*[!~]?\w*rst", body, re.I):
-            flags.append("UNOBSERVABLE_PIPE_RESET")
-            if has_shift_taps:
-                hints.append(
-                    "PIPELINE RESET AUDIT (SHIFT-TAP WARNING): Removing reset (`DFFR_X1->DFF_X1`) is ONLY safe on internal stage regs strictly masked by resettable valid/stage FFs; "
-                    "NEVER remove reset from multi-tap shift-register / FIR delay taps (`d0..d3`) read immediately on the first valid cycle after a mid-run reset!"
-                )
-            else:
-                hints.append(
-                    "UNOBSERVABLE PIPELINE RESET (DFFR_X1->DFF_X1): In Nangate45, DFFR_X1 (5.32 um^2) is 17.7% larger than DFF_X1 (4.52 um^2). "
-                    "For internal feed-forward pipeline data-delay FFs strictly gated by resettable valid/stage FFs (NOT output-driving regs!), removing redundant reset cuts FF area by ~15%!"
-                )
-
-        # Iterative barrel-shifter inside sequential loop (e.g., `mcand << step`)
-        if re.search(r"<<\s*[A-Za-z_]\w*(?:\[\d+:\d+\])?", body) and re.search(r"\b(?:step|cnt|count)\b", body):
-            hints.append(
-                "ITERATIVE BARREL SHIFTER: Variable shift `x << step` inside an iterative loop synthesizes a large barrel shifter—replace with a 1-bit-per-cycle shift register (`x_sh <= {x_sh[W-2:0], 1'b0}`)!"
-            )
-
-        # Redundant modulo-2^k counter wrap & 1..2^k counter compression
-        if re.search(r"==\s*(?:\d*'[bdh])?(?:3|7|15)\b", body) and re.search(r"\+\s*(?:\d*'[bdh])?1\b", body):
-            flags.append("REDUNDANT_COUNTER_WRAP")
-            hints.append(
-                "COUNTER & STATE INVARIANT AUDIT: Check for modulo-2^k counters with redundant explicit wrap-to-0 branches, "
-                "check reachable (state, valid, count) invariants to break false feedback loops, and shrink 1..2^k counters with active/start_cnt FFs to 0..2^k-1 (saves 1 FF while keeping fast 1-bit active FF)!"
-            )
-        elif re.search(r"\bstart_cnt\b", body) and re.search(r"\bcnt\[\d+\]", body):
-            flags.append("REDUNDANT_COUNTER_WRAP")
-            hints.append(
-                "0-BASED COUNTER & MSB AUDIT: Check if a `start_cnt` + `1..2^k` counter can count `0..2^k-1` in 1 fewer FF (done on `start_cnt & (&cnt)`), "
-                "and check if any `(W+1)`-bit negated divisor register has a redundant MSB that can be trimmed to `W` bits!"
-            )
-
-    # 3. Arithmetic, negators, zero-sum checks & comparator-subtractor fusion
+            hints.append("Preserve same-edge ordering of blocking assignments.")
+        if re.search(r"\b(?:reg|logic)\s*\[[^\]]+\]\s*\w+\s*\[", body):
+            flags.append("HAS_STORAGE_ARRAY")
+            hints.append("Check read/write collision, addressing and storage lifetime.")
+        if re.search(r"\+\s*(?:\d*'[bdh])?0*1\b", body, re.I):
+            flags.append("HAS_INCREMENT")
+        if re.search(r"(?:<<|>>)\s*[A-Za-z_]", body):
+            flags.append("VARIABLE_SHIFT")
+            hints.append("For iterative arithmetic consider shifting state by a constant each cycle.")
     n_add = rtl_cells.get("$add", 0)
     n_sub = rtl_cells.get("$sub", 0)
-    n_mul = rtl_cells.get("$mul", 0)
     n_cmp = sum(rtl_cells.get(k, 0) for k in ("$lt", "$gt", "$le", "$ge"))
-    if (n_add + n_sub) >= 2:
-        flags.append("MULTI_ADD_SUB")
-        hints.append(
-            f"MULTIPLE ADDERS/SUBTRACTORS ($add={n_add}, $sub={n_sub}): Share mutually exclusive add/sub units, eliminate redundant negators, or tighten bit-widths."
-        )
-    if n_cmp >= 1 and n_sub >= 1:
-        flags.append("CMP_PLUS_SUB")
-        if n_sub >= 3:
-            hints.append(
-                f"MULTI-STAGE COMPARE + SUBTRACT ($cmp={n_cmp}, $sub={n_sub}): Hoist loop-invariant 2's-complement negation "
-                f"`wire [W-1:0] neg_b = {{W{{1'b0}}}} - B;` ONCE outside the stages and replace every `lo - B` with `lo + neg_b` "
-                f"(eliminates N-1 duplicate negation chains -> ~12-15% Area & Delay win!), and shrink (W+1)-bit vs W-bit stages via `gt = hi | (B < lo)`!"
-            )
-        else:
-            hints.append(
-                f"COMPARATOR + SUBTRACTOR PAIR ($cmp={n_cmp}, $sub={n_sub}): Fuse compare and subtract carefully (watch `<` vs `<=`, and avoid putting slow serial OR-trees on the critical path!)."
-            )
-    if (n_add + n_sub + n_mul) >= 1:
+    if n_add + n_sub + rtl_cells.get("$mul", 0):
         flags.append("HAS_ARITH")
-
-    # Detect explicit don't-care assignments ('bx / 'hx) in baseline
-    if re.search(r"'[bBhH][0-9a-fA-F_]*[xX]", body):
-        hints.append(
-            "EXPLICIT DON'T-CARES ('x) DETECTED: Exploit `default: 1'bx` in case decoders via K-map minimization, "
-            "and preserve baseline `4'hx` don't-care outputs on idle/non-pop cycles to eliminate unnecessary hold muxes!"
-        )
-
-    # Detect multiple ~x + 1 two's-complement negators
-    n_neg = len(re.findall(r"~\s*(?:\{[^}]+\}|[A-Za-z_]\w*)\s*\+\s*(?:\d+'[bdh])?1\b", body))
-    if n_neg >= 2:
+    if n_add + n_sub >= 2:
+        flags.append("MULTI_ADD_SUB")
+    if rtl_cells.get("$mul"):
+        flags.append("PRODUCTS")
+    if rtl_cells.get("$shl") and rtl_cells.get("$shr"):
+        flags.append("TWO_WAY_SHIFT")
+    if rtl_cells.get("$xor", 0) >= 4 and rtl_cells.get("$reduce_or"):
+        flags.append("XOR_REDUCTION")
+    if rtl_cells.get("$mux", 0) >= 4 and rtl_cells.get("$logic_and", 0) >= 4:
+        flags.append("PRIORITY_SELECT")
+    if circuit_type == "sequential" and n_add:
+        if n_cmp and not n_sub:
+            flags.append("SUM_COMPARE")
+        if (n_add >= 2 and not (n_sub or n_cmp) and "HAS_INCREMENT" in flags
+                and "VARIABLE_SHIFT" not in flags and not re.search(r"~\s*\w+\s*\+", body)):
+            flags.append("COUNTED_SUM")
+        if n_sub and n_cmp and rtl_cells.get("$pmux", 0):
+            flags.append("DECODED_ALU")
+    if n_sub >= 3 and n_cmp >= 3:
+        flags.append("REPEATED_COMPARE_SUB")
+    elif n_add and n_sub and n_cmp and circuit_type == "combinational":
+        flags.append("COMPARE_ADD_SUB")
+    if (n_add and n_sub and circuit_type == "sequential"
+            and not {"HAS_STORAGE_ARRAY", "DECODED_ALU", "PRODUCTS"}.intersection(flags)):
+        flags.append("CLOCKED_ADD_SUB")
+    if n_add and not (n_cmp or n_sub) and metrics.seq_cells >= 64:
+        flags.append("WIDE_SUM_STATE")
+    if n_sub and n_cmp:
+        flags.append("CMP_PLUS_SUB")
+    if re.search(r"'[bhd]?[0-9a-f_]*x", clean, re.I):
+        flags.append("EXPLICIT_X")
+        hints.append("Preserve exact 4-state invalid results, including propagation through arithmetic.")
+    if re.search(r"~\s*(?:\{[^}]+\}|\w+)\s*\+\s*(?:\d*'[bdh])?1\b", clean, re.I):
         flags.append("NEGATOR_BURST")
-        hints.append(
-            f"MULTIPLE TWO'S-COMPLEMENT NEGATORS ({n_neg}x `~x+1`): Pre-compute sign flags once at input latch, share negators, or optimize carry/fanout on the output negator critical path!"
-        )
-
-    # Detect wide adder followed by zero check (carry-free Zero-Sum Detection + balanced 4-bit OR-tree!)
-    if (n_add >= 1) and re.search(r"==\s*(?:\d+'[bdh])?0\b", body) and metrics.abc_delay_ps >= 500.0:
+    if n_add and re.search(r"==\s*(?:\d*'[bdh])?0\b", body):
         flags.append("SUM_ZERO_CHECK")
-        hints.append(
-            "POST-ADDER / WIDE ZERO CHECK: Yosys techmap lowers wide `== 0` / `|vec` into a slow serial OR4 chain! "
-            "Use an explicit 2-level balanced 4-bit OR-tree (`nz4 = {|v[3:0], |v[7:4], ...}`) AND/OR Carry-Free Zero-Sum Detection "
-            "(`wire [W-1:0] ab_xor = a ^ b; wire [W-1:0] ab_or = a | b; wire [W-1:0] zvec = ab_xor ^ {ab_or[W-2:0], 1'b0};`)!"
-        )
-
-    # Detect late 1-bit control driving a wide incrementer (a + ctrl_bit)
-    if metrics.abc_delay_ps >= 400.0 and ("NOR4_X1" in metrics.critical_path_summary or n_add == 1):
-        if re.search(r"\+\s*[A-Za-z_]\w*\s*;", body):
-            flags.append("LATE_INC_CARRY")
-            hints.append(
-                "LATE CARRY-IN / SLOW NOR4 CHAIN: For wide `vec + 1bit_ctrl`, fold bit 0 (`c1 = ctrl & vec[0]`) and split ~2/3 direct `+ c1` + ~1/3 speculative `hi + 1` carry-select, "
-                "and exploit explicit `default: 1'bx` don't-cares via minimal K-map to cut BOTH Area and STA Delay!"
-            )
+    if n_add == 1 and not n_sub and circuit_type == "combinational":
+        flags.append("LATE_INC_CARRY")
+    if any(rtl_cells.get(k) for k in ("$shl", "$shr", "$sshr", "$shiftx")):
+        flags.append("VARIABLE_SHIFT")
 
     # 4. Mux tree / combinational area
     n_mux = rtl_cells.get("$mux", 0) + rtl_cells.get("$pmux", 0)
@@ -349,6 +288,7 @@ def analyze_rtl_profile(
         f"Baseline Metrics: {metrics.compact_summary()}",
         f"Pre-Techmap RTL Ops: {rtl_cell_str}",
     ]
+    brief_lines.append("Structural flags: " + ", ".join(dict.fromkeys(flags)))
     if hints:
         brief_lines.append("Automated Diagnostic Findings:")
         for h in hints:

@@ -108,6 +108,10 @@ class AgentState(TypedDict, total=False):
     workdir: str
     tb_file: str
     enable_formal: bool
+    wide_search: bool
+    offline: bool
+    generations: List[Dict[str, Any]]
+    local_trials: List[Dict[str, Any]]
     max_iterations: int
     max_repairs: int
 
@@ -122,6 +126,7 @@ class AgentState(TypedDict, total=False):
     # Dynamic Skill Routing
     active_skill_names: List[str]
     active_skills_text: str
+    design_focus: str
 
     # Loop control
     iteration: int
@@ -159,6 +164,8 @@ class AgentState(TypedDict, total=False):
     last_fast_metrics: Optional[SynthMetrics]
 
     # Compact rolling memory (strictly bounded for token efficiency)
+    alternative_rtl: str
+    alternative_feedback: str
     last_feedback: str
     tried_notes: List[str]
 

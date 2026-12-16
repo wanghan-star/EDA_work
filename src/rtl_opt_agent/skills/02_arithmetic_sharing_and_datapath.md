@@ -3,44 +3,26 @@ name: arithmetic_sharing_and_datapath
 priority: 90
 always_on: false
 applies_to: [combinational, sequential]
-triggers: [MULTI_ADD_SUB, CMP_PLUS_SUB, HAS_ARITH, HIGH_COMB_AREA, NEGATOR_BURST, LATE_INC_CARRY]
-summary: Fast+compact operator sharing, asymmetric width trimming, split carry-select incrementers, borrow safety, and ABC fanout rules.
+triggers: [MULTI_ADD_SUB, CMP_PLUS_SUB, HAS_ARITH, NEGATOR_BURST, LATE_INC_CARRY, PRODUCTS]
+summary: First-principles arithmetic sharing: shared-parity add/sub, conditional toggle subtraction, prefix-OR conditional negation, carry-in injection, and split carry-select.
 ---
-## Skill: Arithmetic Sharing, Datapath & Fast Prefix Optimization
+## Derive an arithmetic identity at the actual operand width
+<!-- when COMPARE_ADD_SUB --> - When sum, difference and comparison coexist, share parity p = x XOR y. Addition propagates carry where p is true, subtraction propagates borrow where p is false. Select incoming carry or borrow before the final XOR. For unsigned strict greater-than combine no final borrow with nonzero parity. Preserve wrapped-zero sign policy. Try a midpoint prefix checkpoint to shorten long chains.
+<!-- when REPEATED_COMPARE_SUB --> - In repeated conditional subtraction, process low bits first. At each differing bit the new borrow equals that bit of y and the new strict-greater flag equals that bit of x. Equal bits pass the previous flags through. Compute both chains independently. Try muxes below a split near 60% of width and generate/propagate logic above it. Include any extra high bit in comparison. Only toggle each x bit when taking the subtraction and y XOR incoming borrow is true. Check equality and divisor zero.
+<!-- when CLOCKED_ADD_SUB|MULTI_ADD_SUB --> - For mutually exclusive add/subtract, conditionally complement the second operand. Appending the carry-in to BOTH operands as one low bit and discarding the low sum bit injects carry with one binary adder. Extend first. In unsigned saturation, distinguish overflow from borrow using operation polarity, then clamp. For signed saturation derive overflow from operand and result signs.
+<!-- when NEGATOR_BURST --> - For conditional negation flip only bits strictly above the lowest one using a prefix OR of all lower bits. Check minimum negative, zero and width extension. In iterative arithmetic keep a live sign live.
+<!-- when LATE_INC_CARRY --> - For a late increment, minimize control over defined modes. Peel the low XOR and AND carry. Resolve roughly 55–65% of bits directly while the upper slice increments independently, then select by carry. Preserve full arithmetic X propagation on illegal modes. If the entire result should be X, combine a low-bit-cleared word and an unknown low contribution using arithmetic. For narrow inputs only the overlapping portion of a wide accumulator needs a full adder.
+- For a wide accumulator with a narrower operand, the upper slice only receives the lower carry. Try a speculative increment of the upper quarter.
+<!-- when LATE_INC_CARRY --> - Keep sideband outputs independent. Derive zero and sign from the exact original inputs. Retain both arms of a conditional override even if one is zero. Implement the low-bit fold and speculative upper increment explicitly, with a parameter-safe split.
+<!-- when COMPARE_ADD_SUB --> - For a long shared-parity chain, compute a midpoint carry from an independent low-slice sum and a midpoint borrow from a low-slice comparison. Preserve strict comparison, sign on ties, and modular zero even when overflow wraps.
+<!-- when REPEATED_COMPARE_SUB --> - Use the two independent bit recurrences and conditional toggles at every compatible stage. Start both flags false for strict unsigned comparison. Keep the original first-stage width, truncation and output packing.
+<!-- focus CLOCKED_ADD_SUB --> For up/down counters, combine an all-ones decrement operand with the increment control into one adder and compare terminal state in parallel. For unsigned saturating datapaths use just one add per slice. Append the incoming carry bit to BOTH operands after conditional inversion of the second word, then discard the bottom sum bit. Carry-in starts at the subtract flag, later slices use raw carry-out directly. XOR final carry with subtract for clamp detection. In a pipeline invert upper operands BEFORE registration. Delay operation mode with each word. If carry propagation limits timing, split after the lower third, computing the upper base sum in parallel with its speculative increment. Eliminate reset and enable only from internal data fully masked by resettable valid. Use the identity floor(((2A+c)+(2B+c))/2)=A+B+c. Retain W+2 bits before shifting. Keep the raw carry between limbs. In a pipeline with resettable valid, move every fully masked intermediate register into a free-running posedge-only block.
+<!-- focus PRODUCTS --> Merge signed and unsigned multiplication of identical operands by extending each with one conditional sign bit before a single signed multiply. Keep low result bits as specified. For constant filter coefficients try signed powers of two and balanced trees. Sign-extend before shifts. Never discard a tap reset or change signed right-shift behavior.
 
-### 1. Operator Sharing & Avoiding Yosys/ABC Pitfalls
-- **Merge Commutative Duplicates**: Yosys `opt_merge` often misses `a + b` vs `b + a` across branches! Always canonicalize to ONE `a + b` and eliminate redundant adders/subtractors.
-- **AVOID 3-Operand Adds**: `a + b_eff + cin` synthesizes TWO cascaded `$add` cells in Yosys! If merging `+`/`-`, keep native 2-operand `a + b` / `a - b` OR check STA delay carefully!
-- **AVOID High-Fanout Control Before Wide Adders**: Under Yosys default `abc -liberty` (`&nf`, no buffering), driving `b_eff = sel ? ~b : b` from a single internal `XNOR2`/`XOR2` (`fo = 16..32`) adds **+250 to +410 ps** in ONE gate! When `sel` has high fanout (`>= 12`) and sits on the critical path, keep `a + b` and `a - b` in parallel and select AFTER (or verify STA delay stays <= baseline!).
-- **Borrow vs Carry Polarity (Pipelined Add/Sub)**: In unsigned subtraction `{brw, diff} = {1'b0, a} - {1'b0, b}`, `brw` is `1` when `a < b` (`hi_sub = a_hi - b_hi - brw`). Never confuse borrow (`1` = borrow) with two's-complement carry-out (`~brw`) across pipeline stages!
 
-### 2. Width Trimming, Swapped-Sub Strict Compare & Asymmetric Compare+Sub
-- **Swapped-Subtractor Strict Compare (ZERO extra `!=` logic!)**:
-  - When a datapath computes `b - a` (`{brw_ba, diff_ba} = {1'b0, b} - {1'b0, a}`), its borrow bit `brw_ba` IS **exact strict `b < a` (i.e., `a > b`)** with ZERO extra equality gates! Eliminates a separate wide `(a > b)` comparator completely!
-- **Shrink Zero-Extended Comparisons**:
-  - Replace `(sum[W+1:0] > {2'b0, thresh[W-1:0]})` with `(|sum[W+1:W]) | (sum[W-1:0] > thresh)` — shrinks the comparator from `W+2` to `W` bits and cuts ~40–60 ps off post-adder compare paths!
-- **Asymmetric Unrolled Dividers / Multi-Stage Subtractors (`{hi, lo[W-1:0]}` vs `W`-bit `B`)**:
-  - **HOIST LOOP-INVARIANT NEGATION (`neg_b = -B`, HUGE +12–15% AREA & +2–5% DELAY WIN!)**:
-    - When `>= 3` unrolled stages all subtract the SAME operand `B` (`lo_k - B`), pre-compute **`wire [W-1:0] neg_b = {W{1'b0}} - B;`** ONCE outside the stages and replace every `lo_k - B` with **`lo_k + neg_b`**! Eliminates `N-1` duplicate two's-complement negation/carry-in chains while keeping `gt = hi | (B < lo)` fast and bit-exact!
-    - Also shrink `(W+1)`-bit `cand = {hi, lo}` vs `W`-bit `B` to `W`-bit stages (`gt = hi | (B < lo); rem = gt ? (lo + neg_b) : lo;`) and use a balanced 4-bit OR-tree for `b_nz = (|B[3:0]) | (|B[7:4])`.
-- **Balanced 4-Bit Reduction Trees (AVOID Yosys Linear `OR4_X1` Chains!)**:
-  - Yosys `techmap` lowers wide `|vec` / `vec == 0` (`W >= 16`) into a **serial 8–10 level `OR4_X1` chain (`+800–1150 ps`!)**. Always rewrite wide zero/non-zero checks as an explicit 2-level balanced 4-bit group tree (`wire [K-1:0] g4 = {|v[3:0], |v[7:4], ...}; wire nz = (|g4[K/2-1:0]) | (|g4[K-1:K/2]);`).
-- **Don't-Care K-Map Minimization (`default: 1'bx` Decoders)**:
-  - When a `case` decoder has explicit `default: 1'bx` (unused opcodes like `3'b101..111`), fold the don't-care minterms into a minimal 2-level mux/SOP (e.g., `m[1] ? (rs_or & (sign ^ m[0])) : (rs[1] & (m[2] | (~m[0] & (rs[0] | a0))))`) instead of 5 separate 3-bit equality decoders!
-- **Redundant MSB Trimming on Negated Registers (`NEG_DIVISOR`)**:
-  - If a `(W+1)`-bit register stores `-|X|` for a `W`-bit operand `X` (e.g., `9'b0` when `X == 0`, `{1'b1, -|X|[7:0]}` when `X != 0`) and feeds `{CO, sub} = {1'b0, REM} + NEG_X` where `sub[W]` is unused:
-    - Check if `W`-bit `{CO, sub} = {1'b0, REM} + {1'b0, NEG_X[W-1:0]}` produces the **exact same `CO` and `sub[W-1:0]` for ALL inputs including `X == 0`** (`REM + 0` gives `CO = 0`!). Trims 1 FF + shrinks both the input negator and critical-path adder from `W+1` to `W` bits!
-- **Partial Sum Width Tightening**: Sum of two `W`-bit unsigned numbers fits in **`W+1` bits** (never `W+2` bits!).
 
-### 3. Asymmetric Split Carry-Select Incrementer (`vec[W-1:0] + late_ctrl`)
-- For wide incrementers (`W >= 16`) driven by a late 1-bit control signal `ctrl` (causing stacked `NOR4_X1` chains):
-  - **ALWAYS apply BOTH** K-map `default: 1'bx` minimization on `ctrl` **AND** **Asymmetric 2/3–1/3 Split (`K ≈ 2*W/3 - 1`, e.g., `K = 15` for `W = 24`) + Bit-0 Folding** (never leave plain `vec + ctrl`!):
-    ```verilog
-    wire c1 = ctrl & vec[0];
-    wire [K:0] mid = {1'b0, vec[K:1]} + c1;             // lower ~2/3 (e.g. [15:1]): ZERO extra muxes!
-    wire [W-K-2:0] hi_p1 = vec[W-1:K+1] + 1'b1;         // upper ~1/3 (e.g. [23:16]): computed in parallel!
-    assign out = {mid[K] ? hi_p1 : vec[W-1:K+1], mid[K-1:0], vec[0] ^ ctrl};
-    ```
-  - Together with a balanced 4-bit zero-check tree, reduces BOTH Area AND STA Delay (`ps`) simultaneously!
-- For parallel `am + bm` / `am - bm` / `am > bm` datapaths: keep `am + bm`, `am - bm`, `am > bm` separate (avoid high-fanout `same` before adders), select `mag = same ? mag_diff : mag_sum`, and compute `mag_nz` with a **2-level balanced 4-bit OR-tree on `mag`** (`z4 = {|mag[30:28], ...}`) — cuts BOTH Area AND ~10% STA Delay!
-- Also use explicit sized constants (`4'd1`, `8'd1`) so Yosys never widens arithmetic to 32 bits.
+
+<!-- focus LATE_INC_CARRY --> 若是 late one-bit 条件增量器，先用卡诺图合并有定义模式。定向舍入按符号异或方向且非精确，最近舍入按保护位和中点规则。非法模式作无关项，仅末端恢复未知。宽度 W 分三段，最低位、中间 K=floor(3W/5) 位、高段。最低结果为原最低位异或增量。中段使用 K+1 位加法，只加（原最低位 AND 增量），最高位进位决定是否选择预先加一的高段。非法模式若整字未知，最后用通用四态恒等式 {upper,1'b0} + (invalid ? 1'bx : low)，upper 为计算后的高段与中段，必须用算术加法。原零判断和符号选择保持不变。窄字长用原加法。 分段索引必须严格为低 [0]，中 [K:1]，高 [W-1:K+1]。中段加数是最低位 AND 增量，绝不能再与中段各位相与。定向舍入两模式合并，最近舍入两模式合并，禁止保留 case。 就近偶数舍入与就近远离零不能混淆，保护位=1 且粘滞位=0 时，前者看最低位、后者必进位。因而两者共同的增量为 guard AND (tiesAway OR sticky OR lsb)。
+<!-- focus COMPARE_ADD_SUB --> 对共享加减和无符号比较的幅度数据通路，强制使用两条独立链，禁止在进位链内使用模式位。定义幅度宽度 W，检查点 K=round(0.55W)。逐位 p=x XOR y。进借位初值均为 0。generate 循环内用 if 分两种情况。① i+1=K 时，下一进位取低 K 位两数相加的第 K 位，下一借位取低 K 位 x<y。② 其余位的下一进位=(x AND y) OR (p AND 进位)，下一借位=(非x AND y) OR (非p AND 借位)。仅生成一个幅度向量，每位=p XOR (减则选借入，否则选进位输入)。严格大于用无最终借位且 p 非零，无需额外比较。同号与异号的符号分开推导。若异号时取幅度大者符号，相等选右，最后与截断后幅度非零相与。 检查点先用单独 K+1 位临时线接收两个低 K 位数之和再取最高位。禁止窄加法后右移。最终符号用条件选择，同号直接选左符号（即使幅度为零），仅异号分支做非零门控。禁止独立算整字和或差。 最终每位公式必须是 p[i] XOR (sub ? borrow[i] : carry[i])，两条链都要用。模式仅在这个异或之前选择入位，避免两组结果异或门。
+<!-- focus REPEATED_COMPARE_SUB --> 针对逐级有条件减法，用双层 generate，禁止字级减法、比较、除法和取余。外层每个商位一级，含最高商位，首级用被除数高段前补 0，此后用上一余数拼下一位。内层逐位从低到高，x 是候选，y 是减数，p=x XOR y。借位 b 和严格大于标志 g 都从 0 开始，互不依赖。每一位 b_next = p ? y : b。低 5/8 位 g_next = p ? x : g，其余位 g_next = (x AND 非y) OR (非p AND g)。最终 g 或上候选额外高位决定 take。余数每位=x XOR (take AND (y XOR b))，b 是该位借入。保留所有商位，按原文处理除零和补零。 必须用嵌套的两个 genvar，不能手写展开。若减数宽 W，商共 W+1 级，按 i 从 W 递减到 0，每级含 W 个比较位，比较和借位数组长度均为 W+1。余数数组按级号下标，第 i 级读取第 i+1 级结果并拼被除数第 i 位，i=W 时改用初始高段。 内层只用局部一位 p，不能给同一向量重复赋值。低段严格比较若 p=1 则取 x，若 p=0 则沿用 g。千万不要把 take 写成借位取反，那样会错误地包含相等情况。
+<!-- focus NEGATOR_BURST --> 若是有符号迭代算术，保留原移位和握手结构，保持独立忙位，接收时计数清零，之后 W 个忙周期，旧计数 W−1 结束。只保存用到的输入符号位，输出仍使用原实时控制。条件取负用前缀或函数，每位仅当需要取负且低位中有 1 才翻转。若零扩展 W 位余数加 W+1 位负数且负数最高位为 1 或整体为零，则原最高进位等于低 W 位和的进位，存储低 W 位即可。逐位异或传播进位，在 3/4 宽处用独立低段加法进位替代。末拍只更新原文规定的部分位。检查零除数。

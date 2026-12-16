@@ -1,0 +1,162 @@
+"""Focused regressions for the local search and verification gates."""
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
+
+from run_opt import _resolve_preset_tb
+from rtl_opt_agent.config import load_config
+from rtl_opt_agent.eda.equiv_checker import EquivChecker, _gen_smart_auto_tb
+from rtl_opt_agent.eda.static_analyzer import analyze_rtl_profile
+from rtl_opt_agent.graph import RTLOptimizationGraph
+from rtl_opt_agent.llm_client import LLMResponse
+from rtl_opt_agent.skills import SkillRegistry
+from rtl_opt_agent.eda.yosys_runner import YosysRunner, detect_top_module
+from rtl_opt_agent.graph.nodes import RTLOptNodes, is_valid_improvement
+from rtl_opt_agent.state import EquivResult, SynthMetrics
+
+
+class PortfolioTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.cfg = load_config()
+        self.runner = YosysRunner(self.cfg)
+
+    def test_top_and_testbench_isolation(self):
+        path = self.root / "case1" / "rtl.v"
+        path.parent.mkdir()
+        path.write_text("module helper; endmodule module wrapper; helper u(); endmodule")
+        self.assertEqual(detect_top_module(str(path)), "wrapper")
+        self.assertFalse(_resolve_preset_tb(str(path), "case1"))
+
+    def test_reject_missing_metrics_or_regressions(self):
+        base = SynthMetrics(ok=True, area=100, abc_delay_ps=100)
+        for a, d in [(1, 0), (0, 1), (90, 101), (101, 90), (100, 100)]:
+            m = SynthMetrics(ok=True, area=a, abc_delay_ps=d)
+            self.assertFalse(is_valid_improvement(base, base, m))
+
+    def test_skip_bad_winner(self):
+        nodes = RTLOptNodes(self.cfg, verbose=False)
+        base = SynthMetrics(ok=True, area=100, abc_delay_ps=100)
+        state = dict(baseline_metrics=base, baseline_path="ref.v", top_module="dut",
+                     circuit_type="sequential", tb_file="", enable_formal=True, offline=True)
+        trials = []
+        for name, area in [("ok", 95), ("bad", 85)]:
+            path = self.root / (name + ".v")
+            path.write_text(name)
+            trials.append(({"name": name}, path, SynthMetrics(ok=True, area=area, abc_delay_ps=90)))
+        with patch("rtl_opt_agent.graph.nodes.synthesize_portfolio", return_value=trials), patch.object(
+            nodes.equiv, "verify", side_effect=[EquivResult(passed=False), EquivResult(passed=True)]
+        ):
+            update = nodes.local_search(state)
+        self.assertEqual(update["best_rtl"], "ok")
+        self.assertEqual(trials[1][0]["status"], "rejected")
+
+    def test_reset_and_random_controls(self):
+        ports = {n: ("input", 1) for n in ("sysclk", "rst_n", "go", "sel")}
+        tb = _gen_smart_auto_tb(ports, "test", "always @(posedge sysclk or negedge rst_n)")
+        self.assertIn("sysclk = 1'b1", tb)
+        self.assertIn("rst_n = 1'b0", tb)
+        self.assertIn("rnd = next_random(rnd)", tb)
+
+    def test_second_sim_error_fails_closed(self):
+        dut = self.root / "gold.v"
+        dut.write_text("module test(input x, output y); assign y=x; endmodule")
+        checker = EquivChecker(self.cfg, self.runner)
+        sims = [(True, ""), (True, ""), (True, ""), (False, "timeout")]
+        with patch.object(checker, "_run_sim", side_effect=sims), patch(
+            "rtl_opt_agent.eda.equiv_checker.parse_vcd", return_value={"y": [(0, "1")]}
+        ):
+            result = checker.verify(str(dut), str(dut), "test", str(self.root), "combinational",
+                                    enable_formal=False)
+        self.assertFalse(result.passed)
+        self.assertIn("timeout", result.first_mismatch)
+
+    def test_reject_driver_collapsing_input_to_constant(self):
+        path = self.root / "conflict.v"
+        path.write_text("module t(input [3:0] d,output [3:0] q); wire [3:0] tmp; "
+                        "assign tmp=d; assign tmp[0]=0; assign q=tmp; endmodule")
+        with self.assertRaisesRegex(RuntimeError, "conflict|constant|check"):
+            self.runner.extract_ports(str(path), "t")
+
+    def test_sat_finds_rare_error(self):
+        gold, bad = self.root / "gold.v", self.root / "bad.v"
+        gold.write_text("module t(input [31:0] a, output y); assign y=|a; endmodule")
+        bad.write_text("module t(input [31:0] a, output y); assign y=(|a) & (a!=32'h401a55ff); endmodule")
+        status, _ = EquivChecker(self.cfg, self.runner)._run_yosys_formal_comb(str(gold), str(bad), "t")
+        self.assertEqual(status, "counterexample")
+
+    def test_focus_ignores_names_and_skips_unrelated_circuits(self):
+        registry = SkillRegistry()
+        for top in ("unseen", "renamed"):
+            src = f"module {top}(input x,y, output z); assign z=x+y; endmodule"
+            kind, flags, _, _ = analyze_rtl_profile(
+                src, top, {}, SynthMetrics(ok=True, rtl_cell_counts={"$add": 1}))
+            focus = registry.design_focus(registry.select(kind, flags), flags)
+            self.assertIn("late one-bit", focus)
+            self.assertNotIn("LIFO", focus)
+        for skill in registry.skills:
+            self.assertNotRegex(skill.body, r"(?i)\b(?:endmodule|module\s+\w+\s*\(|case\d+|hidden_sim_\d+)\b")
+
+    def test_structure_routing_and_sweeps(self):
+        reg = SkillRegistry()
+        cells = {"$sub": 5, "$gt": 5, "$mux": 5}
+        metrics = SynthMetrics(ok=True, rtl_cell_counts=cells)
+        kind, flags, _, _ = analyze_rtl_profile("module mystery; endmodule", "mystery", {}, metrics)
+        focus = reg.design_focus(reg.select(kind, flags), flags)
+        self.assertIn("REPEATED_COMPARE_SUB", flags)
+        self.assertIn("generate", focus)
+        self.assertNotIn("late one-bit", focus)
+        ports = {"a": ("input", 24), "sel": ("input", 3), "q": ("output", 24)}
+        tb = _gen_smart_auto_tb(ports, "mystery", "")
+        self.assertIn("k < 8;", tb)
+        self.assertIn("{sel} = k;", tb)
+
+    def test_missing_credentials_cannot_silently_switch_modes(self):
+        from dataclasses import replace
+        graph = RTLOptimizationGraph(replace(self.cfg, llm_api_key=""), verbose=False)
+        with self.assertRaisesRegex(ValueError, "LLM_API_KEY"):
+            graph.run("input.v", "out", "work")
+
+    def test_online_only_selects_from_current_responses(self):
+        from dataclasses import replace
+        rtl = "module unit_test(input x, output y); assign y=x; endmodule"
+        gold = self.root / "original.v"
+        gold.write_text(rtl)
+        out = self.root / "out"
+        out.mkdir()
+        (out / "optimized.v").write_text("STALE_RTL")
+        agent = RTLOptimizationGraph(replace(self.cfg, llm_api_key="mock"), verbose=False)
+        nodes = agent.nodes
+        def fake_chat(messages, model, **kwargs):
+            prompt = messages[1]["content"]
+            self.assertNotIn("STALE_RTL", prompt)
+            self.assertIn(rtl, prompt)
+            return LLMResponse("// fresh\n" + rtl, "", model, 20, 10, 30, 0.1)
+        def metrics(path, *args, **kwargs):
+            area = 100 if Path(path) == gold else 90
+            return SynthMetrics(ok=True, area=area, abc_delay_ps=100)
+        with patch.object(nodes.llm, "chat", side_effect=fake_chat), patch.object(
+            nodes.yosys, "evaluate", side_effect=metrics
+        ), patch.object(nodes.yosys, "extract_ports", return_value={}), patch.object(
+            nodes.equiv, "verify", return_value=EquivResult(passed=True)
+        ), patch("rtl_opt_agent.graph.nodes.synthesize_portfolio", side_effect=AssertionError):
+            result = agent.run(str(gold), str(out), str(self.root / "tmp"),
+                               top_module="unit_test", max_iterations=1)
+        self.assertEqual(result["total_llm_calls"], 3)
+        self.assertEqual(len(result["generations"]), 3)
+        self.assertEqual(sum(item["tokens"] for item in result["generations"]), 90)
+        self.assertEqual((out / "optimized.v").read_text().strip(), "// fresh\n" + rtl)
+        with self.assertRaises(RuntimeError):
+            nodes.finalize_report(dict(result, best_rtl="STALE_RTL"))
+
+
+if __name__ == "__main__":
+    unittest.main()

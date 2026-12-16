@@ -7,6 +7,7 @@ phase, maximizing optimization capability while minimizing prompt tokens.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Sequence, Set
@@ -35,7 +36,7 @@ def _parse_list(raw: str) -> List[str]:
 
 
 def _parse_skill_file(path: str) -> Skill:
-    text = open(path, encoding="utf-8").read()
+    text = Path(path).read_text(encoding="utf-8")
     meta: Dict[str, str] = {}
     body = text
     m = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", text, re.S)
@@ -112,11 +113,14 @@ class SkillRegistry:
                 # Prioritize repair/refine and delay-regression skills when triggered
                 bonus = 0
                 if phase == "repair" and "REPAIR_MODE" in skill.triggers:
-                    bonus += 120
+                    bonus += 1000
                 elif phase == "refine" and "REFINE_MODE" in skill.triggers:
                     bonus += 50
                 if "DELAY_REGRESSION" in active_flags and "DELAY_REGRESSION" in skill.triggers:
                     bonus += 90
+                # Keep a relevant datapath/state skill during refinement.
+                if "IS_SEQUENTIAL" in skill.triggers or "HAS_ARITH" in active_flags.intersection(skill.triggers):
+                    bonus += 35
                 scored.append((hits * 20 + bonus, skill.priority, skill))
 
         scored.sort(key=lambda x: (-x[0], -x[1]))
@@ -127,10 +131,31 @@ class SkillRegistry:
         return selected
 
     @staticmethod
-    def render_skills(skills: Sequence[Skill]) -> str:
+    def design_focus(skills: Sequence[Skill], flags: Sequence[str]) -> str:
+        """Extract applicable design exercises using structure alone."""
+        focus = []
+        for sk in skills:
+            for guard, text in re.findall(r"^<!-- focus ([A-Z0-9_|]+) --> (.+)$", sk.body, re.M):
+                if set(guard.split("|")).intersection(flags):
+                    focus.append(text)
+        return "\n".join(focus)
+
+    @staticmethod
+    def render_skills(skills: Sequence[Skill], flags: Sequence[str] = ()) -> str:
         if not skills:
             return ""
         parts = []
         for sk in skills:
-            parts.append(f"### [Skill: {sk.name}]\n{sk.body}")
+            lines = []
+            for line in sk.body.splitlines():
+                if line.startswith("<!-- focus "):
+                    continue
+                # Optional Markdown paragraph guard, with alternative feature flags.
+                guard = re.match(r"^<!-- when ([A-Z0-9_|]+) -->\s*(.*)$", line)
+                if guard:
+                    if not set(guard[1].split("|")).intersection(flags):
+                        continue
+                    line = guard[2]
+                lines.append(line)
+            parts.append(f"### [Skill: {sk.name}]\n" + "\n".join(lines))
         return "\n\n".join(parts)
