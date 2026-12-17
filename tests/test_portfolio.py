@@ -10,9 +10,10 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
 from run_opt import _resolve_preset_tb
+from generate_scaled import designs, SIZES
 from rtl_opt_agent.config import load_config
 from rtl_opt_agent.eda.equiv_checker import EquivChecker, _gen_smart_auto_tb
-from rtl_opt_agent.eda.static_analyzer import analyze_rtl_profile
+from rtl_opt_agent.eda.static_analyzer import _table_pattern, _window_pattern, analyze_rtl_profile
 from rtl_opt_agent.graph import RTLOptimizationGraph
 from rtl_opt_agent.llm_client import LLMResponse
 from rtl_opt_agent.skills import SkillRegistry
@@ -35,6 +36,55 @@ class PortfolioTests(unittest.TestCase):
         path.write_text("module helper; endmodule module wrapper; helper u(); endmodule")
         self.assertEqual(detect_top_module(str(path)), "wrapper")
         self.assertFalse(_resolve_preset_tb(str(path), "case1"))
+
+    def test_published_dimensions_and_routing(self):
+        for second in (False, True):
+            suite = list(designs(second))
+            self.assertEqual(len(suite), len(SIZES))
+            for (name, rtl, ports), (lines, count) in zip(suite, SIZES):
+                path = self.root / (name + ".v")
+                path.write_text(rtl)
+                top = detect_top_module(str(path))
+                interface = self.runner.extract_ports(str(path), top)
+                self.assertEqual((len(rtl.splitlines()), len(interface)), (lines, count))
+                self.assertEqual(count, ports)
+                self.assertIn("posedge clk", rtl)
+                kind, flags, _, _ = analyze_rtl_profile(rtl, top, interface, SynthMetrics(ok=True))
+                self.assertEqual(kind, "sequential")
+                if name in ("accumulator", "transform"):
+                    self.assertIn("LARGE_DECODE", flags)
+                if name == "lanes":
+                    self.assertIn("LONG_PRIORITY", flags)
+                if name == "accumulator":
+                    self.assertIn("ARITH_TABLE", flags)
+                    tb = _gen_smart_auto_tb(interface, top, rtl)
+                    self.assertIn("opcode = k;", tb)
+                    self.assertIn("k < 32 || k >= 40", tb)
+                if name == "transform" and not second:
+                    self.assertIn("SLICE_TABLE", flags)
+                if name == "window":
+                    terms = "[(0, 1), (1, 2), (19, -1)]" if second else "[(0, 1), (19, -1)]"
+                    self.assertIn(terms, _window_pattern(rtl))
+                    self.assertFalse(_window_pattern(rtl.replace("tap1 <= tap0", "tap1 <= sample")))
+
+    def test_table_outlier_and_short_independent_priority_chains(self):
+        rtl = "\n".join(f"5'd{i}: y = x + 12'd{i * 3};" for i in range(16))
+        self.assertIn("公差 3", _table_pattern(rtl))
+        self.assertIn("至少需要 6 位", _table_pattern(rtl))
+        self.assertFalse(_table_pattern(rtl.replace("12'd24", "12'd25")))
+        blocks = "".join(
+            f"always @(posedge clk) if (rst) q{i} <= 0; else if (en) q{i} <= d;"
+            for i in range(8))
+        _, flags, _, _ = analyze_rtl_profile(blocks, "demo", {}, SynthMetrics(ok=True))
+        self.assertNotIn("LONG_PRIORITY", flags)
+
+    def test_examples_only_reach_matching_branches(self):
+        reg = SkillRegistry()
+        selected = reg.select("sequential", ["WIDE_SUM_STATE"])
+        self.assertIn("carry_q", reg.examples(selected, ["WIDE_SUM_STATE"]))
+        self.assertNotIn("boundary[i]", reg.examples(selected, ["WIDE_SUM_STATE"]))
+        self.assertNotIn("carry_q", reg.render_skills(selected, ["WIDE_SUM_STATE"]))
+        self.assertEqual(reg.examples(selected, []), "")
 
     def test_reject_missing_metrics_or_regressions(self):
         base = SynthMetrics(ok=True, area=100, abc_delay_ps=100)

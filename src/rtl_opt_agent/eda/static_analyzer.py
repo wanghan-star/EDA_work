@@ -27,6 +27,52 @@ def _extract_top_module_body(clean_src: str, top: str) -> str:
     return m.group(0) if m else clean_src
 
 
+def _table_pattern(body: str) -> str:
+    """Describe repeated arithmetic literals without generating any RTL."""
+    rows = re.findall(
+        r"\b\d+'d(\d+)\s*:\s*(\w+)\s*=\s*(\w+)\s*([+\-^])\s*\d+'d(\d+)\s*;",
+        body, re.I)
+    if len(rows) < 8 or len({(dst, src) for _, dst, src, _, _ in rows}) != 1:
+        return ""
+    indices = [int(row[0]) for row in rows]
+    values = [int(row[4]) for row in rows]
+    stride = values[1] - values[0]
+    if any(b != a + 1 for a, b in zip(indices, indices[1:])):
+        return ""
+    if any(b - a != stride for a, b in zip(values, values[1:])):
+        return ""
+    operators = [row[3] for row in rows]
+    period = next((p for p in (1, 2, 4) if all(
+        op == operators[i % p] for i, op in enumerate(operators))), None)
+    if not period:
+        return ""
+    return (f"表格观察值：{rows[0][1]} 的源为 {rows[0][2]}，连续索引 "
+            f"{indices[0]}..{indices[-1]}，常量首项 {values[0]}、公差 {stride}，"
+            f"最大常量 {max(values)}，保存无符号常量至少需要 {max(1, max(values).bit_length())} 位，"
+            f"运算符按 {operators[:period]} 周期重复。请核对截断、默认项和采样时刻。")
+
+
+def _window_pattern(body: str) -> str:
+    """Look for an explicit linear sum over an ordered register shift chain."""
+    shifts = set(re.findall(r"\b(\w+)\s*<=\s*(\w+)\s*;", body))
+    for expr in re.findall(r"=\s*(\w+(?:\s*[+-]\s*\w+){5,})\s*;", body):
+        terms = re.findall(r"\w+", expr)
+        if not all((dst, src) in shifts for src, dst in zip(terms, terms[1:])):
+            continue
+        weights = [1] + [1 if op == "+" else -1 for op in re.findall(r"[+-]", expr)]
+        for sign in (-1, 1):
+            # Coefficients of S(t) +/- S(t-1), under the common-enable assumption.
+            combined = [a + sign*b for a, b in zip(weights+[0], [0]+weights)]
+            kept = [(i, c) for i, c in enumerate(combined) if c]
+            if len(kept) <= 3:
+                op = "+" if sign == 1 else "-"
+                return (f"抽头观察值：若所有抽头在同一使能下移位且复位清零，"
+                        f"以有效采样为时间单位，S(t){op}S(t-1) 的非零项"
+                        f"（延迟拍数, 系数）为 {kept}。先验证前提，再解出 S(t)。"
+                        f"延迟 {len(terms)} 拍的项需另存 {terms[-1]} 的旧值。")
+    return ""
+
+
 def _find_declared_regs(body: str, output_ports: set[str]) -> List[Tuple[str, int]]:
     """Return list of (reg_name, width_bits) for internal non-output reg declarations."""
     regs: List[Tuple[str, int]] = []
@@ -227,22 +273,49 @@ def analyze_rtl_profile(
         flags.append("XOR_REDUCTION")
     if rtl_cells.get("$mux", 0) >= 4 and rtl_cells.get("$logic_and", 0) >= 4:
         flags.append("PRIORITY_SELECT")
-    if circuit_type == "sequential" and n_add:
+    if circuit_type == "sequential":
+        # Distinguish large decoders from serial datapaths before applying
+        # operator-count heuristics. No module names or benchmark sizes.
+        if any(len(re.findall(r"\belse\s+if\s*\(", block)) >= 6
+               for block in re.split(r"\balways(?:_ff|_comb)?\b", body)):
+            flags.append("LONG_PRIORITY")
+        if len(re.findall(r"\d+\s*'[dhb][\da-f_]+\s*:", body, re.I)) >= 16:
+            flags.append("LARGE_DECODE")
+            pattern = _table_pattern(body)
+            if pattern:
+                flags.append("ARITH_TABLE")
+                hints.append(pattern)
+            elif len(re.findall(r"\[\d+:\d+\]\s*,\s*\w+\[\d+:\d+\]", body)) >= 8:
+                flags.append("SLICE_TABLE")
+        if (n_add + n_sub >= 6 and n_cmp and "LARGE_DECODE" not in flags
+                and len(re.findall(r"\w+\s*<=\s*\w+\s*;", body)) >= 5):
+            flags.append("TAP_CHAIN")
+            pattern = _window_pattern(body)
+            if pattern:
+                hints.append(pattern)
+    specialized = {"LONG_PRIORITY", "LARGE_DECODE", "TAP_CHAIN"}.intersection(flags)
+    if circuit_type == "sequential" and n_add and not specialized:
         if n_cmp and not n_sub:
             flags.append("SUM_COMPARE")
         if (n_add >= 2 and not (n_sub or n_cmp) and "HAS_INCREMENT" in flags
                 and "VARIABLE_SHIFT" not in flags and not re.search(r"~\s*\w+\s*\+", body)):
-            flags.append("COUNTED_SUM")
+            if re.search(r">>\s*(?:\d+\s*'[dD])?[1-9]", body):
+                flags.append("SERIAL_FOLD")
+            else:
+                flags.append("COUNTED_SUM")
         if n_sub and n_cmp and rtl_cells.get("$pmux", 0):
             flags.append("DECODED_ALU")
+    if ("VARIABLE_SHIFT" in flags and n_add and "HAS_INCREMENT" in flags
+            and not {"PRODUCTS", "TWO_WAY_SHIFT"}.intersection(flags)):
+        flags.append("SERIAL_PRODUCT_CANDIDATE")
     if n_sub >= 3 and n_cmp >= 3:
         flags.append("REPEATED_COMPARE_SUB")
     elif n_add and n_sub and n_cmp and circuit_type == "combinational":
         flags.append("COMPARE_ADD_SUB")
-    if (n_add and n_sub and circuit_type == "sequential"
+    if (n_add and n_sub and not specialized and circuit_type == "sequential"
             and not {"HAS_STORAGE_ARRAY", "DECODED_ALU", "PRODUCTS"}.intersection(flags)):
         flags.append("CLOCKED_ADD_SUB")
-    if n_add and not (n_cmp or n_sub) and metrics.seq_cells >= 64:
+    if n_add and not (n_cmp or n_sub or specialized) and metrics.seq_cells >= 64:
         flags.append("WIDE_SUM_STATE")
     if n_sub and n_cmp:
         flags.append("CMP_PLUS_SUB")

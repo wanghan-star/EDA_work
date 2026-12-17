@@ -221,8 +221,17 @@ class RTLOptNodes:
         rendered = self.skills.render_skills(chosen, flags)
         # Retain the original architecture through repair, even with a smaller
         # prompt budget that only selects the base and repair skills.
-        focus = self.skills.design_focus(chosen, flags) or state.get("design_focus", "")
+        focus = self.skills.design_focus(chosen, flags)
         self._log(f"Iter {state['iteration']} ({phase}) -> Skills routed: {names}")
+        examples = self.skills.examples(chosen, flags)
+        if examples:
+            focus += "\n局部参考片段，按实际接口适配。先确认前提，再保留运算顺序和位宽。\n" + examples
+        if focus and {"ARITH_TABLE", "TAP_CHAIN"}.intersection(flags):
+            for hint in state.get("static_hints", []):
+                if hint.startswith(("表格观察值", "抽头观察值")):
+                    focus += "\n" + hint
+        if not focus:
+            focus = state.get("design_focus", "")
         return {
             "active_skill_names": names,
             "active_skills_text": rendered,
@@ -309,7 +318,14 @@ class RTLOptNodes:
                 f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```",
             ]
             system = SYSTEM_PROMPT
-            if targeted:
+            if tag == "E_review" and state["circuit_type"] == "sequential" and state["design_focus"]:
+                system = ("你负责检查并实现一份 RTL 设计。读原始实现得到端口、复位、使能优先级、"
+                          "各输出保持条件和每拍依赖。根据下方适用的结构重新实现，内部可以重新编码。"
+                          "请在心里模拟复位、两个连续不同输入、停顿与恢复，核对每条非阻塞赋值读取的旧值。"
+                          "仅返回完整的一个 ```verilog 代码块，保留所有接口和参数。")
+                sections = ["## 结构与局部参考\n" + state["design_focus"], sections[-1],
+                            "逐拍检查后再输出。按提示的分组和局部关系实现，避免额外一级延迟。"]
+            elif targeted:
                 system = (
                     "你是 RTL 实现工程师。按照所给算法翻译成完整 Verilog，严格保持原始参数、端口、"
                     "每一拍行为和四态语义。禁止换算法、增加延迟、多重驱动、外部依赖。"

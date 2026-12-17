@@ -79,7 +79,7 @@ class DeepSeekClient:
                 return LLMResponse(
                     content=(msg.get("content") or "").strip(),
                     reasoning_content=(msg.get("reasoning_content") or "").strip(),
-                    model=chosen_model,
+                    model=raw.get("model") or chosen_model,
                     prompt_tokens=int(usage.get("prompt_tokens", 0)),
                     completion_tokens=int(usage.get("completion_tokens", 0)),
                     total_tokens=int(usage.get("total_tokens", 0)),

@@ -131,6 +131,16 @@ class SkillRegistry:
         return selected
 
     @staticmethod
+    def examples(skills: Sequence[Skill], flags: Sequence[str]) -> str:
+        """Expose only small, matching implementation idioms to targeted branches."""
+        matches = []
+        for skill in skills:
+            for guard, block in re.findall(r"<!-- snippet ([A-Z0-9_|]+) -->\n(.*?)<!-- end -->", skill.body, re.S):
+                if set(guard.split("|")).intersection(flags):
+                    matches.append(block.strip())
+        return "\n\n".join(matches)
+
+    @staticmethod
     def design_focus(skills: Sequence[Skill], flags: Sequence[str]) -> str:
         """Extract applicable design exercises using structure alone."""
         focus = []
@@ -147,7 +157,8 @@ class SkillRegistry:
         parts = []
         for sk in skills:
             lines = []
-            for line in sk.body.splitlines():
+            body = re.sub(r"<!-- snippet .*?<!-- end -->", "", sk.body, flags=re.S)
+            for line in body.strip().splitlines():
                 if line.startswith("<!-- focus "):
                     continue
                 # Optional Markdown paragraph guard, with alternative feature flags.

@@ -222,6 +222,33 @@ def _gen_smart_auto_tb(
             L.extend(emit_tick())
             L.append("    end")
 
+    if clk:
+        # Deliberately fill and stall the pipeline. A random 15-bit request
+        # vector is unlikely to select its lowest-priority channel.
+        L.append("    // uninterrupted burst, one-hot inputs and stalls")
+        L.append("    for (k = 0; k < 64; k = k + 1) begin")
+        for n, w in data_ins:
+            if n in en_signals:
+                L.append(f"      {n} = (k < 32 || k >= 40);")
+            elif w == 1:
+                L.append(f"      {n} = k[4];")
+            else:
+                L.append(f"      {n} = {w}'d1 << (k % {w});")
+        L.extend(emit_tick())
+        L.append("    end")
+        for n, w in data_ins:
+            if 2 <= w <= 8 and re.search(r"op|sel|mode|amt|shift|distance", n, re.I):
+                L.append(f"    for (k = 0; k < {1 << w}; k = k + 1) begin")
+                for other, bits in data_ins:
+                    if other == n:
+                        L.append(f"      {n} = k;")
+                    elif other in en_signals:
+                        L.append(f"      {other} = 1'b1;")
+                    else:
+                        L.extend(emit_rand_assign("      ", other, bits))
+                L.extend(emit_tick())
+                L.append("    end")
+
     # Main randomized stimulus loop (with mid-run reset check for sequential circuits)
     L.append(f"    for (k = 0; k < {steps}; k = k + 1) begin")
     if rsts and clk:

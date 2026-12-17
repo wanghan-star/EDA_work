@@ -17,6 +17,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,7 @@ def main() -> int:
     ap.add_argument("--tb-file", default="", help="Optional preset testbench file (auto-generated if omitted)")
     ap.add_argument("--no-preset-tb", action="store_true", help="Ignore preset TB (simulate hidden-case mode)")
     ap.add_argument("--no-formal", action="store_true", help="Disable Yosys formal SAT check")
+    ap.add_argument("--model", help="Override both generation and repair model IDs for this run")
     ap.add_argument("--wide-search", action="store_true", help="Generate two more independent first-round designs")
     ap.add_argument("--offline", action="store_true", help="Use local RTL search without calling an LLM")
     ap.add_argument("--max-iter", type=int, default=3, help="Max optimization iterations (default: 3)")
@@ -84,6 +86,8 @@ def main() -> int:
         env_file=args.env_file or None,
         tools_env_file=args.tools_env or None,
     )
+    if args.model:
+        cfg = replace(cfg, llm_model_fast=args.model, llm_model_strong=args.model)
     if args.max_iter < 1 or args.max_repairs < 0:
         ap.error("Use at least one iteration and a nonnegative repair budget.")
     if args.offline and args.wide_search:
