@@ -41,7 +41,7 @@ pulse <= (phase == 2'b10);
 <!-- end -->
 
 <!-- snippet HAS_STORAGE_ARRAY -->
-特别检查空栈复位。u 复位为全 0！pop 标记只在读方向且 u[0] 为 1 才置位，复位时清零。读出选择只能用当前寄存器 u 产生的同一个 boundary，禁止用 u_next、boundary_after 或二次移位。只在使能内部、复位判断之前用 for 循环逐槽写存储，条件是写方向与 boundary[i]，复位期间无关写不影响行为，不得额外复位存储。
+特别检查空栈复位与端口类型：① 保持原端口类型（如 `output reg`）不变，对 `output reg` 做组合驱动必须用 `always @*` 阻塞赋值，**严禁用 `assign` 驱动 `output reg`**（编译报错）。② `u` 复位为全 0，`pop` 标记只在读方向且 `u[0]` 为 1 时置位、复位时清零；**满标志必须在时钟块内寄存，且若原复位分支未对其赋值则禁止在复位分支赋值（保留原复位行为），仅在使能且非复位分支更新为 `write_dir && u[D-2]`，禁止改为组合逻辑**。③ 读出和写入均必须使用当前寄存器 `u` 产生的同一个 `boundary` 做掩码按位或，**严禁用原始占用码 `u[i]` 做 `if/else` 优先索引，也禁止用 `u_next` 或二次移位**。④ 只在使能内部、复位判断之前用 `for` 循环逐槽写存储，条件是写方向与 `boundary[i]`，复位期间无关写不影响行为，不得额外复位存储。
 仅对浅栈，深度 D，u 是低位连续为 1 的占用码。下式同时用于写入和读出。每个存储槽只由自己的写使能更新，移位自然饱和无需检查满标志。
 ```verilog
 wire [D:0] boundary = {u,1'b1} & ~{1'b0,u};
@@ -51,7 +51,7 @@ selected 在每槽 generate 内定义，所有槽按位或。写入时使用边�
 <!-- end -->
 
 <!-- snippet WIDE_SUM_STATE -->
-输出核对表：① 四级流水只声明 reg [2:0] pipe; 禁止四位 pipe。② partial 必须是寄存器，不能用 wire。延迟与进位都必须读取同一个旧 partial，不能从当拍输入或组合和求进位。③ 异步复位有效位与输出，数据管道无复位。物理分组和原逻辑级宽无关，原参数声明保留但绝不能拿原级宽分组，应另定义 localparam LIMB = 8; 组数向上取整。有效位直接用向量 {out_valid,pipe} <= {pipe,in_valid}，四拍时 pipe 恰好三位，提交使能是 pipe[2]，不能用 out_valid。
+输出核对表：① 四级流水只声明 reg [2:0] pipe; 禁止四位 pipe。② partial 必须是寄存器，不能用 wire。延迟与进位都必须读取同一个旧 partial，不能从当拍输入或组合和求进位。③ 异步复位有效位与最终输出寄存器，前三拍数据管道（partial、delayed、carry_q、corrected）无复位。④ **严禁将无复位的 E2 寄存器 `corrected` 直接连到输出端口（会导致复位初态为 `x` 且缺少第 4 拍提交与保持）！必须额外声明带异步复位的输出提交寄存器 `out_q`（或直接使用 `output reg` 端口），在复位控制时钟块中复位清零并于 `if (pipe[2]) out_q <= corrected;` 更新，最终由 `out_q` 驱动输出端口！** 物理分组和原逻辑级宽无关，原参数声明保留但绝不能拿原级宽分组，应另定义 localparam LIMB = 8; 组数向上取整。有效位直接用向量 {out_valid,pipe} <= {pipe,in_valid}，四拍时 pipe 恰好三位，提交使能是 pipe[2]，不能用 out_valid。
 两数流水加法的单组进位关系。每组仅一份 N+1 位 partial 寄存器，代表 E0 的局部和。只用一个 generate 循环，禁止层次引用。外部定义 wire [G:0] carry 和 reg [G:1] carry_q，G 是总组数，carry[0] 恒为 0。以下为循环内单组示意，B 为起始位，N 是本组实际宽度。直接按此结构声明 reg [N:0] partial 和 reg [N-1:0] delayed。
 ```verilog
 wire inc;
@@ -65,7 +65,7 @@ always @(posedge clk) begin
   corrected[B+:N] <= delayed + inc;
 end
 ```
-corrected 是全局总位宽加 1 的寄存器。最高位在循环外独立时钟块无条件取 carry_q[G]，禁止使用使能。E3 由旧有效位控制提交。
+corrected 是全局总位宽加 1 的寄存器。最高位在循环外独立时钟块无条件取 carry_q[G]，禁止使用使能。E3 在独立的带异步复位时钟块中按 `if (pipe[2]) out_q <= corrected;` 提交到保持输出寄存器。
 <!-- end -->
 
 <!-- focus LONG_PRIORITY --> 长优先链必须先确定优先级方向，多个请求同时为真时不能按互斥处理。无请求时保持原值。若标志与输出具有相同复位、使能与保持条件，直接从已寄存输出归约。优先去除冗余标志更新。
