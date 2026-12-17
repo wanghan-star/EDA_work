@@ -21,7 +21,7 @@ def bit_scan(group):
     yield "    always @* begin"
     yield "        count = 0;"
     for i in range(64):
-        if group == "C":
+        if group in ("C", "F"):
             yield f"        if (sample[{i}]) count = count + 1'b1;"
         elif group == "D":
             yield f"        if (sample[{i}]) count = 7'd{i+1};"
@@ -35,7 +35,8 @@ def bit_scan(group):
     yield "        end else begin"
     yield "            pending <= valid;"
     yield "            done <= pending;"
-    yield "            if (valid) sample <= data & mask;"
+    op = "^" if group == "F" else "&"
+    yield f"            if (valid) sample <= data {op} mask;"
     yield "            if (pending) q <= count;"
     yield "        end"
     yield "    end"
@@ -58,7 +59,8 @@ def bank(group):
     yield "            done <= read_en;"
     yield "            if (write_en) case (waddr)"
     for i in range(32):
-        rhs = {"C": "value", "D": f"slot{i} ^ value", "E": f"slot{i} + value"}[group]
+        rhs = {"C": "value", "D": f"slot{i} ^ value", "E": f"slot{i} + value",
+               "F": f"slot{i} - value"}[group]
         yield f"                5'd{i}: slot{i} <= {rhs};"
     yield "            endcase"
     yield "            if (read_en) begin"
@@ -92,6 +94,8 @@ def pairs(group):
             yield f"        {a} > {b} ? {a} - {b} : {b} - {a};"
         elif group == "D":
             yield f"        {a} > {b} ? {a} : {b};"
+        elif group == "F":
+            yield f"        {a} ^ {b};"
         else:
             yield f"        {a} + {b};"
     yield "    wire [11:0] combined ="
@@ -150,6 +154,8 @@ def cascade(group):
             yield f"        ({src} + 12'd{k}) ^ 12'd{3*k};"
         elif group == "D":
             yield f"        {{{src}[8:0], {src}[11:9]}} ^ 12'd{k};"
+        elif group == "F":
+            yield f"        {{{src}[6:0], {src}[11:7]}} + 12'd{k};"
         else:
             yield f"        {src}[0] ? ({src} >> 1) ^ 12'hB40 : ({src} >> 1);"
     yield "    always @(posedge clk or negedge rst_n) begin"
@@ -185,7 +191,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
     root = parser.parse_args().directory
-    for group in "CDE":
+    for group in "CDEF":
         for name, rtl, _ in designs(group):
             path = root / group / name / "rtl.v"
             path.parent.mkdir(parents=True, exist_ok=True)

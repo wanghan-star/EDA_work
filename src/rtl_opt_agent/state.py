@@ -126,6 +126,7 @@ class AgentState(TypedDict, total=False):
     # Dynamic Skill Routing
     active_skill_names: List[str]
     active_skills_text: str
+    branch_strategies: Dict[str, str]
     design_focus: str
 
     # Loop control

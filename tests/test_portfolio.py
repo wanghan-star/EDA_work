@@ -40,7 +40,7 @@ class PortfolioTests(unittest.TestCase):
 
     def test_holdout_sizes_and_distinct_sources(self):
         sources = set()
-        for group in "CDE":
+        for group in "CDEF":
             suite = list(holdout_designs(group))
             self.assertEqual(len(suite), len(SIZES))
             for (name, rtl, _), expected in zip(suite, SIZES):
@@ -53,6 +53,49 @@ class PortfolioTests(unittest.TestCase):
                     ports = self.runner.extract_ports(str(path), top)
                     self.assertEqual((len(rtl.splitlines()), len(ports)), expected)
                     self.assertIn("posedge clk", rtl)
+                    metrics = SynthMetrics(ok=True, seq_cells=100, rtl_cell_counts={"$add": 8})
+                    _, flags, hints, _ = analyze_rtl_profile(rtl, top, ports, metrics)
+                    expected_flag = {
+                        "bit_scan": "BIT_PRIORITY" if group == "D" else "BIT_COUNT",
+                        "bank": "DECODED_STORAGE", "pairs": "PARALLEL_REDUCE",
+                        "cascade": "SHIFT_CONTROL"
+                    }[name]
+                    self.assertIn(expected_flag, flags)
+                    self.assertNotIn("WIDE_SUM_STATE", flags)
+                    self.assertNotIn("TAP_CHAIN", flags)
+                    if name == "cascade":
+                        self.assertTrue(any("31 个使能边沿" in hint for hint in hints))
+
+    def test_wide_sum_requires_unambiguous_path(self):
+        ports = {"x": ("input", 16), "y": ("input", 16),
+                 "start": ("input", 1), "finish": ("output", 1)}
+        metrics = SynthMetrics(ok=True, seq_cells=120, rtl_cell_counts={"$add": 3})
+        def flags(body):
+            return analyze_rtl_profile(body, "other", ports, metrics)[1]
+        path = "a <= start; b <= a; c <= b; finish <= c;"
+        self.assertIn("WIDE_SUM_STATE", flags(path + "if (clear) c <= 1'b0;"))
+        self.assertNotIn("WIDE_SUM_STATE", flags(path.replace("c <= b", "c <= a")))
+        self.assertNotIn("WIDE_SUM_STATE", flags(path + "c <= b & a;"))
+        self.assertNotIn("WIDE_SUM_STATE", flags(path + "c <= c;"))
+
+    def test_scan_guards_and_branch_isolation(self):
+        metrics = SynthMetrics(ok=True, seq_cells=1)
+        def flags(body):
+            return analyze_rtl_profile(body, "other", {}, metrics)[1]
+        writes = [f"if (req[{i}]) idx = {i};" for i in range(6)]
+        self.assertNotIn("BIT_PRIORITY", flags("always @* " + " else ".join(writes)))
+        self.assertNotIn("BIT_PRIORITY", flags("always @(posedge clock) " + " ".join(writes)))
+        self.assertNotIn("BIT_PRIORITY", flags("always @* " + "if (req[0]) idx = abc; " * 6))
+        active = flags("always @* " + " ".join(writes))
+        reg = SkillRegistry()
+        chosen = reg.select("sequential", active)
+        strategies = reg.strategies(chosen, active)
+        self.assertEqual(set(strategies), {"B_area", "C_sta", "D_structure", "E_review"})
+        self.assertEqual(len(set(strategies.values())), 4)
+        self.assertFalse(reg.strategies(chosen, []))
+        for text in strategies.values():
+            self.assertNotIn(text, reg.render_skills(chosen, active))
+            self.assertNotIn(text, reg.design_focus(chosen, active))
 
     def test_published_dimensions_and_routing(self):
         for second in (False, True):
@@ -191,6 +234,32 @@ class PortfolioTests(unittest.TestCase):
         graph = RTLOptimizationGraph(replace(self.cfg, llm_api_key=""), verbose=False)
         with self.assertRaisesRegex(ValueError, "LLM_API_KEY"):
             graph.run("input.v", "out", "work")
+
+    def test_wide_search_shares_measurements_only_with_last_two(self):
+        from dataclasses import replace
+        rtl = next(iter(holdout_designs("C")))[1]
+        gold = self.root / "source.v"
+        gold.write_text(rtl)
+        agent = RTLOptimizationGraph(replace(self.cfg, llm_api_key="mock"), verbose=False)
+        nodes = agent.nodes
+        prompts = []
+        def fake_chat(messages, model, **kwargs):
+            prompts.append(messages[1]["content"])
+            return LLMResponse(rtl, "", model, 20, 10, 30, 0.1)
+        def metrics(path, *args, **kwargs):
+            area = 100 if Path(path) == gold else 90
+            return SynthMetrics(ok=True, area=area, abc_delay_ps=100, seq_cells=80)
+        with patch.object(nodes.llm, "chat", side_effect=fake_chat), patch.object(
+            nodes.yosys, "evaluate", side_effect=metrics
+        ), patch.object(nodes.equiv, "verify", return_value=EquivResult(passed=True)):
+            result = agent.run(str(gold), str(self.root / "out"), str(self.root / "tmp"),
+                               top_module="bit_scan", max_iterations=1, wide_search=True)
+        self.assertEqual(result["total_llm_calls"], 5)
+        self.assertEqual(["首批实测" in p for p in prompts], [False] * 3 + [True] * 2)
+        for prompt in prompts[3:]:
+            self.assertIn("面积 90.00", prompt)
+        directives = [p.split("按原文判断适用条件。")[-1] for p in prompts if "按原文判断适用条件。" in p]
+        self.assertEqual(len(set(directives)), 4)
 
     def test_online_only_selects_from_current_responses(self):
         from dataclasses import replace

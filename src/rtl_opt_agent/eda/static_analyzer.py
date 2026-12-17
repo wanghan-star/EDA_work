@@ -7,6 +7,7 @@ Generalizes cleanly to any unseen/hidden combinational or sequential circuit.
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from typing import Dict, List, Tuple
 
 from ..state import SynthMetrics
@@ -187,6 +188,83 @@ def _detect_blocking_in_seq(body: str) -> bool:
     return False
 
 
+def _sequential_evidence(body: str, ports: Dict[str, Tuple[str, int]]):
+    """Conservative source observations. Branches must still check enables and resets."""
+    flags, hints, depths = [], [], set()
+    inputs = {k for k, (direction, _) in ports.items() if direction == "input"}
+    words = {k for k, (direction, width) in ports.items() if direction == "input" and width > 1}
+    copies = defaultdict(set)
+    assignments = re.findall(r"\b(\w+)\s*<=\s*([^;]+);", body)
+    for dst, expr in assignments:
+        src = expr.strip()
+        if not re.fullmatch(r"(?:\d+|\d*'[bdho]?[0-9a-f_xz]+)", src, re.I):
+            copies[dst].add(src)
+
+    # Walk scalar input -> flop -> ... -> output connections. Stop at any
+    # ambiguity instead of inferring latency from a count of flip-flops.
+    for out, info in ports.items():
+        if info != ("output", 1):
+            continue
+        path = [out]
+        while len(copies.get(path[-1], ())) == 1:
+            src = next(iter(copies[path[-1]]))
+            if src in path:
+                break
+            path.append(src)
+        if len(path) > 2 and path[-1] in inputs and path[-1] not in words:
+            depths.add(len(path) - 1)
+            hints.append("时序观察：" + " → ".join(reversed(path)) +
+                         f" 共 {len(path)-1} 次非阻塞传递，逐拍核对采样条件与输出保持。")
+
+    for dst, src, hi, incoming in re.findall(
+        r"\b(\w+)\s*<=\s*\{\s*(\w+)\s*\[\s*(\d+)\s*:\s*0\s*\]\s*,\s*(\w+)\s*\}", body
+    ):
+        if dst != src or incoming not in inputs or incoming in words:
+            continue
+        bit = int(hi) + 1
+        outputs = re.findall(r"\b(\w+)\s*<=\s*" + re.escape(dst) + rf"\s*\[\s*{bit}\s*\]\s*;", body)
+        outputs = [out for out in outputs if ports.get(out) == ("output", 1)]
+        if outputs:
+            flags.append("SHIFT_CONTROL")
+            hints.append(f"时序观察：{incoming} 移入 {dst}[0]，{outputs[0]} 采样旧 {dst}[{bit}]。"
+                         f"若移位与输出同步使能，共 {bit+2} 个使能边沿（含首尾）。禁止缩短有效链。")
+            break
+
+    # Repeated blocking writes inside a combinational scan are not a counter
+    # spanning multiple clock edges. Record order for priority encoders.
+    for block in re.split(r"\balways(?:_comb|_ff)?\b", body)[1:]:
+        if re.search(r"\b(?:pos|neg)edge\b|\belse\s+if\b", block):
+            continue
+        scans = defaultdict(list)
+        for pred, dst, expr in re.findall(r"\bif\s*\(([^();]+)\)\s*(\w+)\s*=(?!=)\s*([^;]+);", block):
+            if re.search(r"\[\s*\d+\s*\]", pred):
+                scans[dst].append(expr.strip())
+        for dst, exprs in scans.items():
+            if len(exprs) < 4:
+                continue
+            if all(re.fullmatch(re.escape(dst) + r"\s*\+\s*(?:\d+'[bdh])?0*1", e, re.I) for e in exprs):
+                flags.append("BIT_COUNT")
+                hints.append(f"组合观察：{dst} 在同一次组合计算内条件自增 {len(exprs)} 次。"
+                             "先核对初值，计数必须能表示全部条件同时成立。")
+            elif all(re.fullmatch(r"(?:\d+'[bdh][\da-f]+|\d+)", e, re.I) for e in exprs):
+                flags.append("BIT_PRIORITY")
+                hints.append(f"组合观察：{dst} 被独立 if 顺序覆盖 {len(exprs)} 次，最后一次命中优先。")
+
+    # A common reduction over parallel input registers is different from a
+    # delay line where each tap samples the preceding one.
+    if len({src.strip() for _, src in assignments} & words) >= 4 and re.search(
+        r"(?:\b\w+\s*[+^|]\s*){3,}\w+\s*;", body
+    ):
+        flags.append("PARALLEL_REDUCE")
+    # Match a read and a write decoder sharing actual storage, not an ALU table.
+    decoded = defaultdict(set)
+    for dst, src in re.findall(r"\b\d+'[dhb][\da-f_]+\s*:\s*(\w+)\s*<=\s*(\w+)", body, re.I):
+        decoded[dst].add(src)
+    if any(len(sources.intersection(decoded)) >= 4 for sources in decoded.values()):
+        flags.append("DECODED_STORAGE")
+    return flags, hints, depths
+
+
 def analyze_rtl_profile(
     rtl_source: str,
     top: str,
@@ -273,13 +351,18 @@ def analyze_rtl_profile(
         flags.append("XOR_REDUCTION")
     if rtl_cells.get("$mux", 0) >= 4 and rtl_cells.get("$logic_and", 0) >= 4:
         flags.append("PRIORITY_SELECT")
+    depths = set()
     if circuit_type == "sequential":
         # Distinguish large decoders from serial datapaths before applying
         # operator-count heuristics. No module names or benchmark sizes.
+        structures, evidence, depths = _sequential_evidence(body, ports)
+        flags.extend(structures)
+        if structures:
+            hints.extend(evidence)
         if any(len(re.findall(r"\belse\s+if\s*\(", block)) >= 6
                for block in re.split(r"\balways(?:_ff|_comb)?\b", body)):
             flags.append("LONG_PRIORITY")
-        if len(re.findall(r"\d+\s*'[dhb][\da-f_]+\s*:", body, re.I)) >= 16:
+        if not structures and len(re.findall(r"\d+\s*'[dhb][\da-f_]+\s*:", body, re.I)) >= 16:
             flags.append("LARGE_DECODE")
             pattern = _table_pattern(body)
             if pattern:
@@ -287,13 +370,13 @@ def analyze_rtl_profile(
                 hints.append(pattern)
             elif len(re.findall(r"\[\d+:\d+\]\s*,\s*\w+\[\d+:\d+\]", body)) >= 8:
                 flags.append("SLICE_TABLE")
-        if (n_add + n_sub >= 6 and n_cmp and "LARGE_DECODE" not in flags
-                and len(re.findall(r"\w+\s*<=\s*\w+\s*;", body)) >= 5):
-            flags.append("TAP_CHAIN")
+        if not structures and n_add + n_sub >= 6 and n_cmp and "LARGE_DECODE" not in flags:
             pattern = _window_pattern(body)
             if pattern:
+                flags.append("TAP_CHAIN")
                 hints.append(pattern)
-    specialized = {"LONG_PRIORITY", "LARGE_DECODE", "TAP_CHAIN"}.intersection(flags)
+    specialized = {"LONG_PRIORITY", "LARGE_DECODE", "TAP_CHAIN", "BIT_COUNT", "BIT_PRIORITY",
+                   "DECODED_STORAGE", "SHIFT_CONTROL", "PARALLEL_REDUCE"}.intersection(flags)
     if circuit_type == "sequential" and n_add and not specialized:
         if n_cmp and not n_sub:
             flags.append("SUM_COMPARE")
@@ -308,14 +391,17 @@ def analyze_rtl_profile(
     if ("VARIABLE_SHIFT" in flags and n_add and "HAS_INCREMENT" in flags
             and not {"PRODUCTS", "TWO_WAY_SHIFT"}.intersection(flags)):
         flags.append("SERIAL_PRODUCT_CANDIDATE")
-    if n_sub >= 3 and n_cmp >= 3:
+    if n_sub >= 3 and n_cmp >= 3 and not specialized:
         flags.append("REPEATED_COMPARE_SUB")
     elif n_add and n_sub and n_cmp and circuit_type == "combinational":
         flags.append("COMPARE_ADD_SUB")
     if (n_add and n_sub and not specialized and circuit_type == "sequential"
             and not {"HAS_STORAGE_ARRAY", "DECODED_ALU", "PRODUCTS"}.intersection(flags)):
         flags.append("CLOCKED_ADD_SUB")
-    if n_add and not (n_cmp or n_sub or specialized) and metrics.seq_cells >= 64:
+    word_inputs = sum(d == "input" and w >= 8 for d, w in ports.values())
+    if (circuit_type == "sequential" and n_add and not (n_cmp or n_sub or specialized)
+            and metrics.seq_cells >= 64 and word_inputs == 2
+            and depths == {4}):
         flags.append("WIDE_SUM_STATE")
     if n_sub and n_cmp:
         flags.append("CMP_PLUS_SUB")

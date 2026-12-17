@@ -2,9 +2,33 @@
 
 输入 Verilog 或 SystemVerilog，工具先用 Yosys 综合基线，再根据电路结构选择 Markdown Skill，让 DeepSeek 生成候选。候选通过功能检查后，程序用同一工艺库比较面积和延迟。两项都不退步且至少一项提升才会入选，否则保留原设计。
 
-[开发集结果](RESULTS.md) · [设计与验证](REPORT.md) · [新题数据](results_holdout.csv) · [开发记录](results_trials.csv) · [Skill 目录](src/rtl_opt_agent/skills)
+[开发集结果](RESULTS.md) · [设计与验证](REPORT.md) · [新旧版对照](results_generalization.csv) · [首次测试](results_holdout.csv) · [开发记录](results_trials.csv) · [Skill 目录](src/rtl_opt_agent/skills)
+
+## 隐藏题模拟与复测
+
+**留出的 F 组有 2/4 道提升，平均面积下降 15.12%，延迟下降 31.07%。** 在同一批输入上，旧版四题都保留原设计。F 组沿用 C、D、E 的四类电路，换了运算。它能检验同类变体，无法代表完全陌生的结构或官方隐藏题。
+
+| 本地样本 | 优化器 | 有提升 | 平均面积降幅 | 平均延迟降幅 | 模型调用 | Token |
+|---|---|---:|---:|---:|---:|---:|
+| C、D、E 首次测试 | 旧版 | 4/12 | 3.51% | 2.31% | 65 | 249,885 |
+| C、D、E 开发后复测 | 新版 | 11/12 | 13.67% | 24.59% | 60 | 161,141 |
+| F 同类新题 | 旧版 | 0/4 | 0.00% | 0.00% | 21 | 74,816 |
+| F 同类新题 | 新版 | 2/4 | 15.12% | 31.07% | 21 | 58,233 |
+
+每题等权，回退计零。C、D、E 的首测结果用于改进程序，第一轮改进后有 8/12 道提升。调整循环变量和流水线使能的指导后，重新跑完全部 12 题得到表内复测成绩。各行独立统计一次完整运行，未跨轮挑选最高分。F 组在新版调整完成后生成，分别用 [旧版 4abb7dd](https://github.com/wanghan-star/EDA_work/commit/4abb7dd) 和新版各跑一次，未据此调整策略。两版使用同一模型和搜索上限，模型生成有波动。
+
+| F 组 | 新版面积降幅 | 新版延迟降幅 | 结果 |
+|---|---:|---:|---|
+| 两个向量的汉明距离 | 23.87% | 81.85% | 分层计数 |
+| 寄存器组模减更新 | 0.00% | 0.00% | 有候选面积降 27.32%，但延迟增 9.82%，回退 |
+| 成对异或后求和 | 36.60% | 42.43% | 提前做成对运算 |
+| 旋转后加常数的流水线 | 0.00% | 0.00% | 候选未通过解析或仿真，修复后仍有输出不符 |
+
+[逐题记录](results_generalization.csv) 包含新版复测的 12 行及 F 组两版各 4 行。复核时逐项比对输入摘要和综合基线，并对所有输出重跑仿真和综合。新版入选的 13 个设计还通过了额外一轮 8,000 步仿真，使用自动激励生成器和随机种子 `0xA413579B`。这些检查无法证明所有输入序列都等价。
 
 ## 新题测试与开发集对照
+
+以下保留旧版首次测试记录和当时的开发集成绩。
 
 **12 道新题中有 4 道提升，平均面积降幅 3.51%，延迟降幅 2.31%。** 其余 8 道保留原设计，按零收益计入平均值。两项降幅的中位数均为 0%。
 
@@ -51,7 +75,7 @@ flowchart LR
     F --> G[选出合格候选或保留基线]
 ```
 
-[分析器](src/rtl_opt_agent/eda/static_analyzer.py)提取运算、寄存器和分支特征。[路由器](src/rtl_opt_agent/skills/router.py)按特征选取适用条件、实现步骤和局部表达式。例如，遇到长译码表会检查常量的公差和所需位宽，再由模型推导采样时刻和完整实现。运行时不按题号查找答案。开发时看过某题并据此调整提示，仍会影响该题的结果。
+[分析器](src/rtl_opt_agent/eda/static_analyzer.py)提取运算、寄存器和分支特征。[路由器](src/rtl_opt_agent/skills/router.py)按特征选取适用条件、实现步骤和局部表达式。例如，遇到长译码表会检查常量的公差和所需位宽，再由模型推导采样时刻和完整实现。新版会沿有效信号检查经过了几次寄存器传递，区分组合计数、优先编码、并行归约、寄存器组和带停顿的流水线。匹配这些结构时，五路搜索先跑三路，再把通过仿真的面积、延迟或失败诊断交给后两路。每路有单独的结构建议，完整候选由 DeepSeek 当场生成。运行时不按题号查找答案。开发时看过某题并据此调整提示，仍会影响该题的结果。
 
 ## 快速开始
 
@@ -86,23 +110,24 @@ python run_opt.py --baseline case/case1/rtl.v --outdir out/case1 --max-iter 1 --
 
 ### 复现新题测试
 
-[生成器](tests/generate_holdout.py)仅生成原始输入。每组包含 4 个时序电路，行数和顶层端口数与作业公布的规模一致。单元测试用 Yosys 检查 12 份输入的端口数，并核对行数。
+[生成器](tests/generate_holdout.py)仅生成原始输入。每组包含 4 个时序电路，行数和顶层端口数与作业公布的规模一致。单元测试用 Yosys 检查 16 份输入的端口数，并核对行数。
 
-| 行数 / 端口 | C 组 | D 组 | E 组 |
-|---|---|---|---|
-| 91 / 7 | 掩码后置位计数 | 最高置位位置编码 | 环形相邻位翻转计数 |
-| 146 / 10 | 寄存器组写入 | 异或更新 | 模加更新 |
-| 155 / 21 | 成对绝对差求和 | 成对最大值求和 | 成对加法求和 |
-| 234 / 8 | 加法和异或流水线 | 旋转和异或流水线 | 反馈移位流水线 |
+| 行数 / 端口 | C 组 | D 组 | E 组 | F 组 |
+|---|---|---|---|---|
+| 91 / 7 | 掩码后置位计数 | 最高置位位置编码 | 环形相邻位翻转计数 | 汉明距离 |
+| 146 / 10 | 寄存器组写入 | 异或更新 | 模加更新 | 模减更新 |
+| 155 / 21 | 成对绝对差求和 | 成对最大值求和 | 成对加法求和 | 成对异或求和 |
+| 234 / 8 | 加法和异或流水线 | 旋转和异或流水线 | 反馈移位流水线 | 旋转和加法流水线 |
 
-下列命令依次运行 C、D、E 组。先确认接口支持指定模型。12 份完成记录共计 65 次模型调用、249,885 token。E 组首次请求被服务拒绝，恢复后以相同配置完成测试。统计不含连通性探测和中断的请求。重新运行可能得到不同结果。
+下列命令运行当前版本的 C、D、E、F 组。先确认接口支持指定模型。复现旧版时保留当前生成器的输入，使用旧版运行入口和独立输出目录。旧版 E 组首次请求被服务拒绝，恢复后以相同配置完成测试。用量仅计各行对应的完整运行。
 
 ```shell
 python tests/generate_holdout.py work/holdout
 python run_opt.py --suite-dir work/holdout/C --workdir work/jobs/C --outdir work/out/C --model deepseek-v4.1-flash-1214 --wide-search --max-iter 1 --max-repairs 1
 python run_opt.py --suite-dir work/holdout/D --workdir work/jobs/D --outdir work/out/D --model deepseek-v4.1-flash-1214 --wide-search --max-iter 1 --max-repairs 1
 python run_opt.py --suite-dir work/holdout/E --workdir work/jobs/E --outdir work/out/E --model deepseek-v4.1-flash-1214 --wide-search --max-iter 1 --max-repairs 1
-python tests/audit_results.py --verify --suite holdoutC work/holdout/C work/out/C --suite holdoutD work/holdout/D work/out/D --suite holdoutE work/holdout/E work/out/E --csv work/checked_holdout.csv
+python run_opt.py --suite-dir work/holdout/F --workdir work/jobs/F --outdir work/out/F --model deepseek-v4.1-flash-1214 --wide-search --max-iter 1 --max-repairs 1
+python tests/audit_results.py --verify --suite retestC work/holdout/C work/out/C --suite retestD work/holdout/D work/out/D --suite retestE work/holdout/E work/out/E --suite transferNew work/holdout/F work/out/F --csv work/checked_holdout.csv
 ```
 
 <details>
@@ -132,7 +157,7 @@ python tests/verify_sequential.py --public-dir out --synthetic-dir out_hidden
 | `report.md`、`metrics.json` | 单题报告与结构化指标，JSON 记录模型用量和代码摘要 |
 | `benchmark_summary.md`、`benchmark_summary.json` | 批量运行的逐题数据及汇总 |
 
-[复核脚本](tests/audit_results.py)要求输入为 `子目录/rtl.v`。它核对输出与本次模型回复或基线的摘要，重跑仿真和综合，并对有提升的组合电路要求 SAT 成功。时序题的自动仿真只覆盖实际施加的激励。[有界 SAT 脚本](tests/verify_sequential.py)另覆盖公开时序题和原有 4 道自建模拟题，不覆盖 C、D、E。
+[复核脚本](tests/audit_results.py)要求输入为 `子目录/rtl.v`。它核对输出与本次模型回复或基线的摘要，重跑仿真和综合，并对有提升的组合电路要求 SAT 成功。时序题的自动仿真只覆盖实际施加的激励。[有界 SAT 脚本](tests/verify_sequential.py)另覆盖公开时序题和原有 4 道自建模拟题，不覆盖 C、D、E、F。
 
 [新题 CSV](results_holdout.csv) 中的 `source` 标明入选分支。`baseline` 表示保留原设计，`unchanged` 表示最终输出与输入一致。候选即使通过仿真，也可能因为面积或延迟退步而被淘汰。
 

@@ -226,15 +226,16 @@ class RTLOptNodes:
         examples = self.skills.examples(chosen, flags)
         if examples:
             focus += "\n局部参考片段，按实际接口适配。先确认前提，再保留运算顺序和位宽。\n" + examples
-        if focus and {"ARITH_TABLE", "TAP_CHAIN"}.intersection(flags):
+        if focus:
             for hint in state.get("static_hints", []):
-                if hint.startswith(("表格观察值", "抽头观察值")):
+                if hint.startswith(("表格观察值", "抽头观察值", "时序观察", "组合观察")):
                     focus += "\n" + hint
         if not focus:
             focus = state.get("design_focus", "")
         return {
             "active_skill_names": names,
             "active_skills_text": rendered,
+            "branch_strategies": self.skills.strategies(chosen, flags),
             "design_focus": focus,
         }
 
@@ -286,7 +287,7 @@ class RTLOptNodes:
     # Node 3A: Parallel Architecture Exploration (Iteration 1)
     # ------------------------------------------------------------------
     def explore_branches(self, state: AgentState) -> Dict[str, Any]:
-        """Generate independent RTL designs and screen them under the same flow."""
+        """Screen candidates under the same flow, sharing first-batch metrics when routed."""
         base_m = state["baseline_metrics"]
         model = self.cfg.llm_model_fast
 
@@ -308,7 +309,9 @@ class RTLOptNodes:
                  "Derive the minimum sufficient internal state and only change the datapath.", 0.48),
             ])
 
-        def _run_branch(tag: str, focus_prompt: str, temp: float) -> Dict[str, Any]:
+        strategies = state.get("branch_strategies", {})
+
+        def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "") -> Dict[str, Any]:
             targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
             sections = [
                 f"## Active Optimization Skills\n{state['active_skills_text']}",
@@ -318,7 +321,14 @@ class RTLOptNodes:
                 f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```",
             ]
             system = SYSTEM_PROMPT
-            if tag == "E_review" and state["circuit_type"] == "sequential" and state["design_focus"]:
+            if tag in strategies:
+                system = ("你是数字电路工程师。保持端口、参数、每拍行为和复位语义。"
+                          "先逐拍推导输入、有效信号、寄存器、输出之间的依赖，再实施指定的一种优化。"
+                          "连续两个不同输入、停顿和恢复必须完全等价。禁止改变延迟。"
+                          "只返回一个完整可综合的 ```verilog 代码块，优先使用紧凑的循环。")
+                sections = [sections[-1], state["design_focus"], feedback,
+                            "本次只探索以下结构，按原文判断适用条件。\n" + strategies[tag]]
+            elif tag == "E_review" and state["circuit_type"] == "sequential" and state["design_focus"]:
                 system = ("你负责检查并实现一份 RTL 设计。读原始实现得到端口、复位、使能优先级、"
                           "各输出保持条件和每拍依赖。根据下方适用的结构重新实现，内部可以重新编码。"
                           "请在心里模拟复位、两个连续不同输入、停顿与恢复，核对每条非阻塞赋值读取的旧值。"
@@ -389,14 +399,29 @@ class RTLOptNodes:
                 "metrics": synth_m,
             }
 
-        self._log(f"Generating {len(branch_specs)} independent RTL candidates...")
+        self._log(f"Generating {len(branch_specs)} RTL candidates...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            futs = [pool.submit(_run_branch, t, fp, tmp) for t, fp, tmp in branch_specs]
+            first = branch_specs[:3] if strategies else branch_specs
+            futs = [pool.submit(_run_branch, *spec) for spec in first]
             results = [f.result() for f in futs]
+            if len(first) < len(branch_specs):
+                notes = [f"基线面积 {base_m.area:.2f}，延迟 {primary_delay(base_m):.2f}。首批实测："]
+                for trial in results:
+                    m, eq = trial["metrics"], trial["equiv"]
+                    if eq.passed and m.ok:
+                        outcome = f"面积 {m.area:.2f}，延迟 {primary_delay(m):.2f}"
+                    else:
+                        outcome = (eq.first_mismatch or eq.error or m.error)[:150]
+                    notes.append(f"{strategies.get(trial['tag'], '常规化简')} → {outcome}")
+                feedback = "\n".join(notes)
+                extra = [pool.submit(_run_branch, *spec, feedback) for spec in branch_specs[3:]]
+                results.extend(f.result() for f in extra)
 
         total_in = sum(r["resp"].prompt_tokens for r in results)
         total_out = sum(r["resp"].completion_tokens for r in results)
-        max_elapsed = max(r["resp"].elapsed_s for r in results)
+        max_elapsed = max(r["resp"].elapsed_s for r in results[:len(first)])
+        if len(first) < len(results):
+            max_elapsed += max(r["resp"].elapsed_s for r in results[len(first):])
 
         for r in results:
             eq_s = "PASS" if r["equiv"].passed else "FAIL"

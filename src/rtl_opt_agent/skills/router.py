@@ -141,6 +141,18 @@ class SkillRegistry:
         return "\n\n".join(matches)
 
     @staticmethod
+    def strategies(skills: Sequence[Skill], flags: Sequence[str]) -> Dict[str, str]:
+        """Keep mutually exclusive architecture suggestions in separate prompts."""
+        routes = {}
+        for skill in skills:
+            for guard, tag, text in re.findall(
+                r"^<!-- strategy ([A-Z0-9_|]+) (\w+) --> (.+)$", skill.body, re.M
+            ):
+                if set(guard.split("|")).intersection(flags):
+                    routes.setdefault(tag, text)
+        return routes
+
+    @staticmethod
     def design_focus(skills: Sequence[Skill], flags: Sequence[str]) -> str:
         """Extract applicable design exercises using structure alone."""
         focus = []
@@ -159,7 +171,7 @@ class SkillRegistry:
             lines = []
             body = re.sub(r"<!-- snippet .*?<!-- end -->", "", sk.body, flags=re.S)
             for line in body.strip().splitlines():
-                if line.startswith("<!-- focus "):
+                if line.startswith(("<!-- focus ", "<!-- strategy ")):
                     continue
                 # Optional Markdown paragraph guard, with alternative feature flags.
                 guard = re.match(r"^<!-- when ([A-Z0-9_|]+) -->\s*(.*)$", line)
