@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from run_opt import _resolve_preset_tb
 from generate_scaled import designs, SIZES
+from generate_holdout import designs as holdout_designs
 from rtl_opt_agent.config import load_config
 from rtl_opt_agent.eda.equiv_checker import EquivChecker, _gen_smart_auto_tb
 from rtl_opt_agent.eda.static_analyzer import _table_pattern, _window_pattern, analyze_rtl_profile
@@ -36,6 +37,22 @@ class PortfolioTests(unittest.TestCase):
         path.write_text("module helper; endmodule module wrapper; helper u(); endmodule")
         self.assertEqual(detect_top_module(str(path)), "wrapper")
         self.assertFalse(_resolve_preset_tb(str(path), "case1"))
+
+    def test_holdout_sizes_and_distinct_sources(self):
+        sources = set()
+        for group in "CDE":
+            suite = list(holdout_designs(group))
+            self.assertEqual(len(suite), len(SIZES))
+            for (name, rtl, _), expected in zip(suite, SIZES):
+                with self.subTest(group=group, name=name):
+                    self.assertNotIn(rtl, sources)
+                    sources.add(rtl)
+                    path = self.root / f"{group}_{name}.v"
+                    path.write_text(rtl)
+                    top = detect_top_module(str(path))
+                    ports = self.runner.extract_ports(str(path), top)
+                    self.assertEqual((len(rtl.splitlines()), len(ports)), expected)
+                    self.assertIn("posedge clk", rtl)
 
     def test_published_dimensions_and_routing(self):
         for second in (False, True):
