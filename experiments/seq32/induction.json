@@ -1,0 +1,112 @@
+[
+  {
+    "v": "v0",
+    "name": "macdigits",
+    "tag": "E_review",
+    "gain": 0.21385073499008392,
+    "original": "4ab9d3cabdbb49fcdbc8bd6d1a1eb8fbb0897a857313f659489c4aff916cd68d",
+    "candidate": "49dd28254db33e1220f5b1b62c85cf6cda4c9b5ce859182e6196be67bbadc53a",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "name": "macdigits",
+    "tag": "D_structure",
+    "gain": 0.22951762379971946,
+    "original": "4ab9d3cabdbb49fcdbc8bd6d1a1eb8fbb0897a857313f659489c4aff916cd68d",
+    "candidate": "138e2fd19862b6b6541348a71b5a5dcca9c3d91e925670b1fdad71d363e77cb7",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "name": "sortpipe",
+    "tag": "iter2_r0",
+    "gain": 0.11151122740841021,
+    "original": "476356f7b511fd19655963dd1f05a8bc9bea3afbd72c2ddf24d03b839edf32c4",
+    "candidate": "4c148b6f4957b508fef82096f8f37abda77bbbf7610a13eac341f779eb3d4cd1",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v0",
+    "name": "extrema",
+    "tag": "D_structure",
+    "gain": 0.2928411692755946,
+    "original": "fbe3d42ec552ecbc794b560eeb0ff5c154ccf386eb8b321dc7a88f136dde999e",
+    "candidate": "460ffbb4e652dfcbb43e80c5f871650e9cec5e4a7a2eced2b96ed7954bb66776",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "name": "extrema",
+    "tag": "D_structure",
+    "gain": 0.3923473148777199,
+    "original": "fbe3d42ec552ecbc794b560eeb0ff5c154ccf386eb8b321dc7a88f136dde999e",
+    "candidate": "875046a7437989a0373d31981fb9a44ea2731e9f2fe3044c95671588a3ed022e",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v0",
+    "name": "matchtable",
+    "tag": "C_sta",
+    "gain": 0.07344607965813335,
+    "original": "5a955db63c3ab3a8e96ddc6c84b71abdd9094e00a4baa830e5e7d4c18731727b",
+    "candidate": "81b42a5e9185372e2c17936251371f1f4fc193c6a0baed33f02781bebca8bff0",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v0",
+    "name": "regalu",
+    "tag": "iter2_r0",
+    "gain": 0.012315247903141646,
+    "original": "adae1a9ae708dd4c78f8beedcb0e668a560939eb62218a61037d09ba9b2c45b6",
+    "candidate": "4c7e1af6edde9078aac4e991c392f2db26dfa49c5be3fff710502e2e30ce84e6",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v0",
+    "name": "sequencer",
+    "tag": "iter2_r0",
+    "gain": 0.11908889294333008,
+    "original": "9d964ca75b8b82f775c1db99b8291dbd75fdd5b8de151fa785610745883d009d",
+    "candidate": "059e698b0aa1f1a4f56a4869158aa066794f1240c9e110a112a5b43880a73dd2",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "name": "sequencer",
+    "tag": "D_structure",
+    "gain": 0.1811494034349635,
+    "original": "9d964ca75b8b82f775c1db99b8291dbd75fdd5b8de151fa785610745883d009d",
+    "candidate": "ad557edbbd063147c3c31178d00fbc8e2280da73700b8b787128935499649cbc",
+    "base": true,
+    "step": false
+  },
+  {
+    "v": "v0",
+    "name": "ticketqueue",
+    "tag": "A_safe",
+    "gain": 0.2288350458555698,
+    "original": "772348357bced9d16fa9aad46892899f42b251cfb1f9a86e2c5e5c35619616db",
+    "candidate": "e48731a173236881cd48c066ff66ead87ff2952a9a0eaa99d83c624b71271345",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "name": "ticketqueue",
+    "tag": "D_structure",
+    "gain": 0.17358023019651836,
+    "original": "772348357bced9d16fa9aad46892899f42b251cfb1f9a86e2c5e5c35619616db",
+    "candidate": "184e5c27dfb17def41ca8cb47f66fb506877e03f4c05227932010261f137e057",
+    "base": true,
+    "step": true
+  }
+]

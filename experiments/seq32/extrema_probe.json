@@ -1,0 +1,20 @@
+[
+  {
+    "v": "v0",
+    "tag": "D_structure",
+    "gain": 0.2928411692755946,
+    "original": "fbe3d42ec552ecbc794b560eeb0ff5c154ccf386eb8b321dc7a88f136dde999e",
+    "candidate": "460ffbb4e652dfcbb43e80c5f871650e9cec5e4a7a2eced2b96ed7954bb66776",
+    "base": true,
+    "step": true
+  },
+  {
+    "v": "v2",
+    "tag": "D_structure",
+    "gain": 0.3923473148777199,
+    "original": "fbe3d42ec552ecbc794b560eeb0ff5c154ccf386eb8b321dc7a88f136dde999e",
+    "candidate": "875046a7437989a0373d31981fb9a44ea2731e9f2fe3044c95671588a3ed022e",
+    "base": true,
+    "step": true
+  }
+]

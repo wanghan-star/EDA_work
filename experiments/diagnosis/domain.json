@@ -1,0 +1,23 @@
+[
+  {
+    "top": "serialadd",
+    "candidate": "7db063f4aeef8762439d547fe50b73a536a2f7657fcf2e601e0604d8f4596970",
+    "name": "teacher",
+    "transactions": 65536,
+    "pass": true
+  },
+  {
+    "top": "serialadd",
+    "candidate": "677a390a3e2ca9bf122070a1b586594666266740973645aef46f62feac618e48",
+    "name": "model",
+    "transactions": 65536,
+    "pass": true
+  },
+  {
+    "top": "binconvert",
+    "candidate": "73bb3905a9ecaaa502e216eb15dd8afa9bc0d29569abcbc86ec8a96cfa986a0f",
+    "name": "transfer",
+    "transactions": 65536,
+    "pass": true
+  }
+]

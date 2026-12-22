@@ -1,0 +1,16 @@
+﻿suite,tag,attempts,unchanged,winner,tokens
+public,A_safe,48,0,2,133796
+public,B_area,48,0,23,101564
+public,C_sta,48,0,9,103435
+public,D_structure,48,0,1,177601
+public,E_review,48,0,6,130139
+previous,A_safe,144,0,22,304192
+previous,B_area,144,96,3,200863
+previous,C_sta,144,66,6,211212
+previous,D_structure,144,0,25,412891
+previous,E_review,144,43,13,250938
+blind,A_safe,72,0,9,156814
+blind,B_area,72,53,0,99057
+blind,C_sta,72,40,3,110565
+blind,D_structure,72,0,6,234902
+blind,E_review,72,20,5,161896

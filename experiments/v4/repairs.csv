@@ -1,0 +1,50 @@
+﻿case,stage,tag,source,witness,tokens,duplicate_of,verified_edit,eligible,selected,gain_pct,reason
+case3,v4,iter2_r0,E_review,True,4311,,True,True,True,5.970508,
+case3,v4_pair,iter2_r0,,,4264,,True,True,True,5.970508,
+aligner,v4,iter2_r0,D_structure,True,3214,,False,False,False,0,"symbol: MISMATCH at t=245ps | gold=(245, '11111111') vs opt=(245, '111110000000') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {clk=1, consume=1, incoming=1, push=1, rst=0"
+aligner,v4,iter2_r1,iter2_r0,True,2938,iter2_r0,False,False,False,0,"symbol: MISMATCH at t=245ps | gold=(245, '11111111') vs opt=(245, '111110000000') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {clk=1, consume=1, incoming=1, push=1, rst=0"
+aligner,v4_pair,iter2_r0,,,3179,,False,False,False,0,"symbol: MISMATCH at t=245ps | gold=(245, '11111111') vs opt=(245, '111110000000') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {clk=1, consume=1, incoming=1, push=1, rst=0"
+aligner,v4_pair,iter2_r1,,,2900,iter2_r0,False,False,False,0,"symbol: MISMATCH at t=245ps | gold=(245, '11111111') vs opt=(245, '111110000000') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {clk=1, consume=1, incoming=1, push=1, rst=0"
+elastic,v4,iter2_r1,iter2_r0,True,2827,iter2_r0,False,False,False,0,"y: MISMATCH at t=1975ps | gold=(1975, '1111111000001110') vs opt=(2005, '0') (prev: gold=(1955, '100000110110100'), opt=(1955, '100000110110100')) | inputs@1975ps: {clk=1, flush=0,"
+elastic,v4_pair,iter2_r1,,,2813,iter2_r0,False,False,False,0,"y: MISMATCH at t=1975ps | gold=(1975, '1111111000001110') vs opt=(2005, '0') (prev: gold=(1955, '100000110110100'), opt=(1955, '100000110110100')) | inputs@1975ps: {clk=1, flush=0,"
+funnel,v4,iter2_r0,B_area,True,2497,B_area,False,False,False,0,"y: MISMATCH at t=105ps | gold=(255, '0') vs opt=(105, '0') (prev: gold=(65, '11111111'), opt=(65, '11111111')) | inputs@105ps: {bytes=100, clk=1, frame=100, load=0, ready=1, rst=0}"
+funnel,v4,iter2_r1,B_area,True,2386,B_area,False,False,False,0,"y: MISMATCH at t=105ps | gold=(255, '0') vs opt=(105, '0') (prev: gold=(65, '11111111'), opt=(65, '11111111')) | inputs@105ps: {bytes=100, clk=1, frame=100, load=0, ready=1, rst=0}"
+funnel,v4_pair,iter2_r0,,,2460,,True,False,False,0,
+history,v4,iter2_r0,D_structure,True,4019,,False,False,False,0,"hit: MISMATCH at t=245ps | gold=(265, '1') vs opt=(245, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {age=10, clk=1, peek=1, push=1, rst=0, word_in=1000000}"
+history,v4,iter2_r1,iter2_r0,True,3724,iter2_r0,False,False,False,0,"hit: MISMATCH at t=245ps | gold=(265, '1') vs opt=(245, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {age=10, clk=1, peek=1, push=1, rst=0, word_in=1000000}"
+history,v4_pair,iter2_r0,,,3970,,False,False,False,0,"hit: MISMATCH at t=245ps | gold=(265, '1') vs opt=(245, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {age=10, clk=1, peek=1, push=1, rst=0, word_in=1000000}"
+history,v4_pair,iter2_r1,,,3675,iter2_r0,False,False,False,0,"hit: MISMATCH at t=245ps | gold=(265, '1') vs opt=(245, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@245ps: {age=10, clk=1, peek=1, push=1, rst=0, word_in=1000000}"
+detect,v4,iter2_r0,D_structure,True,2583,D_structure,False,False,False,0,"count: MISMATCH at t=5405ps | gold=None vs opt=(5405, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@5405ps: {clear=0, clk=1, din=1, enable=1, rst=0}"
+detect,v4,iter2_r1,D_structure,True,2571,,True,True,True,0.014734,
+detect,v4_pair,iter2_r0,,,2423,,False,False,False,0,"count: MISMATCH at t=5405ps | gold=None vs opt=(5405, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@5405ps: {clear=0, clk=1, din=1, enable=1, rst=0}"
+detect,v4_pair,iter2_r1,,,2112,iter2_r0,False,False,False,0,"count: MISMATCH at t=5405ps | gold=None vs opt=(5405, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@5405ps: {clear=0, clk=1, din=1, enable=1, rst=0}"
+watchdog,v4,iter2_r1,iter2_r0,True,2718,iter2_r0,False,False,False,0,"warning: MISMATCH at t=325ps | gold=None vs opt=(325, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@325ps: {ack=1, arm=1, clk=1, kick=1, limit=1, pause=1, rst=0}"
+watchdog,v4_pair,iter2_r1,,,2660,iter2_r0,False,False,False,0,"warning: MISMATCH at t=325ps | gold=None vs opt=(325, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@325ps: {ack=1, arm=1, clk=1, kick=1, limit=1, pause=1, rst=0}"
+runs,v4,iter2_r0,C_sta,True,6921,,False,False,False,0,"Optimized RTL failed Yosys parsing/elaboration:
+Yosys port extraction failed for runs: work/v4/layout/runs/cand_iter2_r0.v:178: ERROR: syntax error, unex"
+runs,v4,iter2_r1,iter2_r0,False,7178,,False,False,False,0,"Optimized RTL failed Yosys parsing/elaboration:
+Yosys port extraction failed for runs: work/v4/layout/runs/cand_iter2_r1.v:53: ERROR: syntax error, unexp"
+runs,v4_pair,iter2_r0,,,3659,,False,False,False,0,"longest: MISMATCH at t=30ps | gold=(30, '10100') vs opt=(30, 'x') (prev: gold=(10, '0'), opt=(10, '0')) | inputs@30ps: {bits=11111111111111111111}"
+runs,v4_pair,iter2_r1,,,3427,iter2_r0,False,False,False,0,"longest: MISMATCH at t=30ps | gold=(30, '10100') vs opt=(30, 'x') (prev: gold=(10, '0'), opt=(10, '0')) | inputs@30ps: {bits=11111111111111111111}"
+quant,v4,iter2_r0,C_sta,True,4137,,True,False,False,0,
+quant,v4_pair,iter2_r0,,,4239,,True,False,False,0,
+lookup,v4,iter2_r1,iter2_r0,True,3852,,False,False,False,0,"data: MISMATCH at t=285ps | gold=(845, '1001011011') vs opt=(285, '1000000000') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@285ps: {clk=1, insert=1, invalidate=1, key=1000000, p"
+lookup,v4_pair,iter2_r1,,,3712,iter2_r0,False,False,False,0,"data: MISMATCH at t=845ps | gold=(845, '1001011011') vs opt=(4495, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@845ps: {clk=1, insert=1, invalidate=0, key=101100, probe=1, q"
+roundrobin,v4,iter2_r0,D_structure,True,4558,D_structure,False,False,False,0,"grant: MISMATCH at t=55ps | gold=(55, '10') vs opt=(55, '1000') (prev: gold=(50, '1'), opt=(50, '1')) | inputs@55ps: {accept=1, clk=1, request=11111, rst=0}"
+roundrobin,v4,iter2_r1,D_structure,True,4019,D_structure,False,False,False,0,"grant: MISMATCH at t=55ps | gold=(55, '10') vs opt=(55, '1000') (prev: gold=(50, '1'), opt=(50, '1')) | inputs@55ps: {accept=1, clk=1, request=11111, rst=0}"
+roundrobin,v4_pair,iter2_r0,,,4517,D_structure,False,False,False,0,"grant: MISMATCH at t=55ps | gold=(55, '10') vs opt=(55, '1000') (prev: gold=(50, '1'), opt=(50, '1')) | inputs@55ps: {accept=1, clk=1, request=11111, rst=0}"
+roundrobin,v4_pair,iter2_r1,,,3978,D_structure,False,False,False,0,"grant: MISMATCH at t=55ps | gold=(55, '10') vs opt=(55, '1000') (prev: gold=(50, '1'), opt=(50, '1')) | inputs@55ps: {accept=1, clk=1, request=11111, rst=0}"
+envelope,v4,iter2_r0,C_sta,True,2711,C_sta,False,False,False,0,"peak: MISMATCH at t=1045ps | gold=(1045, '101110001') vs opt=(1065, '1110101100') (prev: gold=(1035, '11101010111'), opt=(1035, '11101010111')) | inputs@1045ps: {clk=1, decay=0, rs"
+envelope,v4,iter2_r1,C_sta,True,2416,C_sta,False,False,False,0,"peak: MISMATCH at t=1045ps | gold=(1045, '101110001') vs opt=(1065, '1110101100') (prev: gold=(1035, '11101010111'), opt=(1035, '11101010111')) | inputs@1045ps: {clk=1, decay=0, rs"
+envelope,v4_pair,iter2_r0,,,2709,C_sta,False,False,False,0,"peak: MISMATCH at t=1045ps | gold=(1045, '101110001') vs opt=(1065, '1110101100') (prev: gold=(1035, '11101010111'), opt=(1035, '11101010111')) | inputs@1045ps: {clk=1, decay=0, rs"
+envelope,v4_pair,iter2_r1,,,2414,C_sta,False,False,False,0,"peak: MISMATCH at t=1045ps | gold=(1045, '101110001') vs opt=(1065, '1110101100') (prev: gold=(1035, '11101010111'), opt=(1035, '11101010111')) | inputs@1045ps: {clk=1, decay=0, rs"
+phase,v4,iter2_r0,D_structure,True,3239,,False,False,False,0,"triangle: MISMATCH at t=825ps | gold=(825, '10011011') vs opt=(825, '10011100') (prev: gold=(815, '10000100'), opt=(815, '10000100')) | inputs@825ps: {clk=1, offset=111101010001111"
+phase,v4,iter2_r1,iter2_r0,True,3066,iter2_r0,False,False,False,0,"triangle: MISMATCH at t=825ps | gold=(825, '10011011') vs opt=(825, '10011100') (prev: gold=(815, '10000100'), opt=(815, '10000100')) | inputs@825ps: {clk=1, offset=111101010001111"
+phase,v4_pair,iter2_r0,,,3218,,False,False,False,0,"triangle: MISMATCH at t=825ps | gold=(825, '10011011') vs opt=(825, '10011100') (prev: gold=(815, '10000100'), opt=(815, '10000100')) | inputs@825ps: {clk=1, offset=111101010001111"
+phase,v4_pair,iter2_r1,,,3047,iter2_r0,False,False,False,0,"triangle: MISMATCH at t=825ps | gold=(825, '10011011') vs opt=(825, '10011100') (prev: gold=(815, '10000100'), opt=(815, '10000100')) | inputs@825ps: {clk=1, offset=111101010001111"
+median,v3,iter1_r1,,,2668,,False,False,False,0,"mid: MISMATCH at t=60ps | gold=(60, '10110111') vs opt=(60, '1011000') (prev: gold=(50, '10101010'), opt=(50, '10101010')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=111"
+median,v3,iter2_r0,,,3013,,False,False,False,0,"mid: MISMATCH at t=60ps | gold=(60, '10110111') vs opt=(60, '101000010') (prev: gold=(50, '10101010'), opt=(50, '10101010')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=1"
+median,v3,iter2_r1,,,2833,iter2_r0,False,False,False,0,"mid: MISMATCH at t=60ps | gold=(60, '10110111') vs opt=(60, '101000010') (prev: gold=(50, '10101010'), opt=(50, '10101010')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=1"
+median,v4_repro,iter1_r1,E_review,True,2535,,False,False,False,0,"spread: MISMATCH at t=60ps | gold=(60, '100001101') vs opt=(60, '100000111') (prev: gold=(10, '0'), opt=(10, '0')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=111011, e=1"
+median,v4_repro,iter2_r0,B_area,True,3034,B_area,False,False,False,0,"mid: MISMATCH at t=60ps | gold=(60, '10110111') vs opt=(60, '101000010') (prev: gold=(50, '10101010'), opt=(50, '10101010')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=1"
+median,v4_repro,iter2_r1,B_area,True,2864,B_area,False,False,False,0,"mid: MISMATCH at t=60ps | gold=(60, '10110111') vs opt=(60, '101000010') (prev: gold=(50, '10101010'), opt=(50, '10101010')) | inputs@60ps: {a=10110111, b=101000010, c=1011000, d=1"

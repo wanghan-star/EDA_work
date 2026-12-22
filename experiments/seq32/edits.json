@@ -1,0 +1,166 @@
+{
+  "v0": {
+    "case1": {
+      "sha256": "bc2ef6e663f08bdaecbbc27ee3f64ebca2a4cedcf174e2a43fd5462ee9863dcd",
+      "note": "展平移位器，调整三级选择顺序"
+    },
+    "case2": {
+      "sha256": "88654020af268c9a754faf429e38cccd52fac45c1a795b453dc5b1e5314b0544",
+      "note": "拆分舍入末位和进位"
+    },
+    "case3": {
+      "sha256": "0ac996044db7a4ba6e214d6b939d3e94abf57239a9521d026c00c356b64a1ace",
+      "note": "共享幅值加减数据通路，分算进借位"
+    },
+    "case4": {
+      "sha256": "4d8983a09663c19f5e0b39ec7fb4845426fc1a4c0f1a4a227976078ed0e7d2c3",
+      "note": "分段传播借位，展开试减和商位选择"
+    },
+    "case5": {
+      "sha256": "7b0e527ebf3dee87aba79b704c410e666a40762f179d258bab63a496b8deeb8d",
+      "note": "分开低位累加和高位进位，改写阶段控制"
+    },
+    "case6": {
+      "sha256": "c0b28b61ef3abdf1ba63288cab6ad7cae6316ad1c8f01e4316a65266520c7539",
+      "note": "温度计码记录栈占用，简化边界寻址"
+    },
+    "case7": {
+      "sha256": "4195a97e8a5e3420bb857ab54977f82d9d9e6b26806e71272f1eff51c3c7e643",
+      "note": "按八位分组进位，重排流水状态"
+    },
+    "case8": {
+      "sha256": "f0f075b53f7748c277a8f83d575d3ee24af43f4308e9ddebc536ea98b55affb6",
+      "note": "分段比较和更新余数，改写除数处理"
+    },
+    "bitdeposit": {
+      "sha256": "b76fda4f2732d107f6621a43a6bb55cec59bf6bac8140b6757a9f636ea40b40c",
+      "note": "十二位优先选择改为三组局部独热编码"
+    },
+    "buslock": {
+      "sha256": "65d0b9ddc807934090adb96218fd9a15f860717c1940a7e724b65074c09a8220",
+      "note": "并行生成独热仲裁请求和忙标志"
+    },
+    "digitmeter": {
+      "sha256": "64ca5a15ba046a99307fe403305be5810c341266effc16b9b9cf970d77ea7854",
+      "note": "共享十进制进位和回绕判断"
+    },
+    "tapdelay": {
+      "sha256": "ae9399c8d2e3ff4f8b3c8fe76d4d0038745b27a1ab326b80c1e593d0968d4276",
+      "note": "移位数组加索引读出"
+    },
+    "boxcar": {
+      "sha256": "3762f533a50169b61a38d67eee933e50cec813ba95c1eb24243e96cb97562d94",
+      "note": "由移位样本组合求和，去掉八组中间寄存器"
+    },
+    "creditpool": {
+      "sha256": "4703f5ff8df029ad37ca3445d631be834ef28321471118d93aad0c1707cc3b30",
+      "note": "各路显式扩位求和，再限幅和扣减"
+    },
+    "crossbar": {
+      "sha256": "2c38a69c9a0101f9814e8d0626d4a8814b564b129bd39ee08c8b5ea139873b4f",
+      "note": "四路输出共用输入数组并按索引选通"
+    },
+    "samplehold": {
+      "sha256": "e958f7df5e1bb9e44670dc7a8cfb9b36133365ec6e763e38edcffebc1dab1b94",
+      "note": "按数组组织峰值和采样，先算下一状态"
+    },
+    "watchbank": {
+      "sha256": "0768d67470f298b41e3858b6b68190634092a3d62562225eba5cb0a30f1b90bf",
+      "note": "逐路生成减一结果，集中存放超时位"
+    },
+    "dotpacket": {
+      "sha256": "26cc5be74c058e3c4f61bde7118530d4309fba06607369a347bfe927ee5f3956",
+      "note": "复用带条件取反和进位的加减器"
+    },
+    "histogram": {
+      "sha256": "1b173f6c050f0fec5daedce5230df4a7e3c37ac86877b50f1475b1ceafcffe49",
+      "note": "索引桶数组，合并读清与计数更新"
+    },
+    "sequencer": {
+      "sha256": "059e698b0aa1f1a4f56a4869158aa066794f1240c9e110a112a5b43880a73dd2",
+      "note": "按阶段译码移位和等待，共用分段进位选择加减器"
+    }
+  },
+  "v2": {
+    "case1": {
+      "sha256": "e517098eedde82e464d91b5def161bd9ca860e53e3f0900915cd48bcb982773b",
+      "note": "展平多路器，直接零填充右移"
+    },
+    "case2": {
+      "sha256": "d38d925654d840e0113240b3e2532c971a016a8d237b8bb572b6ad4f1ef1683e",
+      "note": "拆分舍入末位和进位"
+    },
+    "case3": {
+      "sha256": "fbbcd0316c0c06373302fb4c9a06f477f5f1b421b62df651f489f8e3549f1d52",
+      "note": "共享幅值异或位，分段处理进借位"
+    },
+    "case4": {
+      "sha256": "f88439fd302ef72791c878f602aa6e3e8d579398da8efaeee2c0ca042ff1a056",
+      "note": "分段传播借位，展开试减和商位选择"
+    },
+    "case5": {
+      "sha256": "d0cb64f5fb4eeaca0615a4d3113b3c0404b222a9a4abae670a5327f48153dd34",
+      "note": "拆分高低累加位并简化阶段控制"
+    },
+    "case6": {
+      "sha256": "2d8619e52fbfa239c191e5df251df190f9b00cc479080012985934a5140049b4",
+      "note": "温度计码表示栈占用，独热选择边界"
+    },
+    "case7": {
+      "sha256": "4195a97e8a5e3420bb857ab54977f82d9d9e6b26806e71272f1eff51c3c7e643",
+      "note": "按八位分组进位，重排流水状态"
+    },
+    "case8": {
+      "sha256": "11c14be63ae05ed31732bbde608504ce1dd23cd18c3af4ab9934c675be6e286a",
+      "note": "分段处理试减，保存除数和符号"
+    },
+    "digitmeter": {
+      "sha256": "cdec1391fd94a1759d90aa003035fe22a89d0f0b38edb77283bec91ee20bf97c",
+      "note": "并行检测各位是否为九，共享进位链"
+    },
+    "tapdelay": {
+      "sha256": "666da79dfd083622e83476630c02262a146a060e0e9a3d2e3b86d3989ae40823",
+      "note": "循环移位数组加索引读出"
+    },
+    "boxcar": {
+      "sha256": "7fc00e2c06f4acffccef57a1b355aac1371a31ec474b08e50e15a053e20eb074",
+      "note": "单个十二位和寄存器替代八组部分和，保留门限锁存"
+    },
+    "streamfifo": {
+      "sha256": "8df2cbf2e7a511351002cd3bcbc2fe7684eab16d5feca8e19d7421c78e9bd8c4",
+      "note": "改数组寻址，去掉不可见的存储复位，保留输出寄存器"
+    },
+    "creditpool": {
+      "sha256": "bf5171db062670dae100ccfbfe0e616409cf660c0c2dc25c6cb5c41961ddc471",
+      "note": "按通道合并限幅、扣减和清零"
+    },
+    "crossbar": {
+      "sha256": "503270b00175137944972c66dccfe5130333d78fb65d4dfdbc197662be99d283",
+      "note": "重排各路选择分支和默认值"
+    },
+    "rankpick": {
+      "sha256": "f966609b4a71d7de6bc23c52a62dfd2cce3d68e5b9e7abac01fe132b49575e20",
+      "note": "三级比较树选择得分和索引，再生成独热结果"
+    },
+    "samplehold": {
+      "sha256": "a035f5ac2e4ddfb767f798aaf3d0c5a40c23e8755fa6657f0e49045ab5735370",
+      "note": "分离衰减量和比较基准，简化峰值选择"
+    },
+    "timeslice": {
+      "sha256": "00f6969b21e35e3ecf7384255f5c5208d0be44dc4dafd1ddc47b90a96a47ff6a",
+      "note": "共享时隙译码和剩余配额更新"
+    },
+    "dotpacket": {
+      "sha256": "3599b04bb501a26dc029b3cb54716431835c958a8c579935bffa328855f3d2c8",
+      "note": "按索引选择移位，条件取反与进位共用累加器"
+    },
+    "extrema": {
+      "sha256": "875046a7437989a0373d31981fb9a44ea2731e9f2fe3044c95671588a3ed022e",
+      "note": "四层平衡极值树，按扩位差的借位选通"
+    },
+    "histogram": {
+      "sha256": "4a8ded48d8f437eab07db4b7376a484eadc9ff252730784f30e29bcd29360db1",
+      "note": "用循环更新各桶，合并读清和同拍计数"
+    }
+  }
+}

@@ -1,0 +1,634 @@
+[
+  {
+    "case": "prioritylog",
+    "sha": "338287eed12f63da2563e490be9417c8eb1ab00834c2aba7fe0297af83397ecf",
+    "base": {
+      "area": 270.256,
+      "delay_ps": 479.14
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc",
+    "primary": {
+      "area": 247.912,
+      "delay_ps": 620.03,
+      "path": "STA=620.0ps (8 stages) | Slowest: hop1:AOI222_X1(+147ps,fo=6), hop3:NOR4_X1(+141ps,fo=4), hop5:NOR3_X1(+97ps,fo=4)"
+    },
+    "area_gain": 0.08267716535433056,
+    "delay_gain": -0.29404766873982546,
+    "score": -0.05859464743097795,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 0
+  },
+  {
+    "case": "prioritylog",
+    "sha": "660bc3a2f7d5f1e806eca93b9a1d7380d8205022bec908f17f489c415e286324",
+    "base": {
+      "area": 270.256,
+      "delay_ps": 479.14
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc",
+    "primary": {
+      "area": 245.252,
+      "delay_ps": 615.12,
+      "path": "STA=615.1ps (8 stages) | Slowest: hop3:NOR4_X1(+155ps,fo=6), hop1:AOI222_X1(+140ps,fo=5), hop5:NOR4_X1(+123ps,fo=3)"
+    },
+    "area_gain": 0.09251968503936991,
+    "delay_gain": -0.2838001419209417,
+    "score": -0.04860025007074695,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 1
+  },
+  {
+    "case": "prioritylog",
+    "sha": "642ebd0e790f83e59930365e09ca7d83571f716c2f5d4efe4bb86dcafa652c04",
+    "base": {
+      "area": 270.256,
+      "delay_ps": 479.14
+    },
+    "verified": true,
+    "gain": 0.02242223209792872,
+    "input": "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc",
+    "primary": {
+      "area": 242.326,
+      "delay_ps": 533.02,
+      "path": "STA=533.0ps (7 stages) | Slowest: hop4:NOR4_X1(+156ps,fo=5), hop1:AOI222_X1(+116ps,fo=4), hop2:AND4_X1(+76ps,fo=3)"
+    },
+    "area_gain": 0.10334645669291331,
+    "delay_gain": -0.11245147556037893,
+    "score": 0.02242223209792872,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 2
+  },
+  {
+    "case": "serialadd",
+    "sha": "21ed8c2c817f939ed92237c865b957dbc41840661bd78dc6125bd171386ec293",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "err": "[Seed2 Stress Test] total: MISMATCH at t=18665ps | gold=None vs opt=(18665, '1') (prev: gold=(16695, '0'), opt=(16695, '0')) | inputs@18665ps: {a=11111111, advance=1, b=11111111, clk=1, load=0, rst=0}",
+    "status": "invalid",
+    "variant": 0
+  },
+  {
+    "case": "serialadd",
+    "sha": "6e04d4f70a31de63b8f1c1d7aeb11a522737520c6880f11737967d0a703d022e",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "err": "[Seed2 Stress Test] total: MISMATCH at t=18665ps | gold=None vs opt=(18665, '1') (prev: gold=(16695, '0'), opt=(16695, '0')) | inputs@18665ps: {a=11111111, advance=1, b=11111111, clk=1, load=0, rst=0}",
+    "status": "invalid",
+    "variant": 1
+  },
+  {
+    "case": "serialadd",
+    "sha": "6942155de106034b12b3b9920d941d2a95283fe563a5d2ce98ae090095eb78a5",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "err": "[Seed2 Stress Test] total: MISMATCH at t=18675ps | gold=None vs opt=(18675, '10') (prev: gold=(16695, '0'), opt=(16695, '0')) | inputs@18675ps: {a=11111111, advance=1, b=11111111, clk=1, load=0, rst=0}",
+    "status": "invalid",
+    "variant": 2
+  },
+  {
+    "case": "stepclock",
+    "sha": "cf82e25521c7abd0a5fda9c9746511e9957ea6430f088f99058854e20142242e",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 372.134,
+      "delay_ps": 663.51,
+      "path": "STA=663.5ps (6 stages) | Slowest: hop2:NOR4_X1(+318ps,fo=15), hop1:OR4_X1(+112ps,fo=1), hop3:AOI21_X1(+97ps,fo=12)"
+    },
+    "area_gain": -0.09984276729559771,
+    "delay_gain": -0.5220562934416075,
+    "score": -0.2581728396003514,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "area",
+    "variant": 0
+  },
+  {
+    "case": "stepclock",
+    "sha": "f131811c9e8de4be35dcf0828572477d8d850ddae045fd35e99d8a0164479528",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 381.444,
+      "delay_ps": 468.17,
+      "path": "STA=468.2ps (13 stages) | Slowest: hop11:XOR2_X1(+57ps,fo=1), hop1:AOI21_X1(+48ps,fo=2), hop3:AOI21_X1(+47ps,fo=2)"
+    },
+    "area_gain": -0.12735849056603787,
+    "delay_gain": -0.07395682793108982,
+    "score": -0.10733286707793235,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "area",
+    "variant": 1
+  },
+  {
+    "case": "stepclock",
+    "sha": "8dff9f23cfe3266f8ff95dcdc087ea09265553732f39b668df2750fdab801086",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 369.74,
+      "delay_ps": 738.21,
+      "path": "STA=738.2ps (8 stages) | Slowest: hop2:NOR4_X1(+380ps,fo=18), hop1:OR4_X1(+112ps,fo=1), hop4:NOR2_X1(+100ps,fo=8)"
+    },
+    "area_gain": -0.09276729559748431,
+    "delay_gain": -0.6934140802422408,
+    "score": -0.318009839839268,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "area",
+    "variant": 2
+  },
+  {
+    "case": "stepclock",
+    "sha": "6fab737339ddd408f6e9098e435725ea5fdc2fe08da7f6acfe407633ac178376",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 381.976,
+      "delay_ps": 468.17,
+      "path": "STA=468.2ps (13 stages) | Slowest: hop11:XOR2_X1(+57ps,fo=1), hop1:AOI21_X1(+48ps,fo=2), hop3:AOI21_X1(+47ps,fo=2)"
+    },
+    "area_gain": -0.12893081761006298,
+    "delay_gain": -0.07395682793108982,
+    "score": -0.10831557148044804,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "area",
+    "variant": 3
+  },
+  {
+    "case": "peakage",
+    "sha": "80e19abee07fc163c5dceb73b54b43e7b43a2e745933b7bc3f79e433a206ffd9",
+    "base": {
+      "area": 235.676,
+      "delay_ps": 363.48
+    },
+    "verified": true,
+    "gain": 0.03578022960143737,
+    "input": "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d",
+    "primary": {
+      "area": 217.854,
+      "delay_ps": 374.61,
+      "path": "STA=374.6ps (7 stages) | Slowest: hop5:NAND3_X1(+112ps,fo=20), hop2:NOR4_X1(+87ps,fo=2), hop4:OAI221_X1(+54ps,fo=2)"
+    },
+    "area_gain": 0.07562076749435653,
+    "delay_gain": -0.03062066688676124,
+    "score": 0.03578022960143737,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 0
+  },
+  {
+    "case": "peakage",
+    "sha": "5f2d99dd04e09f02f8ce094b97a68fddb971ae15bd5837a51578fb311d3c167f",
+    "base": {
+      "area": 235.676,
+      "delay_ps": 363.48
+    },
+    "verified": true,
+    "gain": 0.06143840355867694,
+    "input": "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d",
+    "primary": {
+      "area": 213.598,
+      "delay_ps": 360.68,
+      "path": "STA=360.7ps (6 stages) | Slowest: hop4:AOI21_X1(+155ps,fo=16), hop2:NOR3_X1(+57ps,fo=2), hop6:AOI211_X1(+56ps,fo=1)"
+    },
+    "area_gain": 0.09367945823927759,
+    "delay_gain": 0.007703312424342523,
+    "score": 0.06143840355867694,
+    "eligible": true,
+    "strict": true,
+    "slower": false,
+    "status": "pass_12",
+    "variant": 1
+  },
+  {
+    "case": "peakage",
+    "sha": "89b04eb675116ff494d7df954e389b48dd9811a36d6faef3ea4acd7b0ab23c38",
+    "base": {
+      "area": 235.676,
+      "delay_ps": 363.48
+    },
+    "verified": true,
+    "gain": 0.049795682741773095,
+    "input": "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d",
+    "primary": {
+      "area": 208.278,
+      "delay_ps": 385.64,
+      "path": "STA=385.6ps (8 stages) | Slowest: hop6:OR3_X1(+126ps,fo=23), hop5:AOI221_X1(+72ps,fo=2), hop4:OAI221_X1(+50ps,fo=1)"
+    },
+    "area_gain": 0.11625282167042883,
+    "delay_gain": -0.06096621547265313,
+    "score": 0.049795682741773095,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 2
+  },
+  {
+    "case": "peakage",
+    "sha": "483fda3349e091d1713331d7e0e97ca6a557b3ff7620b465896f0bb50f5cec72",
+    "base": {
+      "area": 235.676,
+      "delay_ps": 363.48
+    },
+    "verified": true,
+    "gain": 0.044390982168607915,
+    "input": "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d",
+    "primary": {
+      "area": 215.992,
+      "delay_ps": 371.05,
+      "path": "STA=371.1ps (6 stages) | Slowest: hop5:OR3_X1(+121ps,fo=24), hop6:AOI21_X1(+56ps,fo=1), hop2:NOR3_X1(+54ps,fo=2)"
+    },
+    "area_gain": 0.08352144469525957,
+    "delay_gain": -0.020826455375811515,
+    "score": 0.044390982168607915,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 3
+  },
+  {
+    "case": "serialadd",
+    "sha": "9ffce7186defd022e45c583bcd122e14328c7f0e3194a4f2bd5bb06cce929645",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": true,
+    "gain": 0.03183677693198167,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 169.708,
+      "delay_ps": 326.26,
+      "path": "STA=326.3ps (9 stages) | Slowest: hop1:XOR2_X1(+56ps,fo=2), hop7:XNOR2_X1(+48ps,fo=1), hop8:AOI22_X1(+47ps,fo=1)"
+    },
+    "area_gain": 0.3509664292980672,
+    "delay_gain": -0.5000459770114942,
+    "score": 0.03183677693198167,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 3
+  },
+  {
+    "case": "serialadd",
+    "sha": "cf13e2fbc985229772833077815eb6074f0c1fdb3281624cb353ed13cc83e6db",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": true,
+    "gain": 0.06190176097098965,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 167.048,
+      "delay_ps": 312.51,
+      "path": "STA=312.5ps (9 stages) | Slowest: hop1:XOR2_X1(+56ps,fo=2), hop2:AOI21_X1(+44ps,fo=2), hop8:XNOR2_X1(+41ps,fo=1)"
+    },
+    "area_gain": 0.3611393692777213,
+    "delay_gain": -0.43682758620689643,
+    "score": 0.06190176097098965,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 4
+  },
+  {
+    "case": "serialadd",
+    "sha": "60fbd6c17732dedefc42b6aab7c30b63794b0178162ed90c02f4115d3695ac02",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": true,
+    "gain": 0.07601794296137787,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 168.644,
+      "delay_ps": 302.11,
+      "path": "STA=302.1ps (9 stages) | Slowest: hop6:OAI21_X1(+47ps,fo=3), hop1:XNOR2_X1(+43ps,fo=2), hop8:XNOR2_X1(+42ps,fo=1)"
+    },
+    "area_gain": 0.35503560528992884,
+    "delay_gain": -0.38901149425287374,
+    "score": 0.07601794296137787,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 5
+  },
+  {
+    "case": "serialadd",
+    "sha": "8ddc2cf6d0af1d53488c9c471ace2e0af0ce95865c2dfe957239941ee8e6e846",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 234.612,
+      "delay_ps": 262.78,
+      "path": "STA=262.8ps (3 stages) | Slowest: hop1:NOR2_X1(+194ps,fo=21), hop3:AOI21_X1(+38ps,fo=1), hop2:OAI21_X1(+30ps,fo=1)"
+    },
+    "area_gain": 0.10274669379450663,
+    "delay_gain": -0.20818390804597686,
+    "score": -0.013852281895674681,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 6
+  },
+  {
+    "case": "serialadd",
+    "sha": "c4775c45d8393b9031731cc2b8c926ad00840822b74ae254e6a02da63c34a696",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": true,
+    "gain": 0.07290553197460273,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 223.706,
+      "delay_ps": 227.58,
+      "path": "STA=227.6ps (3 stages) | Slowest: hop1:NOR2_X1(+160ps,fo=17), hop3:AOI21_X1(+36ps,fo=1), hop2:OAI21_X1(+31ps,fo=1)"
+    },
+    "area_gain": 0.1444557477110886,
+    "delay_gain": -0.04634482758620706,
+    "score": 0.07290553197460273,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 7
+  },
+  {
+    "case": "serialadd",
+    "sha": "7db063f4aeef8762439d547fe50b73a536a2f7657fcf2e601e0604d8f4596970",
+    "base": {
+      "area": 261.478,
+      "delay_ps": 217.5
+    },
+    "verified": true,
+    "gain": 0.07662063703651734,
+    "input": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "primary": {
+      "area": 209.608,
+      "delay_ps": 244.97,
+      "path": "STA=245.0ps (3 stages) | Slowest: hop1:NOR2_X1(+177ps,fo=19), hop3:AOI21_X1(+37ps,fo=1), hop2:OAI21_X1(+30ps,fo=1)"
+    },
+    "area_gain": 0.19837232960325535,
+    "delay_gain": -0.12629885057471268,
+    "score": 0.07662063703651734,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 8
+  },
+  {
+    "case": "stepclock",
+    "sha": "43803e44be3d1f71040a98c1d0f429e55e449b383c71a2ca8963e6426fbe5f51",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "err": "[Seed2 Stress Test] pulse: MISMATCH at t=20605ps | gold=(22515, '0') vs opt=(20605, '0') (prev: gold=(20595, '1'), opt=(20595, '1')) | inputs@20605ps: {clk=1, load=0, period=111111111111, prescale=111, rst=0, run=1}",
+    "status": "invalid",
+    "variant": 4
+  },
+  {
+    "case": "stepclock",
+    "sha": "eb6ad6a7de5fd608a8fad59905f6bac628e702d0a5880191113e2ba5e2dd6c6d",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 323.988,
+      "delay_ps": 506.93,
+      "path": "STA=506.9ps (10 stages) | Slowest: hop7:NOR4_X1(+118ps,fo=4), hop8:AND4_X1(+82ps,fo=5), hop5:AND4_X1(+71ps,fo=3)"
+    },
+    "area_gain": 0.04245283018867918,
+    "delay_gain": -0.16287018558025368,
+    "score": -0.03454330072467064,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 5
+  },
+  {
+    "case": "stepclock",
+    "sha": "c2d194302f741996f602f0329cf84d7a2c66c36889dcda2087717eca375df359",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": true,
+    "gain": 0.05123115122775897,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 296.856,
+      "delay_ps": 465.48,
+      "path": "STA=465.5ps (9 stages) | Slowest: hop4:AOI211_X1(+117ps,fo=6), hop5:AND4_X1(+96ps,fo=7), hop6:AND4_X1(+75ps,fo=4)"
+    },
+    "area_gain": 0.12264150943396224,
+    "delay_gain": -0.06778611244924648,
+    "score": 0.05123115122775897,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 6
+  },
+  {
+    "case": "stepclock",
+    "sha": "6faf9d2d9e7127956738c65f00a00df5cc0b4f89df2787f912fa624c507c9592",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": true,
+    "gain": 0.06920979961946462,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 301.378,
+      "delay_ps": 434.87,
+      "path": "STA=434.9ps (9 stages) | Slowest: hop7:AND4_X1(+78ps,fo=5), hop4:AND4_X1(+78ps,fo=6), hop5:AND4_X1(+72ps,fo=4)"
+    },
+    "area_gain": 0.10927672955974843,
+    "delay_gain": 0.002431583052324937,
+    "score": 0.06920979961946462,
+    "eligible": true,
+    "strict": true,
+    "slower": false,
+    "status": "pass_12",
+    "variant": 7
+  },
+  {
+    "case": "stepclock",
+    "sha": "5d0ba55dac65540373fd7abd791e7fb0c33926e9f05ffaabd5de12b12c9ada6b",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": true,
+    "gain": 0.08745134561590072,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 297.92,
+      "delay_ps": 421.09,
+      "path": "STA=421.1ps (7 stages) | Slowest: hop6:AND4_X1(+78ps,fo=5), hop5:AND4_X1(+72ps,fo=4), hop4:AND4_X1(+69ps,fo=5)"
+    },
+    "area_gain": 0.11949685534591181,
+    "delay_gain": 0.0340421627325489,
+    "score": 0.08745134561590072,
+    "eligible": true,
+    "strict": true,
+    "slower": false,
+    "status": "pass_12",
+    "variant": 8
+  },
+  {
+    "case": "stepclock",
+    "sha": "061ba3f7ac7317c5ae22e6eb3961fcc96614104fad05ef89c32346d7dff5997d",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": true,
+    "gain": 0.061063422907607204,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 301.378,
+      "delay_ps": 444.34,
+      "path": "STA=444.3ps (7 stages) | Slowest: hop4:NOR4_X1(+118ps,fo=4), hop2:AOI221_X1(+102ps,fo=3), hop5:AND4_X1(+84ps,fo=5)"
+    },
+    "area_gain": 0.10927672955974843,
+    "delay_gain": -0.019292088179294842,
+    "score": 0.061063422907607204,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 9
+  },
+  {
+    "case": "stepclock",
+    "sha": "5d2e0ccb5311765e40b08c60c79dda9bd74dcc6dda7b45e3475ecf9114e791c8",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 320.796,
+      "delay_ps": 486.43,
+      "path": "STA=486.4ps (11 stages) | Slowest: hop7:AND4_X1(+72ps,fo=4), hop8:AND4_X1(+71ps,fo=4), hop1:AND4_X1(+68ps,fo=3)"
+    },
+    "area_gain": 0.05188679245283012,
+    "delay_gain": -0.11584428692680016,
+    "score": -0.011012362314531232,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 10
+  },
+  {
+    "case": "stepclock",
+    "sha": "10f65137fd4a82fb458c171e24133addb4ba2d3c7aac9fc4fb8ff20e5218bf86",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 324.786,
+      "delay_ps": 528.24,
+      "path": "STA=528.2ps (11 stages) | Slowest: hop7:NOR4_X1(+94ps,fo=5), hop8:AND4_X1(+86ps,fo=5), hop9:AND4_X1(+78ps,fo=5)"
+    },
+    "area_gain": 0.04009433962264142,
+    "delay_gain": -0.21175418071708751,
+    "score": -0.05434885550475693,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 11
+  }
+]

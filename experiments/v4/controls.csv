@@ -1,0 +1,15 @@
+﻿case,source,replay,frozen,original_selected_tag,original_selected_gain,original_strict_gain,original_primary_area_selected_pct,original_primary_delay_ps_selected_pct,original_constrained_area_selected_pct,original_constrained_delay_ps_selected_pct,original_calls,original_tokens,replayed_selected_tag,replayed_selected_gain,replayed_strict_gain,replayed_primary_area_selected_pct,replayed_primary_delay_ps_selected_pct,replayed_constrained_area_selected_pct,replayed_constrained_delay_ps_selected_pct,replayed_calls,replayed_tokens,delta_new_minus_old_pp
+case3,v4,v4_pair,5,iter2_r0,5.970508,0,12.38215,-1.670963,15.372168,-12.743522,6,16415,iter2_r0,5.970508,0,12.38215,-1.670963,15.372168,-12.743522,1,4264,0.0
+aligner,v4,v4_pair,5,baseline,0,0,0.0,0.0,0.0,0.0,7,13695,baseline,0,0,0.0,0.0,0.0,0.0,2,6079,0
+elastic,v4,v4_pair,6,baseline,0,0,0.0,0.0,0.0,0.0,7,13664,baseline,0,0,0.0,0.0,0.0,0.0,1,2813,0
+funnel,v4,v4_pair,5,D_structure,0.841527,0,0.195822,-19.648019,2.36584,19.866725,7,14937,D_structure,0.841527,0,0.195822,-19.648019,2.36584,19.866725,1,2460,0.0
+history,v4,v4_pair,5,baseline,0,0,0.0,0.0,0.0,0.0,7,17427,baseline,0,0,0.0,0.0,0.0,0.0,2,7645,0
+detect,v4,v4_pair,5,iter2_r1,0.014734,0.014734,0.0,0.0,0.0,0.078583,7,14416,baseline,0,0,0.0,0.0,0.0,0.0,2,4535,0.014734
+watchdog,v4,v4_pair,6,baseline,0,0,0.0,0.0,0.0,0.0,7,12941,baseline,0,0,0.0,0.0,0.0,0.0,1,2660,0
+runs,v4,v4_pair,5,baseline,0,0,0.0,0.0,0.0,0.0,7,27726,baseline,0,0,0.0,0.0,0.0,0.0,2,7086,0
+quant,v4,v4_pair,5,D_structure,2.378368,0,8.64799,-6.508445,9.792285,-11.540718,6,14657,D_structure,2.378368,0,8.64799,-6.508445,9.792285,-11.540718,1,4239,0.0
+lookup,v4,v4_pair,6,baseline,0,0,0.0,0.0,0.0,0.0,7,17663,baseline,0,0,0.0,0.0,0.0,0.0,1,3712,0
+roundrobin,v4,v4_pair,5,A_safe,14.274235,0,27.682927,-5.699787,23.100937,-2.810734,7,21795,A_safe,14.274235,0,27.682927,-5.699787,23.100937,-2.810734,2,8495,0.0
+envelope,v4,v4_pair,5,B_area,1.728035,0.254663,7.675439,-12.120518,3.723764,2.338035,7,13736,B_area,1.728035,0.254663,7.675439,-12.120518,3.723764,2.338035,2,5123,0.0
+phase,v4,v4_pair,5,baseline,0,0,0.0,0.0,0.0,0.0,7,13836,baseline,0,0,0.0,0.0,0.0,0.0,2,6265,0
+median,v3,v4_repro,5,baseline,0,0,0.0,0.0,0.0,0.0,8,22964,baseline,0,0,0.0,0.0,0.0,0.0,3,8433,0

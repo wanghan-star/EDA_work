@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import AppConfig
 from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
+from ..eda import bottleneck, feedback as repair_feedback
+from ..skills import distill, flow, state_rules
 from ..eda.portfolio import synthesize_portfolio
 from ..llm_client import DeepSeekClient, extract_verilog_and_note
 from ..skills import SkillRegistry
@@ -100,6 +102,11 @@ class RTLOptNodes:
         self.equiv = EquivChecker(cfg, self.yosys)
         self.llm = DeepSeekClient(cfg)
         self.skills = SkillRegistry()
+        self.bottleneck_enabled = False
+        self.distilled_skills = False
+        self.state_rules = False
+        self.counterexample_feedback = False
+        self.flow_routing = False
 
     def _log(self, msg: str) -> None:
         if self.verbose:
@@ -143,6 +150,8 @@ class RTLOptNodes:
             "static_hints": hints,
             "baseline_metrics": base_metrics,
             "diagnostic_brief": brief,
+            "bottleneck": (bottleneck.profile(self.yosys, baseline_path, top, workdir, base_metrics)
+                           if self.bottleneck_enabled else ""),
             "best_rtl": rtl_src,
             "best_metrics": base_metrics,
             "best_equiv": None,
@@ -310,6 +319,7 @@ class RTLOptNodes:
             ])
 
         strategies = state.get("branch_strategies", {})
+        routes = flow.route(self.yosys, state) if self.flow_routing and state.get("wide_search") else None
 
         def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "") -> Dict[str, Any]:
             targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
@@ -357,6 +367,21 @@ class RTLOptNodes:
                 sections.append("Apply the matching Skill mechanisms explicitly in RTL. Avoid cosmetic "
                                 "changes or expecting synthesis to discover them. Test the exact zero, "
                                 "equality, carry, maximum input, invalid mode and reset branches mentally.")
+            evidence = bottleneck.hint(tag, state.get("bottleneck", ""))
+            if evidence:
+                sections.append(evidence)
+            supplement = ""
+            if self.distilled_skills or routes is not None:
+                supplement, text = distill.select(tag, state["static_flags"], routes)
+                if text:
+                    sections.append(text)
+            state_rule = ""
+            if self.state_rules:
+                state_rule, instruction = state_rules.select(
+                    tag, state["circuit_type"], state["static_flags"]
+                )
+                if instruction:
+                    sections.append(instruction)
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -391,6 +416,8 @@ class RTLOptNodes:
                 )
             return {
                 "tag": tag,
+                "distilled": supplement,
+                "state_rule": state_rule,
                 "rtl": cand_rtl,
                 "path": cand_path,
                 "note": note,
@@ -439,6 +466,9 @@ class RTLOptNodes:
                 )
 
         # Pick the best branch:
+        if self.counterexample_feedback:
+            for r in results:
+                r["diagnosis"] = repair_feedback.evidence(r["equiv"], state["ports"])
         valid = [r for r in results if r["equiv"].passed and r["metrics"].ok]
         if valid:
             valid.sort(key=lambda r: compute_objective_gain(base_m, r["metrics"]), reverse=True)
@@ -453,13 +483,18 @@ class RTLOptNodes:
                     return 1
                 return 0
             results.sort(key=_fail_rank, reverse=True)
+            if self.counterexample_feedback:
+                results.sort(key=lambda r: repair_feedback.rank(r["diagnosis"]), reverse=True)
             winner = results[0]
             losers = results[1:]
 
         # A passing but nearly unchanged rewrite can otherwise hide a useful
         # architecture whose first attempt only missed an edge or a bit.
-        retry = next((r for r in losers if r["tag"] != "A_safe"
-                      and not r["equiv"].passed and r["equiv"].first_mismatch), None)
+        alternatives = [r for r in losers if r["tag"] != "A_safe"
+                      and not r["equiv"].passed and r["equiv"].first_mismatch]
+        if self.counterexample_feedback:
+            alternatives.sort(key=lambda r: repair_feedback.rank(r["diagnosis"]), reverse=True)
+        retry = next(iter(alternatives), None)
 
         # Keep a bounded summary of other architectures for refinement.
         tried_notes = list(state.get("tried_notes", []))
@@ -490,9 +525,12 @@ class RTLOptNodes:
 
         return {
             "alternative_rtl": retry["rtl"] if retry else "",
-            "alternative_feedback": retry["equiv"].feedback_text() if retry else "",
+            "alternative_feedback": repair_feedback.guidance(retry["equiv"], retry.get("diagnosis")) if retry else "",
             "generations": [
-                _generation_record(state, r["tag"], r["rtl"], r["resp"]) for r in results
+                {**_generation_record(state, r["tag"], r["rtl"], r["resp"]),
+                 "distilled": r["distilled"],
+                 **({"state_rule": r["state_rule"]} if r.get("state_rule") else {}),
+                 **({"diagnosis": r["diagnosis"]} if r.get("diagnosis") else {})} for r in results
             ],
             "candidate_rtl": winner["rtl"],
             "candidate_path": winner["path"],
@@ -533,7 +571,9 @@ class RTLOptNodes:
             f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
         ]
 
+        parent = ""
         if phase == "repair":
+            parent = state["candidate_rtl"]
             sections.append(
                 f"## Task (Iteration {iteration}, Repair #{repair_step}: Fix Equivalence / Compile Error)\n"
                 f"Your previous candidate failed verification. Fix the EXACT discrepancy below while KEEPING valid area & delay savings.\n"
@@ -543,6 +583,7 @@ class RTLOptNodes:
             sections.append(f"## Failing Candidate RTL (To Fix)\n```verilog\n{state['candidate_rtl']}\n```")
 
         elif iteration == 2 and state.get("alternative_rtl") and state["best_score"] < 0.02:
+            parent = state["alternative_rtl"]
             sections.extend([
                 "## Original RTL\n" + state["baseline_rtl"],
                 "## Rejected alternative from this run\n" + state["alternative_rtl"],
@@ -623,6 +664,9 @@ class RTLOptNodes:
                             "steps and check the edge cases carefully.\n" + state["design_focus"])
         if phase == "refine" and state["best_iteration"]:
             sections.append(f"## Original behavior for cross-checking\n{state['baseline_rtl']}")
+        evidence = bottleneck.hint(phase, state.get("bottleneck", ""))
+        if evidence:
+            sections.append(evidence)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(sections)},
@@ -649,8 +693,14 @@ class RTLOptNodes:
             f"LLM done in {resp.elapsed_s:.1f}s | tokens: in={resp.prompt_tokens}, out={resp.completion_tokens}"
         )
 
+        record = _generation_record(state, tag, cand_rtl, resp)
+        if self.counterexample_feedback and parent:
+            record["parent_sha256"] = hashlib.sha256(parent.rstrip().encode("utf-8")).hexdigest()
+            record["route"] = "repair" if phase == "repair" else "alternative"
+            report = state["last_feedback" if phase == "repair" else "alternative_feedback"]
+            record["witness"] = "Settled values at the SAME timestamp" in report
         return {
-            "generations": state["generations"] + [_generation_record(state, tag, cand_rtl, resp)],
+            "generations": state["generations"] + [record],
             "candidate_rtl": cand_rtl,
             "candidate_path": cand_path,
             "candidate_rationale": note,
@@ -717,7 +767,8 @@ class RTLOptNodes:
 
         use_strong = True
         prev_fb = state.get("last_feedback", "")
-        new_fb = eq.feedback_text()
+        info = repair_feedback.evidence(eq, state["ports"]) if self.counterexample_feedback else {}
+        new_fb = repair_feedback.guidance(eq, info)
         repeated = bool(prev_fb) and bool(eq.first_mismatch) and (eq.first_mismatch[:80] in prev_fb)
         if repeated:
             new_fb = (

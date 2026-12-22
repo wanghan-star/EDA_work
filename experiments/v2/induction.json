@@ -1,0 +1,16 @@
+{
+  "aligner": {
+    "input": "2c2d1fdd59682bc25866eaa4dd6eb81ff966ed3da0b8322b56f0390dbe436b77",
+    "output": "f5d8fd3df92911ee87b2ed5ded0ec29750bac533f9f7bd9e9968fdb64f469835",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "roundrobin": {
+    "input": "d1400f49628362fd49b0e32a10c77f1c90b8f391ca54c3966acd3a202daa1110",
+    "output": "c2112607bea2096932407ca58d95c8b5bcf60853d8a70b9d1b937f98924b97b4",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  }
+}

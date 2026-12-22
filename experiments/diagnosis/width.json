@@ -1,0 +1,60 @@
+[
+  {
+    "case": "stepclock",
+    "sha": "b330b73c3289412f5213c820b7110e595cde5475777f771012277eada8aab77e",
+    "base": {
+      "area": 338.352,
+      "delay_ps": 435.93
+    },
+    "verified": true,
+    "gain": 0.0709480522881248,
+    "input": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "primary": {
+      "area": 298.984,
+      "delay_ps": 437.99,
+      "path": "STA=438.0ps (9 stages) | Slowest: hop5:AND4_X1(+85ps,fo=6), hop6:AND4_X1(+74ps,fo=4), hop4:AOI211_X1(+67ps,fo=4)"
+    },
+    "area_gain": 0.11635220125786161,
+    "delay_gain": -0.004725529328103217,
+    "score": 0.0709480522881248,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "tag": "plan0",
+    "old": "[11:12]",
+    "new": "[11:0]"
+  },
+  {
+    "case": "binconvert",
+    "sha": "fbfd1899b98465bd148c6c8a68bc512b16522e203395e3cc3fff0282eb4916c7",
+    "base": {
+      "area": 551.95,
+      "delay_ps": 604.08
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "err": "bcd: MISMATCH at t=1315ps | gold=None vs opt=(1315, '1') (prev: gold=(30, '0'), opt=(30, '0')) | inputs@1315ps: {cancel=0, clk=1, rst=0, start=0, step=1, value=1101100100110100}",
+    "status": "invalid",
+    "tag": "auto0",
+    "old": "[19:20]",
+    "new": "[19:0]"
+  },
+  {
+    "case": "prioritylog",
+    "sha": "c2b071d4837271328d509f2c81300976c17faa3cfc6bd9c2cf5a01fb63e9f7d1",
+    "base": {
+      "area": 270.256,
+      "delay_ps": 479.14
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc",
+    "err": "iverilog compile error:\nexperiments\\diagnosis\\width\\prioritylog_auto3.v:51: error: part select g_sel0[0:1] is out of order.\nexperiments\\diagnosis\\width\\prioritylog_auto3.v:53: error: part select g_sel1[0:1] is out of order.\nexperiments\\diagnosis\\width\\prioritylog_auto3",
+    "status": "invalid",
+    "tag": "auto3",
+    "old": "[2:3]",
+    "new": "[3:2]"
+  }
+]

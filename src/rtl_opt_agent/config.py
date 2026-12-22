@@ -47,6 +47,8 @@ class AppConfig:
     def subprocess_env(self) -> Dict[str, str]:
         """Build subprocess environment with OSS CAD Suite bin/lib on PATH."""
         env = os.environ.copy()
+        for key in ("LLM_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY"):
+            env.pop(key, None)
         extra_dirs = []
         for tool in (self.yosys_bin, self.iverilog_bin, self.vvp_bin):
             if tool and os.path.isfile(tool):

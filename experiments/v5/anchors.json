@@ -1,0 +1,82 @@
+{
+  "aligner": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "2c2d1fdd59682bc25866eaa4dd6eb81ff966ed3da0b8322b56f0390dbe436b77"
+  },
+  "elastic": {
+    "tag": "A_safe",
+    "score": 14.95915747752527,
+    "sha256": "062f374cc2a3bc51360dea9d8dc365d3cc633766f6545fff38bd20803df6f022"
+  },
+  "funnel": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "0eab69d8a49e4769374ae7af833306f6eeeb9286e26052230612ad50722b273f"
+  },
+  "history": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "aedfd20bbce585875f9054f9cbcd60f10a23ef9b372386150cd6e756351a708e"
+  },
+  "detect": {
+    "tag": "E_review",
+    "score": 0.014734388097234485,
+    "sha256": "6e46a4e2599dc936ee1134ab8c81e844c9da55fe3cf6de1d79cd62910aa246d3"
+  },
+  "filter": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "7d18f8956a75e638366411ca1e18253f8b8369891b8a8b3eb4dda62387333053"
+  },
+  "link": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "536e038faa0e858ab4a167b566ce43dbc548a9fb5e86b41131192add941b7265"
+  },
+  "watchdog": {
+    "tag": "A_safe",
+    "score": 6.722392863067266,
+    "sha256": "59aee9e9712d1ab2c7debeb52c59bd33677f675643ff8d99413f0b216029e386"
+  },
+  "bucket": {
+    "tag": "A_safe",
+    "score": 3.8640331598923203,
+    "sha256": "c2de34f003813188ad178ef97aeee62f6f0b150d2ef47acc468a605c076af371"
+  },
+  "lookup": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "f65c011f73d25310e7be9d62a00bc4c33200d6fc3f584ddf9a290f5c2ae67daa"
+  },
+  "roundrobin": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "d1400f49628362fd49b0e32a10c77f1c90b8f391ca54c3966acd3a202daa1110"
+  },
+  "tickets": {
+    "tag": "E_review",
+    "score": 8.256473075519482,
+    "sha256": "e3169e33acee8947a6c1e719d5fbaaa22bba5685cc5161402caa15c182fa9460"
+  },
+  "blend": {
+    "tag": "C_sta",
+    "score": 9.217076876844871,
+    "sha256": "912166db7b4b0b4c8144c7a4f5936ce8d00373bb90b26db469ae027aea76d012"
+  },
+  "crossings": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "1c182a11bcd9cef98ee26a8e0b01bbb5154064ba65f26dac7207950e2cd1e0db"
+  },
+  "envelope": {
+    "tag": "E_review",
+    "score": 8.031851335802084,
+    "sha256": "de06ca3aa01782b892028c7ebf6ed9e4df982e0641b9c284e6f5a7f06d71434a"
+  },
+  "phase": {
+    "tag": "baseline",
+    "score": 0,
+    "sha256": "9a706445553faf832df98e6b5b384df06503c3a14d6e297e6110c20872cea82e"
+  }
+}

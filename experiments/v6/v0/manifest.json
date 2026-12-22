@@ -1,0 +1,18 @@
+{
+  "policy": "v0",
+  "freeze": "16413b2c42a105863e0affdc0ee4be6c25d2b5367035a3f1bf97c80eeb4b66bd",
+  "inputs": {
+    "comb/headroom": "63fd42cc2fbdaf1513eb132a1d407221e6d7441b2914fab74db9f63b8561ee2b",
+    "comb/nearest": "3273f31e4cd7930812d634cc57d17ecd967c2b0651cdd0fc93d06d61fd3dfc86",
+    "comb/nthbit": "ae78092d38117ad809205c45649bdeb0ac543b69829f86c1c26b435f81f289af",
+    "comb/softclip": "51dcc2a7fa3bda170d703085489a7e08f4a008b611c2cc096f8e2dc2501a201a",
+    "comb/spanmask": "b88b41fea42eb5cd363063d7481ec358234e28fcaf48b11e90f78bb95e2a767d",
+    "comb/tileflip": "f047ea8ed9e8ebbad3e857d8eaf7a7b86db2eb4e40dbba4ea2dd32086f63d438",
+    "seq/cadence": "95a923a601cc559499503460d2bc0ab7865a2388e13ec1f7d1292345c27efd98",
+    "seq/mailbox": "2a26c3d13e6339e92d6f7bbbb222bc76aa4d42dba607c2cbb7a6a0a48cc34138",
+    "seq/patrol": "6f061313b22e26115ff13726ed82ddf66727cdd7a191a1e3f5e86307d811e1b7",
+    "seq/pulsebin": "463d0e3a05128a87702777fbbf9bf5479aa3fe2cb0191ea8844715c6b158f541",
+    "seq/serializer": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "seq/slew": "bad0bb22e2cd6b4c96908a5559da7a7b0f63c2dcb08bb911dbc9d68411027e1a"
+  }
+}

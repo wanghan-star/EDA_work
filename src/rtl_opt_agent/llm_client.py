@@ -5,6 +5,7 @@ import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -48,16 +49,18 @@ class DeepSeekClient:
             "messages": messages,
             "max_tokens": max_tokens,
         }
+        official = urllib.parse.urlsplit(url).hostname == "api.deepseek.com"
+        if official:
+            payload["thinking"] = {"type": "enabled" if enable_thinking else "disabled"}
+        else:
+            payload["enable_thinking"] = enable_thinking
         if enable_thinking:
-            payload["enable_thinking"] = True
             if reasoning_effort:
                 payload["reasoning_effort"] = reasoning_effort
         else:
-            payload["enable_thinking"] = False
             payload["temperature"] = temperature
 
         headers = {
-            "Authorization": f"Bearer {self.cfg.llm_api_key}",
             "Content-Type": "application/json",
         }
 
@@ -71,6 +74,7 @@ class DeepSeekClient:
                     headers=headers,
                     method="POST",
                 )
+                req.add_unredirected_header("Authorization", f"Bearer {self.cfg.llm_api_key}")
                 with urllib.request.urlopen(req, timeout=self.cfg.llm_timeout) as resp:
                     raw = json.loads(resp.read().decode("utf-8"))
                 elapsed = time.perf_counter() - t0
@@ -88,15 +92,17 @@ class DeepSeekClient:
             except urllib.error.HTTPError as e:
                 body = ""
                 try:
-                    body = e.read().decode("utf-8", errors="replace")[:300]
+                    body = e.read().decode("utf-8", errors="replace").replace(self.cfg.llm_api_key, "[redacted]")[:300]
                 except Exception:
                     pass
                 # Fallback if endpoint rejects enable_thinking/reasoning_effort on some model
-                if e.code == 400 and ("reasoning_effort" in payload or "enable_thinking" in payload):
+                if not official and e.code == 400 and ("reasoning_effort" in payload or "enable_thinking" in payload):
                     payload.pop("reasoning_effort", None)
                     payload.pop("enable_thinking", None)
                     last_err = RuntimeError(f"HTTP 400: {body}")
                     continue
+                if e.code in (400, 401, 402, 403, 404, 422):
+                    raise RuntimeError(f"LLM request rejected (HTTP {e.code})") from None
                 last_err = RuntimeError(f"HTTP {e.code}: {body}")
                 if attempt < retries:
                     time.sleep(1.5 * (attempt + 1))

@@ -1,0 +1,13 @@
+﻿case,group,v0_selected_gain,v0_strict_gain,v0_selected_tag,v1_selected_gain,v1_strict_gain,v1_selected_tag,v2_selected_gain,v2_strict_gain,v2_selected_tag,v3_selected_gain,v3_strict_gain,v3_selected_tag,v4_selected_gain,v4_strict_gain,v4_selected_tag,v5_selected_gain,v5_strict_gain,v5_selected_tag
+headroom,comb,0,0,baseline,31.271395,31.271395,A_safe,31.071947,31.071947,A_safe,0,0,baseline,27.433691,27.433691,A_safe,0,0,baseline
+nearest,comb,0,0,baseline,0,0,baseline,15.901559,15.901559,E_review,0,0,baseline,0,0,baseline,16.670244,16.670244,D_structure
+nthbit,comb,0,0,baseline,0,0,baseline,9.944042,9.944042,E_review,0,0,baseline,0,0,baseline,0,0,baseline
+softclip,comb,0,0,baseline,15.815965,0,C_sta,0,0,baseline,18.413402,0,A_safe,17.927251,17.927251,D_structure,29.040814,29.040814,D_structure
+spanmask,comb,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline
+tileflip,comb,42.726033,42.726033,iter2_r0,46.168566,46.168566,A_safe,45.557419,45.557419,iter2_r0,56.796715,56.796715,D_structure,0,0,baseline,46.168566,46.168566,A_safe
+cadence,seq,1.788195,0,C_sta,0,0,baseline,0,0,baseline,0,0,baseline,1.788195,0,E_review,0,0,baseline
+mailbox,seq,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline
+patrol,seq,0,0,baseline,11.614598,11.614598,D_structure,0,0,baseline,0,0,baseline,26.537856,26.537856,A_safe,0,0,baseline
+pulsebin,seq,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline
+serializer,seq,8.143423,8.143423,C_sta,0,0,baseline,2.976823,2.976823,A_safe,8.143423,8.143423,E_review,8.143423,8.143423,A_safe,7.018819,7.018819,D_structure
+slew,seq,0,0,baseline,0,0,baseline,0,0,baseline,0,0,baseline,3.207664,0,E_review,0,0,baseline

@@ -122,6 +122,7 @@ class AgentState(TypedDict, total=False):
     static_hints: List[str]
     baseline_metrics: SynthMetrics
     diagnostic_brief: str
+    bottleneck: str
 
     # Dynamic Skill Routing
     active_skill_names: List[str]

@@ -68,6 +68,7 @@ def _gen_smart_auto_tb(
     gold_src: str,
     steps: int = 600,
     seed: int = AUTO_STIM_SEED,
+    sustained: bool = False,
 ) -> str:
     """Generate a comprehensive protocol-aware deterministic testbench for hidden/unseen circuits.
 
@@ -268,6 +269,30 @@ def _gen_smart_auto_tb(
     else:
         L.append("      #10;")
     L.append("    end")
+    # The second stimulus pass holds controls and limits stable. Random toggles
+    # rarely reach long debounce, watchdog and saturation boundaries.
+    if clk and rsts and sustained:
+        controls = [n for n, w in data_ins if w == 1]
+        high = (1 << len(controls)) - 1
+        masks = {0, high}
+        for bit in range(min(8, len(controls))):
+            masks.update((1 << bit, high ^ (1 << bit)))
+        for mask in sorted(masks):
+            for n, low in rsts:
+                L.append(f"    {n} = 1'b{int(not low)};")
+            L.extend(emit_tick())
+            for n, low in rsts:
+                L.append(f"    {n} = 1'b{int(low)};")
+            for bit, n in enumerate(controls):
+                L.append(f"    {n} = 1'b{(mask >> bit) & 1};")
+            for maximum in (True, False):
+                for n, w in data_ins:
+                    if w > 1:
+                        value = f"{{{w}{{1'b1}}}}" if maximum else f"{w}'d1"
+                        L.append(f"    {n} = {value};")
+                L.append("    repeat (96) begin")
+                L.extend(emit_tick())
+                L.append("    end")
     L.append("    $finish;")
     L.append("  end")
     L.append("endmodule")
@@ -638,7 +663,7 @@ class EquivChecker:
 
         # Preset benches can miss stalls, illegal opcodes, or mid-flight resets.
         if sim_ok:
-            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=1600, seed=0x13579BDF)
+            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=1600, seed=0x13579BDF, sustained=True)
             tb_path2 = os.path.join(workdir, "tb_smart_auto_s2.v")
             Path(tb_path2).write_text(tb_src2 + "\n", encoding="utf-8")
             vcd_g2 = os.path.join(workdir, "gold_s2.vcd")

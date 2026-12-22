@@ -71,6 +71,11 @@ def main() -> int:
     ap.add_argument("--no-formal", action="store_true", help="Disable Yosys formal SAT check")
     ap.add_argument("--model", help="Override both generation and repair model IDs for this run")
     ap.add_argument("--wide-search", action="store_true", help="Generate two more independent first-round designs")
+    ap.add_argument("--bottleneck", action="store_true", help="V1 area, path and operator evidence in prompts")
+    ap.add_argument("--counterexample-feedback", action="store_true", help="Rank and repair failed RTL using aligned VCD samples")
+    ap.add_argument("--distilled", action="store_true", help="V2 skill supplements for the two wide branches")
+    ap.add_argument("--state-rules", action="store_true", help="V5 sequential checks on the structure branch")
+    ap.add_argument("--flow-routing", action="store_true", help="V3 route the same wide skills using Yosys dataflow")
     ap.add_argument("--offline", action="store_true", help="Use local RTL search without calling an LLM")
     ap.add_argument("--max-iter", type=int, default=3, help="Max optimization iterations (default: 3)")
     ap.add_argument("--max-repairs", type=int, default=2, help="Max equivalence repair retries per iteration (default: 2)")
@@ -102,6 +107,17 @@ def main() -> int:
         return 1
 
     agent = RTLOptimizationGraph(cfg, verbose=not args.quiet)
+    agent.nodes.bottleneck_enabled = args.bottleneck
+    agent.nodes.distilled_skills = args.distilled
+    agent.nodes.state_rules = args.state_rules
+    if args.state_rules and not args.distilled:
+        ap.error("--state-rules requires --distilled and --wide-search")
+    agent.nodes.counterexample_feedback = args.counterexample_feedback
+    agent.nodes.flow_routing = args.flow_routing
+    if args.flow_routing and (not args.wide_search or args.distilled):
+        ap.error("--flow-routing requires --wide-search and replaces --distilled")
+    if args.distilled and not args.wide_search:
+        ap.error("--distilled requires --wide-search")
 
     # Batch mode: --all, --cases, or --suite-dir
     if args.all or args.cases or args.suite_dir:

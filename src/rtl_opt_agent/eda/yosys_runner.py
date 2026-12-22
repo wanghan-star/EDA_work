@@ -253,6 +253,7 @@ class YosysRunner:
         log_path: str = "",
         include_rtl_profile: bool = False,
         use_dfflibmap: bool = True,
+        constrained: bool = False,
     ) -> SynthMetrics:
         """Run full Yosys ASIC synthesis + Nangate45 DFF/ABC mapping + exact Liberty STA (ps) + LTP."""
         rtl = to_yosys_path(rtl_path)
@@ -262,6 +263,19 @@ class YosysRunner:
         abc_script = "+strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf;&put;topo;stime,-p"
 
         # Full ASIC flow: flatten -> proc -> opt -> memory -> opt -> techmap -> opt -> dfflibmap -> abc(STA) -> stat -> comb-only ltp
+        if constrained:
+            if not use_dfflibmap:
+                raise ValueError("Constrained mapping requires dfflibmap")
+            with tempfile.TemporaryDirectory(prefix="rtl_io_") as tmp:
+                constraints = Path(tmp) / "io.constr"
+                constraints.write_text("set_driving_cell BUF_X1\nset_load 10\n", encoding="ascii")
+                script = (
+                    f'read_verilog -sv "{rtl}"; read_liberty -lib "{lib}"; '
+                    f'hierarchy -check -top {top}; flatten; proc; opt; fsm; opt; memory; opt; techmap; opt; '
+                    f'dfflibmap -liberty "{lib}"; abc -liberty "{lib}" '
+                    f'-constr "{to_yosys_path(str(constraints))}"; delete t:$scopeinfo; stat -liberty "{lib}"'
+                )
+                return self._mapped_metrics(script, rtl_path, top, log_path, include_rtl_profile)
         if use_dfflibmap:
             script = (
                 f'read_verilog -sv "{rtl}"; '
@@ -286,6 +300,9 @@ class YosysRunner:
                 f'stat -liberty "{lib}"; '
                 f'ltp -noff'
             )
+        return self._mapped_metrics(script, rtl_path, top, log_path, include_rtl_profile)
+
+    def _mapped_metrics(self, script, rtl_path, top, log_path, include_rtl_profile):
         try:
             p = self._run_yosys(script, timeout=180)
             # Some Windows builds occasionally exit during ABC path printing.

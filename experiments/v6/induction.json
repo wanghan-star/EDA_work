@@ -1,0 +1,121 @@
+{
+  "v0/cadence/selected": {
+    "input": "95a923a601cc559499503460d2bc0ab7865a2388e13ec1f7d1292345c27efd98",
+    "output": "3e95b13ca89f01879ddb73e3c1b9696ea985a1a2df8d74e48d77c96857711411",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/cadence/selected": {
+    "input": "95a923a601cc559499503460d2bc0ab7865a2388e13ec1f7d1292345c27efd98",
+    "output": "c420d324b3fbf954ae61651272def5d443656cfba00672929cbf06fe1c18bf82",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v1/patrol/selected": {
+    "input": "6f061313b22e26115ff13726ed82ddf66727cdd7a191a1e3f5e86307d811e1b7",
+    "output": "c3957458e5f27a2fa359139bd6527314398732323cec8d4919ea3ef08ba61df8",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v1/patrol/strict": {
+    "input": "6f061313b22e26115ff13726ed82ddf66727cdd7a191a1e3f5e86307d811e1b7",
+    "output": "c3957458e5f27a2fa359139bd6527314398732323cec8d4919ea3ef08ba61df8",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/patrol/selected": {
+    "input": "6f061313b22e26115ff13726ed82ddf66727cdd7a191a1e3f5e86307d811e1b7",
+    "output": "bfc38cb76358c0ca823435d790667d25264586e30257a45e2ea749f4887a1ef6",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/patrol/strict": {
+    "input": "6f061313b22e26115ff13726ed82ddf66727cdd7a191a1e3f5e86307d811e1b7",
+    "output": "bfc38cb76358c0ca823435d790667d25264586e30257a45e2ea749f4887a1ef6",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v0/serializer/selected": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "2762681f86c1d36ac7250b1b07c69f7cea263bfdfcd7b5cffbbdff433beda655",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v0/serializer/strict": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "2762681f86c1d36ac7250b1b07c69f7cea263bfdfcd7b5cffbbdff433beda655",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v2/serializer/selected": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "f332a72666745481990f2857aeeeb982da5033e65497044457980d6144b0be9b",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v2/serializer/strict": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "f332a72666745481990f2857aeeeb982da5033e65497044457980d6144b0be9b",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v3/serializer/selected": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "f690e40e0ea688f9cdc508d9c27e9c0c15cb18a5dbb5751b8f3a1317f8fd0d33",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v3/serializer/strict": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "f690e40e0ea688f9cdc508d9c27e9c0c15cb18a5dbb5751b8f3a1317f8fd0d33",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/serializer/selected": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "112cf8774c08d88c08155d4a7bad0fbfe8ec356b553e2fa1f8aafe476134c545",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/serializer/strict": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "112cf8774c08d88c08155d4a7bad0fbfe8ec356b553e2fa1f8aafe476134c545",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v5/serializer/selected": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "b1b307513d7e0949dc11e93e877de617e9bad9c931cddb8adfe936852eb1f9e5",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v5/serializer/strict": {
+    "input": "a23e255bdb65d03b78f02ea84f30467f29092ad98294007258415701f959ed01",
+    "output": "b1b307513d7e0949dc11e93e877de617e9bad9c931cddb8adfe936852eb1f9e5",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  },
+  "v4/slew/selected": {
+    "input": "bad0bb22e2cd6b4c96908a5559da7a7b0f63c2dcb08bb911dbc9d68411027e1a",
+    "output": "882103f8df87b30d93cee800b5e332bd7da4094028c8aff1b043d25e680df91c",
+    "reset": "pass",
+    "step": "pass",
+    "domain": "binary inputs after synchronous reset"
+  }
+}

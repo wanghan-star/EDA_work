@@ -1,0 +1,290 @@
+{
+  "bitdeposit": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "faa32c48767234aeedaf4496ad3cd9ea04334f1914e026f7ee96a94550ad2d3b",
+    "area": 209.874,
+    "delay": 306.55,
+    "description": "按装载掩码逐位写入，最低空位优先，允许暂停"
+  },
+  "buslock": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "fb8070c63ab58a54e9b1a25385dc0f1655960e62aedf9fe64de5962388c508f0",
+    "area": 120.232,
+    "delay": 307.33,
+    "description": "固定优先总线仲裁，持有直到释放"
+  },
+  "debouncebus": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "43079df28f4b7c7f2ed61c900bea8d2e4e7f8e19bf9293507e910d48cae97566",
+    "area": 250.838,
+    "delay": 211.96,
+    "description": "八路独立三次采样去抖，锁存变化脉冲"
+  },
+  "digitmeter": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "b4391175ab761bfa8068324b0415f42e51de21db946666d807b4806e79359e8d",
+    "area": 269.192,
+    "delay": 433.0,
+    "description": "六位十进制计数器，支持并行装入与进位传播"
+  },
+  "peakage": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d",
+    "area": 235.676,
+    "delay": 363.48,
+    "description": "分段峰值与到达位置，平局保留第一次命中"
+  },
+  "serialadd": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7",
+    "area": 261.478,
+    "delay": 217.5,
+    "description": "逐位串行加法，装载优先且可暂停"
+  },
+  "stepclock": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15",
+    "area": 338.352,
+    "delay": 435.93,
+    "description": "可编程节拍，配置锁存、分频、暂停和单拍到期"
+  },
+  "tapdelay": {
+    "group": "s1",
+    "lines": 91,
+    "ports": 7,
+    "sha256": "5ef7bb8a5e1c0256d32947a71c0c4b25f5a4ac97b1d90840a41dd60e256b4e79",
+    "area": 1110.018,
+    "delay": 351.62,
+    "description": "可选延迟线，读旧样本，支持移入和读出同拍"
+  },
+  "boxcar": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "a0a4458e98416c61a878b5a9510f139ceabbebb6ae9e64d1d1fe5d51a2101374",
+    "area": 2262.862,
+    "delay": 2813.89,
+    "description": "十六点滑动和流水线，逐样本门限和输出停顿"
+  },
+  "fieldmerge": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "f802d3ed09186e7f279042834ee4c3ea94a82f7ebf331ddf4f5a4dde95e8012a",
+    "area": 1317.232,
+    "delay": 1220.81,
+    "description": "按命令组合位域并执行原子提交和撤销"
+  },
+  "macdigits": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "4ab9d3cabdbb49fcdbc8bd6d1a1eb8fbb0897a857313f659489c4aff916cd68d",
+    "area": 1030.218,
+    "delay": 701.66,
+    "description": "八位移位累加乘法，支持偏置、取消和运算暂停"
+  },
+  "patternwatch": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58",
+    "area": 292.6,
+    "delay": 429.29,
+    "description": "八种字节序列匹配，独立屏蔽和粘滞告警"
+  },
+  "prioritylog": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc",
+    "area": 270.256,
+    "delay": 479.14,
+    "description": "十六路事件积压，掩码过滤，清除后接收新事件"
+  },
+  "pwmbank": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "e0b0121d219285ccbb4d88854ac3147789ffe332d791c996f46a3d79e7b5d8eb",
+    "area": 1208.97,
+    "delay": 521.62,
+    "description": "八通道脉宽调制，影子配置仅在帧边界生效"
+  },
+  "sortpipe": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "476356f7b511fd19655963dd1f05a8bc9bea3afbd72c2ddf24d03b839edf32c4",
+    "area": 2026.122,
+    "delay": 1442.89,
+    "description": "六路奇偶比较交换流水线，停顿时冻结有效链"
+  },
+  "streamfifo": {
+    "group": "s2",
+    "lines": 146,
+    "ports": 10,
+    "sha256": "b6ff2b01469f4fc666ffa7fe924cefbc29cd8acda9031d1afae271a70910354e",
+    "area": 978.348,
+    "delay": 1505.91,
+    "description": "六槽流式队列，满时允许同时出入，清空优先"
+  },
+  "creditpool": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "8667a7379292ad16004a9e731b7b1fc0d30b2c1ea433f81f41389f0d01923fd9",
+    "area": 519.764,
+    "delay": 487.77,
+    "description": "八路独立额度，归还先于消费，限额饱和"
+  },
+  "crossbar": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "b04c9b714f27b953e106696177763b44a7425c1cbd395719eaf5e8967e8e7e0d",
+    "area": 605.682,
+    "delay": 305.57,
+    "description": "八入四出注册交叉开关，各输出独立选择及保持"
+  },
+  "rankpick": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "318f83e209f9682ce29341a0707649a8fb5885eafbd82045e794e98704e7f5cd",
+    "area": 514.444,
+    "delay": 2109.77,
+    "description": "八路带权优先选择，屏蔽与同分顺序控制"
+  },
+  "samplehold": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "baf9706c2adfc8b76cd5bfc8f8cf95ce0158f9d915de1d0fb79fa27fda74f88b",
+    "area": 1331.596,
+    "delay": 920.84,
+    "description": "八通道峰值保持，支持独立重置及全局衰减"
+  },
+  "shadowmap": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "d7dc4456037c126be53d71dbb0ca10da4b84028394459032378800ca748798e6",
+    "area": 1268.82,
+    "delay": 634.52,
+    "description": "双写配置表，跨端口写冲突及延迟发布"
+  },
+  "sumtree": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "7deead68ac8ae89c5daf43e51ddd251fc3bd6e58c2cb81e604c0d12803250c14",
+    "area": 1677.928,
+    "delay": 1196.78,
+    "description": "十六输入分级加法树，四拍流水与停顿保持"
+  },
+  "timeslice": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "8150fd6293b918ce8b0195df3994fe3a10a4e5ffae69d42cc3efea4600e41738",
+    "area": 216.79,
+    "delay": 431.64,
+    "description": "八路时分复用，独立配额与帧尾状态"
+  },
+  "watchbank": {
+    "group": "s3",
+    "lines": 155,
+    "ports": 21,
+    "sha256": "7762bfb02ef1fabd580bd84d84498dda1a1d2bd587f7b7346d2acfb248075b98",
+    "area": 591.318,
+    "delay": 334.65,
+    "description": "八个独立可重触发超时监视器，超时信号保持至确认"
+  },
+  "binconvert": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "area": 551.95,
+    "delay": 604.08,
+    "description": "移位加三法转换二进制到十进制，支持启动、停顿和取消"
+  },
+  "dotpacket": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "4fa66c56c06b296e3722cbc235df2bdadcc66a42a5fd3ad2d9a530d96bc9fe32",
+    "area": 1717.828,
+    "delay": 1495.81,
+    "description": "分组有符号移位加权累加，末拍舍入后输出"
+  },
+  "extrema": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "fbe3d42ec552ecbc794b560eeb0ff5c154ccf386eb8b321dc7a88f136dde999e",
+    "area": 2487.1,
+    "delay": 5568.34,
+    "description": "十六样本滑窗最大最小值和极差，支持使能及刷新"
+  },
+  "histogram": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "2f1b403089c24103a93e0a72637c17600f103bf228a49ae56955f8b46182b539",
+    "area": 1346.758,
+    "delay": 569.56,
+    "description": "十六桶事件直方图，快照读清后同拍可写"
+  },
+  "matchtable": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "5a955db63c3ab3a8e96ddc6c84b71abdd9094e00a4baa830e5e7d4c18731727b",
+    "area": 1876.63,
+    "delay": 657.15,
+    "description": "十二槽并行匹配表，更新、失效和查询动作按命令解码"
+  },
+  "regalu": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "adae1a9ae708dd4c78f8beedcb0e668a560939eb62218a61037d09ba9b2c45b6",
+    "area": 1419.908,
+    "delay": 1016.58,
+    "description": "十六字寄存器文件，双读一写和算逻运算"
+  },
+  "sequencer": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "9d964ca75b8b82f775c1db99b8291dbd75fdd5b8de151fa785610745883d009d",
+    "area": 672.98,
+    "delay": 580.05,
+    "description": "十六阶段波形发生器，锁存初始步长并按阶段调制"
+  },
+  "ticketqueue": {
+    "group": "s4",
+    "lines": 234,
+    "ports": 8,
+    "sha256": "772348357bced9d16fa9aad46892899f42b251cfb1f9a86e2c5e5c35619616db",
+    "area": 1052.296,
+    "delay": 2924.89,
+    "description": "十二槽多路请求按年龄优先仲裁，饱和计数和平局优先级"
+  }
+}

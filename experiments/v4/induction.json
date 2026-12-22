@@ -1,0 +1,51 @@
+{
+  "funnel": {
+    "input": "0eab69d8a49e4769374ae7af833306f6eeeb9286e26052230612ad50722b273f",
+    "output": "f9a03130ab4d5d52faf8faf65defb96cfacfa9bac905c8e9d45f00288db25319",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "detect": {
+    "input": "8d1dbc9b2e4368e293271074c640ccc89824ea81e6bdf93ecb71a4ed7aea26f1",
+    "output": "649c1445c9d6646d55c4e8d51334610c1642f3b0e9420381228d78134788293d",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "filter": {
+    "input": "7d18f8956a75e638366411ca1e18253f8b8369891b8a8b3eb4dda62387333053",
+    "output": "7feb1fd1301f16157b1be791e54f89fef5426b47a40aa42acc031a5c0faeeffa",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "link": {
+    "input": "536e038faa0e858ab4a167b566ce43dbc548a9fb5e86b41131192add941b7265",
+    "output": "1082dcf0992fd2ebfbbcf7ec90911766b1fad9fd526266db3370e69730dcc571",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "roundrobin": {
+    "input": "d1400f49628362fd49b0e32a10c77f1c90b8f391ca54c3966acd3a202daa1110",
+    "output": "c48ff49ee68b2e9d53041ec17517e69049c26df6a3c65b5a688ace1e1a04568e",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "tickets": {
+    "input": "8cf7d07ee8323c0a9101cb846498cf45b36fda8ad8df3b287c3f140bab94e38c",
+    "output": "b7578c8458acd63cc1bceea3a1fb00c9114612ccd1d461dafc6cd94e06f08658",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "envelope": {
+    "input": "069c4ce43c32ad41c8c3dd86e5f01dd3d7f975af2d2f9001422cb4f332d82c24",
+    "output": "307ef1593f66987db01e331686483d6e9401b770218763a86a8d051ff68f75d8",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  }
+}

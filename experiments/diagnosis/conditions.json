@@ -1,0 +1,43 @@
+{
+  "manual": {
+    "prioritylog": [
+      "priority",
+      "ordered"
+    ],
+    "serialadd": [
+      "visibility",
+      "limits"
+    ],
+    "stepclock": [
+      "limits",
+      "difference"
+    ],
+    "peakage": [
+      "ordered",
+      "limits"
+    ],
+    "binconvert": [
+      "limits",
+      "visibility"
+    ],
+    "debouncebus": [
+      "visibility",
+      "select"
+    ],
+    "patternwatch": [
+      "visibility",
+      "limits"
+    ]
+  },
+  "newskill": [
+    "在输入装载后，若后续只有暂停、推进和清空，可以先求最终结果，再用单调扩展的可见掩码逐拍释放输出。若进位路径过长，将低段结果和进位先寄存，高段在首次可见前算完。复位后无装载空转也不能暴露旧数据。",
+    "对有界累加状态，先证明达到终值前不越界，用相等代替大小比较。二次幂分频可保留自由运行的低位，从旧值各段全一的前缀取进位，按模式选择脉冲。装载和暂停仍按原优先级。",
+    "若第一次有效采样未命中时，结果和索引恰好等于初始值，可删除首次标志。把宽比较分成高段大小并行低段大小与高段相等。对逐位覆盖的优先选择，按高位遮挡低位直接得独热，索引各位用常量掩码归约，先求移除赢家后的旧状态再合并同拍写入。"
+  ],
+  "plan": {
+    "prioritylog": "原接口不变。连续线 x=pending & mask，从位15向下生成16位 grant，最高位等于 x[15]，其他位 k 用 generate 常量索引，实现 x[k] && !(|x[15:k+1])。kept 为从旧 pending 中清除 service 有效时的 grant。id 四位按 grant 分别与 ff00、f0f0、cccc、aaaa 相与后归约或。同步 rst 或 clear 全清零，否则 pending 更新为 kept | events，valid 为 service 且 x 非零，仅此时更新 id。overflow 保持旧值或归约 kept & events。",
+    "serialadd": "total 改为 9 位线网，输出 {(visible[7]),visible} 按位与 {hi,lo[4:0]}。visible 为 8 位掩码，rst 或 load 清零，advance 左移补 1。lo 是 6 位寄存器，另有 ah、bh 各 3 位，这三者复位清零，load 时装入低五位的 6 位和以及两个高三位。4 位 hi 每拍无条件寄存旧 ah+bh+lo[5]。不复位 hi，其可见时已写入。禁止引入额外状态。",
+    "stepclock": "保留 12 位 elapsed 和 reload_value，3 位 mode，divider 缩为 7 位。carry[0]=1，generate 生成 carry[k]=&divider[k-1:0]，k 为1到7。fire=carry[mode]，每个 run 沿不管 fire 都让 divider 自由加一。run 且 fire 时，若旧 elapsed 等于 reload_value 则归零，否则加一。pulse 每拍更新为 run && fire && 相等。同步 rst 全清零，load 优先于 run，锁存配置，计数和脉冲清零。",
+    "peakage": "删除 seen 和差异扫描，只保留 position、peak、location。take 为 value 高四位大于 peak 高四位，或高四位相等且低四位严格大于。同步 rst 全零。restart 时 position 为 sample、peak 为 sample ? value : 0、location 清零。否则 sample 时若 take 则更新 peak 和 location 为 value 和旧 position，若 position 不是全一则自增。首次样本为零时原峰值与位置均为零无需写。"
+  }
+}

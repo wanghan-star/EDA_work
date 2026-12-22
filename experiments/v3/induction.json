@@ -1,0 +1,30 @@
+{
+  "aligner": {
+    "input": "2c2d1fdd59682bc25866eaa4dd6eb81ff966ed3da0b8322b56f0390dbe436b77",
+    "output": "4ff762eeebfb989677e12d25f23f4fae1d071c97ed42e6b48c622cad920701b6",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "filter": {
+    "input": "7d18f8956a75e638366411ca1e18253f8b8369891b8a8b3eb4dda62387333053",
+    "output": "31ec0f6fb30c7d586a7ed73be7923aa9f7bec7542251271e871b3de6a92ac600",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "roundrobin": {
+    "input": "d1400f49628362fd49b0e32a10c77f1c90b8f391ca54c3966acd3a202daa1110",
+    "output": "a0b38f4dacda58932d432a437666a963b856a026ade21f127c906f06022690c7",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  },
+  "tickets": {
+    "input": "8cf7d07ee8323c0a9101cb846498cf45b36fda8ad8df3b287c3f140bab94e38c",
+    "output": "a4de2278d9796e9c67dc9e9b65cbea7f63781bc715e7540598abbf148a59cb60",
+    "domain": "binary inputs after synchronous reset",
+    "reset": "pass",
+    "induction": "pass"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "repeats": 3,
+  "script": "a79eee1b514c5ced39357593c45987fe7a9f16f42dd23b1a64c4ffe13f022e80",
+  "bounded": "dae41f7df9cf89dd9573bc5e03a01d74b4c5880e743dffe6b920f1595c4645ec",
+  "v5": "1386a56dc44485b824604a3a74a68c443ab9b9f07feac0336d35164d57533fee",
+  "prompts": {
+    "aligner": "0bd42b857a1b56ac030651d034966c9e4ea92571dce4b6cb20fec7e7d852a446",
+    "elastic": "6a336e1e87edba7bb58ed3ca62534a7516110b8c6f63979464ab350270c84f76",
+    "funnel": "cd9d8692acb6336c87dd3c2738144afc71282b7ecb06675abe8b3c62923c0f4c",
+    "history": "36c419c087d69e139ddad818e6b9cf9987bb0099875330db91b822f7ed6852d2",
+    "detect": "40b8ebc6bdbb67574ae49d59ce5c595f153205eedcac47bdd3db24fef106f13e",
+    "filter": "512f6b871f2ff281981ed9a9f17e9a7fc2bf31fbcd7ecf0d7ea875f457fa1be8",
+    "link": "e8fd3765d5ef3d1ecdd4e93738d93f9fa9eb80eebf8c62c6f2e53c65b8c796c3",
+    "watchdog": "c9abf5ad9a5ef3fd0f363a6f339510aadbbc17d9b320d43eace41af30d526277",
+    "bucket": "bda7c2d9a6e7547e7ee5a7cd8b08ea5b552bc3aea652fcdf65fbb313ae0e1894",
+    "lookup": "d4f4559210cb3ec0585e32719f73f0fd54f38e7d7f344c8b3659c64a6ca1ad33",
+    "roundrobin": "2cd5aae3c9cb3616c0a0d5681cbc47f1ab73b510ce9a3e5ac102cc3515ac3ac7",
+    "tickets": "153962de5641e4e75b8d9242dfa70da3c26508e69416e9765ee98a1482fcf9d6",
+    "blend": "cafdabfe46493e32c4a9a422c2b9beaadec91013f05a0c41e0d2ef473aacc795",
+    "crossings": "688df8eb2566d094341b636db008b9f784960c13d9b83b65cfd41a5aa80da32d",
+    "envelope": "8c3bb9d1de929420fb73639d3b3cc1d553252e69d133d9923be2ffa77970472b",
+    "phase": "544a3ce8cc476c81775f035bd5bf2d2a3c19e69b092d9140c959e529364e0693"
+  }
+}

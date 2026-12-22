@@ -1,0 +1,290 @@
+[
+  {
+    "case": "debouncebus",
+    "sha": "69c0ad9ecef0b9c229afb979cd3b89ba34c3ecb8e9f739adfb3a52f1e1fc17cf",
+    "base": {
+      "area": 250.838,
+      "delay_ps": 211.96
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "43079df28f4b7c7f2ed61c900bea8d2e4e7f8e19bf9293507e910d48cae97566",
+    "primary": {
+      "area": 245.784,
+      "delay_ps": 220.51,
+      "path": "STA=220.5ps (3 stages) | Slowest: hop1:NOR2_X1(+154ps,fo=17), hop3:AOI21_X1(+36ps,fo=1), hop2:OAI21_X1(+31ps,fo=1)"
+    },
+    "area_gain": 0.020148462354188768,
+    "delay_gain": -0.040337799584827305,
+    "score": -0.0025338858729422598,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 0
+  },
+  {
+    "case": "debouncebus",
+    "sha": "50037d4bf88d47aff55aa1cb67df752a2beaf9e4784bd660c154314fb5116b61",
+    "base": {
+      "area": 250.838,
+      "delay_ps": 211.96
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "43079df28f4b7c7f2ed61c900bea8d2e4e7f8e19bf9293507e910d48cae97566",
+    "primary": {
+      "area": 256.956,
+      "delay_ps": 181.16,
+      "path": "STA=181.2ps (2 stages) | Slowest: hop1:OR2_X1(+144ps,fo=32), hop2:AOI211_X1(+37ps,fo=1)"
+    },
+    "area_gain": -0.024390243902439046,
+    "delay_gain": 0.14531043593130788,
+    "score": 0.03924751103521605,
+    "eligible": false,
+    "strict": false,
+    "slower": false,
+    "status": "area",
+    "variant": 1
+  },
+  {
+    "case": "debouncebus",
+    "sha": "1466433e40ed5e05def4c6a0e7d24607b3c4bd3e0a8407e9c660b7f6d28f3eff",
+    "base": {
+      "area": 250.838,
+      "delay_ps": 211.96
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "43079df28f4b7c7f2ed61c900bea8d2e4e7f8e19bf9293507e910d48cae97566",
+    "primary": {
+      "area": 254.03,
+      "delay_ps": 221.93,
+      "path": "STA=221.9ps (4 stages) | Slowest: hop1:INV_X1(+133ps,fo=31), hop3:OR2_X1(+54ps,fo=2), hop4:AND2_X1(+27ps,fo=1)"
+    },
+    "area_gain": -0.012725344644750836,
+    "delay_gain": -0.04703717682581621,
+    "score": -0.02559228171265035,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "area",
+    "variant": 2
+  },
+  {
+    "case": "debouncebus",
+    "sha": "d4d30890b432049c32ec2369e3b8262e91d073817f01481735dba36b6f670fdb",
+    "base": {
+      "area": 250.838,
+      "delay_ps": 211.96
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "43079df28f4b7c7f2ed61c900bea8d2e4e7f8e19bf9293507e910d48cae97566",
+    "primary": {
+      "area": 252.168,
+      "delay_ps": 207.82,
+      "path": "STA=207.8ps (3 stages) | Slowest: hop1:NOR2_X1(+92ps,fo=9), hop3:AOI211_X1(+61ps,fo=1), hop2:NAND2_X1(+54ps,fo=8)"
+    },
+    "area_gain": -0.005302226935312904,
+    "delay_gain": 0.01953198716739013,
+    "score": 0.004010603353200734,
+    "eligible": false,
+    "strict": false,
+    "slower": false,
+    "status": "area",
+    "variant": 3
+  },
+  {
+    "case": "patternwatch",
+    "sha": "0cbd82f5015e6697d6ac0fcc5bfc865c073fc1e0bef2ed8a039c43ada06190ed",
+    "base": {
+      "area": 292.6,
+      "delay_ps": 429.29
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58",
+    "primary": {
+      "area": 270.788,
+      "delay_ps": 497.31,
+      "path": "STA=497.3ps (8 stages) | Slowest: hop1:NOR4_X1(+146ps,fo=5), hop5:AOI211_X1(+121ps,fo=6), hop6:AND3_X1(+65ps,fo=3)"
+    },
+    "area_gain": 0.07454545454545458,
+    "delay_gain": -0.15844766940762645,
+    "score": -0.012826966936950804,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 0
+  },
+  {
+    "case": "patternwatch",
+    "sha": "18fa8cdae5dbd8f470810a3d5fc2bca08c0749d24f67f71df8c7b8f8b8169756",
+    "base": {
+      "area": 292.6,
+      "delay_ps": 429.29
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58",
+    "primary": {
+      "area": 268.926,
+      "delay_ps": 511.17,
+      "path": "STA=511.2ps (8 stages) | Slowest: hop1:NOR4_X1(+146ps,fo=5), hop5:AOI211_X1(+121ps,fo=6), hop6:AND4_X1(+77ps,fo=3)"
+    },
+    "area_gain": 0.08090909090909104,
+    "delay_gain": -0.1907335367700156,
+    "score": -0.020956894470573945,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 1
+  },
+  {
+    "case": "patternwatch",
+    "sha": "d35a46fa7f7f95dabd9079d7997bb1d6e3b4413ab1783dbbae4326dd75fd2dea",
+    "base": {
+      "area": 292.6,
+      "delay_ps": 429.29
+    },
+    "verified": true,
+    "gain": 0.0035493198071234744,
+    "input": "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58",
+    "primary": {
+      "area": 260.414,
+      "delay_ps": 503.93,
+      "path": "STA=503.9ps (8 stages) | Slowest: hop1:NOR4_X1(+141ps,fo=6), hop6:AND4_X1(+88ps,fo=6), hop5:AOI21_X1(+83ps,fo=8)"
+    },
+    "area_gain": 0.1100000000000001,
+    "delay_gain": -0.17386848051433756,
+    "score": 0.0035493198071234744,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 2
+  },
+  {
+    "case": "patternwatch",
+    "sha": "5d20bca2522b6e73b4a4b30b81a16dc628f510e30f5857f605432b161f2912ca",
+    "base": {
+      "area": 292.6,
+      "delay_ps": 429.29
+    },
+    "verified": true,
+    "gain": 0.0035493198071234744,
+    "input": "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58",
+    "primary": {
+      "area": 260.414,
+      "delay_ps": 503.93,
+      "path": "STA=503.9ps (8 stages) | Slowest: hop1:NOR4_X1(+141ps,fo=6), hop6:AND4_X1(+88ps,fo=6), hop5:AOI21_X1(+83ps,fo=8)"
+    },
+    "area_gain": 0.1100000000000001,
+    "delay_gain": -0.17386848051433756,
+    "score": 0.0035493198071234744,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 3
+  },
+  {
+    "case": "binconvert",
+    "sha": "30cdc657a0b2fa77f8b0db053fedcec0a6b9098df7bf18ba9c52a0c297d5152f",
+    "base": {
+      "area": 551.95,
+      "delay_ps": 604.08
+    },
+    "verified": false,
+    "gain": 0,
+    "input": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "primary": {
+      "area": 522.158,
+      "delay_ps": 1030.54,
+      "path": "STA=1030.5ps (4 stages) | Slowest: hop2:NOR4_X1(+704ps,fo=36), hop3:MUX2_X1(+183ps,fo=1), hop1:OR4_X1(+112ps,fo=1)"
+    },
+    "area_gain": 0.05397590361445792,
+    "delay_gain": -0.705966097205668,
+    "score": -0.23100234669308933,
+    "eligible": false,
+    "strict": false,
+    "slower": true,
+    "status": "no_gain",
+    "variant": 0
+  },
+  {
+    "case": "binconvert",
+    "sha": "95484fc2646a0fde5dbaae80a70f40533be994c3445d39c690d59a40030c9346",
+    "base": {
+      "area": 551.95,
+      "delay_ps": 604.08
+    },
+    "verified": true,
+    "gain": 0.005655922258760951,
+    "input": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "primary": {
+      "area": 518.168,
+      "delay_ps": 656.59,
+      "path": "STA=656.6ps (4 stages) | Slowest: hop2:NOR4_X1(+492ps,fo=24), hop1:OR4_X1(+112ps,fo=1), hop4:AOI211_X1(+68ps,fo=1)"
+    },
+    "area_gain": 0.061204819277108524,
+    "delay_gain": -0.08692557277181834,
+    "score": 0.005655922258760951,
+    "eligible": true,
+    "strict": false,
+    "slower": true,
+    "status": "pass_12",
+    "variant": 1
+  },
+  {
+    "case": "binconvert",
+    "sha": "bfd4c22fc69f1f9b85a1f15f75d4a7c31d7952fd682b44e9e31d3e1d232c6435",
+    "base": {
+      "area": 551.95,
+      "delay_ps": 604.08
+    },
+    "verified": true,
+    "gain": 0.2208140517971769,
+    "input": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "primary": {
+      "area": 500.08,
+      "delay_ps": 342.99,
+      "path": "STA=343.0ps (3 stages) | Slowest: hop2:OAI21_X1(+146ps,fo=17), hop1:AND2_X1(+110ps,fo=21), hop3:MUX2_X1(+87ps,fo=1)"
+    },
+    "area_gain": 0.09397590361445796,
+    "delay_gain": 0.4322109654350418,
+    "score": 0.2208140517971769,
+    "eligible": true,
+    "strict": true,
+    "slower": false,
+    "status": "pass_12",
+    "variant": 2
+  },
+  {
+    "case": "binconvert",
+    "sha": "73bb3905a9ecaaa502e216eb15dd8afa9bc0d29569abcbc86ec8a96cfa986a0f",
+    "base": {
+      "area": 551.95,
+      "delay_ps": 604.08
+    },
+    "verified": true,
+    "gain": 0.2386017251365415,
+    "input": "dd720a183ee86c171988ae54dd3693129be85627dedc63d50257ef75a7207d53",
+    "primary": {
+      "area": 488.642,
+      "delay_ps": 335.2,
+      "path": "STA=335.2ps (3 stages) | Slowest: hop2:OAI21_X1(+150ps,fo=17), hop1:AND2_X1(+98ps,fo=18), hop3:MUX2_X1(+87ps,fo=1)"
+    },
+    "area_gain": 0.11469879518072301,
+    "delay_gain": 0.44510660839623895,
+    "score": 0.2386017251365415,
+    "eligible": true,
+    "strict": true,
+    "slower": false,
+    "status": "pass_12",
+    "variant": 3
+  }
+]

@@ -1,0 +1,22 @@
+module debouncebus(
+    input clk,
+    input rst,
+    input enable,
+    input clear,
+    input [7:0] pins,
+    output reg [7:0] stable,
+    output reg [7:0] changed
+);
+reg [7:0] a,b;
+wire [7:0] flip=(pins^stable)&~(a^pins)&~(b^pins);
+always @(posedge clk) begin
+ if(rst || clear) begin a<=0; b<=0; stable<=0; changed<=0; end
+ else begin
+  changed<=enable ? flip : 0;
+  if(enable) begin
+   a<=pins; b<=a;
+   stable<=stable ^ flip;
+  end
+ end
+end
+endmodule

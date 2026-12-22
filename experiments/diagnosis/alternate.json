@@ -1,0 +1,77 @@
+{
+  "5120b520ce571469dbdd57021a8309b4e9c34e7af00cc3174eb2a54cf864e1bc": {
+    "area": 305.368,
+    "delay_ps": 402.99,
+    "path": "STA=403.0ps (8 stages) | Slowest: hop2:AOI222_X2(+94ps,fo=3), hop6:NOR4_X2(+58ps,fo=1), hop7:AND4_X2(+56ps,fo=1)"
+  },
+  "190d7530aa424f803d8d5f10447fc21916391801604ceae8cb37dd26d25c9321": {
+    "area": 260.414,
+    "delay_ps": 490.16,
+    "path": "STA=490.2ps (8 stages) | Slowest: hop1:AOI222_X2(+107ps,fo=4), hop4:AOI211_X1(+104ps,fo=4), hop6:NOR4_X2(+70ps,fo=1)"
+  },
+  "6bc253cd80de907c3c866fb9869a32ca18ab55f17f6934714eb037c7611e46d7": {
+    "area": 291.27,
+    "delay_ps": 260.62,
+    "path": "STA=260.6ps (4 stages) | Slowest: hop3:NOR4_X1(+99ps,fo=1), hop2:XNOR2_X2(+59ps,fo=8), hop1:XOR2_X2(+55ps,fo=1)"
+  },
+  "677a390a3e2ca9bf122070a1b586594666266740973645aef46f62feac618e48": {
+    "area": 229.824,
+    "delay_ps": 216.56,
+    "path": "STA=216.6ps (6 stages) | Slowest: hop6:AOI221_X2(+47ps,fo=1), hop1:AND2_X2(+37ps,fo=1), hop2:AOI21_X4(+35ps,fo=2)"
+  },
+  "d8f20d61ffebd788bf0d04539c4384e6f4a84c0c0882c875358375a395e8ee15": {
+    "area": 393.148,
+    "delay_ps": 387.67,
+    "path": "STA=387.7ps (9 stages) | Slowest: hop2:OR4_X2(+89ps,fo=1), hop8:XNOR2_X1(+56ps,fo=1), hop9:NOR2_X2(+48ps,fo=1)"
+  },
+  "b2a139d6133202e72cb481b8ab563726d779bad47a0d9aa102d8bfbe57070285": {
+    "area": 335.958,
+    "delay_ps": 449.41,
+    "path": "STA=449.4ps (10 stages) | Slowest: hop5:AOI221_X2(+78ps,fo=2), hop6:AND4_X4(+62ps,fo=4), hop8:AND4_X4(+58ps,fo=5)"
+  },
+  "748e6b091c056380237fd7ab231aa8728b3c531bd4015247f5f0cde986e76d58": {
+    "area": 312.018,
+    "delay_ps": 451.09,
+    "path": "STA=451.1ps (7 stages) | Slowest: hop1:OR4_X1(+114ps,fo=1), hop7:AOI211_X2(+90ps,fo=1), hop2:NOR4_X2(+78ps,fo=2)"
+  },
+  "642d79b9a165008eb19e31de5832608e802d25a2430f9b895178c38d17209b50": {
+    "area": 305.9,
+    "delay_ps": 442.74,
+    "path": "STA=442.7ps (7 stages) | Slowest: hop7:AOI211_X2(+92ps,fo=1), hop3:OAI33_X1(+85ps,fo=1), hop5:AOI211_X2(+81ps,fo=6)"
+  },
+  "2b6139a09f23cb129121cd9794fce8d2895e43466476fbf8987ff8dd9ee3c00d": {
+    "area": 271.586,
+    "delay_ps": 331.69,
+    "path": "STA=331.7ps (9 stages) | Slowest: hop3:AOI21_X4(+70ps,fo=3), hop8:XOR2_X2(+56ps,fo=1), hop4:AND3_X4(+38ps,fo=4)"
+  },
+  "621c38ba08696a32f8a529447eb5b71cecf1aee57bebdf60a3478730125cbe6a": {
+    "area": 247.114,
+    "delay_ps": 298.41,
+    "path": "STA=298.4ps (6 stages) | Slowest: hop3:AND4_X2(+69ps,fo=2), hop1:XOR2_X1(+61ps,fo=1), hop2:AOI211_X2(+51ps,fo=1)"
+  },
+  "323eaa713c55cdc83290a83187771bb7a3b36e117befbcfd1d52915c4943782b": {
+    "area": 260.414,
+    "delay_ps": 490.16,
+    "path": "STA=490.2ps (8 stages) | Slowest: hop1:AOI222_X2(+107ps,fo=4), hop4:AOI211_X1(+104ps,fo=4), hop6:NOR4_X2(+70ps,fo=1)"
+  },
+  "66d5df64ad6e55b925ae4c0e7ddc70feeae93eb514d364cc00cdb13e510c9c44": {
+    "area": 229.824,
+    "delay_ps": 216.56,
+    "path": "STA=216.6ps (6 stages) | Slowest: hop6:AOI221_X2(+47ps,fo=1), hop1:AND2_X2(+37ps,fo=1), hop2:AOI21_X4(+35ps,fo=2)"
+  },
+  "46d95a762f33daaf4e640f7bac24d453b2c413242cfc84f86de64d607db24eae": {
+    "area": 362.824,
+    "delay_ps": 402.2,
+    "path": "STA=402.2ps (8 stages) | Slowest: hop8:AOI211_X2(+89ps,fo=1), hop5:NOR3_X4(+84ps,fo=10), hop3:AOI221_X2(+76ps,fo=1)"
+  },
+  "d5ebf22611caaedefc8db7d1373dc7114edbdf9995fc2c7e42291defcb93fb27": {
+    "area": 356.174,
+    "delay_ps": 442.17,
+    "path": "STA=442.2ps (12 stages) | Slowest: hop12:NOR3_X2(+77ps,fo=1), hop9:NOR4_X4(+71ps,fo=4), hop8:OAI211_X4(+47ps,fo=4)"
+  },
+  "662e14dd8de2734e2f12f9021933123278141b27a654272f50c61f13ceae0fed": {
+    "area": 317.87,
+    "delay_ps": 454.68,
+    "path": "STA=454.7ps (9 stages) | Slowest: hop6:NOR4_X4(+79ps,fo=4), hop4:AOI211_X2(+67ps,fo=4), hop8:XOR2_X1(+67ps,fo=1)"
+  }
+}

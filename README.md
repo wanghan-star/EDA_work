@@ -1,5 +1,47 @@
 # 用 DeepSeek 和 LangGraph 优化 RTL
 
+[优化工作与结论速览](experiments/README.md) · [分阶段实验记录](AGENT_PLAN.md)
+
+仓库包含实验脚本、模拟题和评测报告。可直接阅读下方报告。历史回放需要本地的 `work/` 和 `out/` 缓存，这些缓存未随代码提交。
+
+## 当前评测入口
+
+[时序瓶颈诊断](experiments/diagnosis/ANALYSIS.md) · [148 份同题对照](experiments/diagnosis/PAIRED.md) · [真实调用和缓存复评](experiments/diagnosis/RESULTS.md)。`run_seq32.py` 在原流程末尾追加自动状态归纳。32 题的最新自动结果为 `out/diagnosis/replay/<版本>/<题目>/optimized.v` 和 `strict.v`。以下 final 路径保留前一阶段结果，公开题仍沿用 final。
+
+[V0 与 V2 诊断](experiments/seq32/ANALYSIS.md) · [80 组结果](experiments/seq32/RESULTS.md) · [开发摘要](CURRENT.md)
+
+默认使用 WH 主配置计分，第二配置只在选定 RTL 后测量。主配置面积不增，面积和延时按 5 比 3 加权，另保留延时不增版本。原有 Agent、Skill 和五分支不变。
+
+在已配置工具的项目根目录运行 `python experiments/run_seq32.py`，默认回放存量结果并执行长事务检查。添加 `--recheck` 会重新综合和验证历史候选。添加 `--live` 只会对缺少候选的新模拟题调用模型。公开题需保留 V0 与 V2 的原始生成缓存。只有读取报告时可直接运行 `python experiments/report_seq32.py`，无需联网。生成器和形状检查分别使用 `python experiments/build_seq32.py` 和 `python experiments/validate_seq32.py s1 s2 s3 s4`。
+
+以 `out/seq32/<版本>/<组>/<题目>/final/optimized.v` 为正式自动结果，`final/strict.v` 为严格版。上一级保存长事务复核前的初选记录。原始生成记录在 raw，禁止直接当成发布结果。补充证明可通过 `python experiments/probe_seq32.py` 对本次候选单独重现，然后重新生成报告。它依赖本轮具体 RTL 的内部状态名，结果另存为 supplement.v，不进入自动成绩。
+
+## 历史实验
+
+**[V6 冻结盲测与六版比较](experiments/v6/ANALYSIS.md)** · [72 次同题实测](experiments/v6/RESULTS.md) · [首轮分支对照](experiments/v6/branch_history.csv)
+
+V6 是一次独立评测。V2 继续作为开发基线，主测输出在 `out/v6/v2`，其余策略在同级目录。已经使用的盲测题仅作回归。下一步优先研究面积分支在陌生电路上原样返回的问题。
+
+**[V5 结构分支实验](experiments/v5/ANALYSIS.md)** · [32 题指标与修改](experiments/v5/RESULTS.md) · [96 份重复采样对照](experiments/v5/REPEATS.md) · [六轮结果](experiments/v5/paired.csv)
+
+V5 使用 `--wide-search --distilled --state-rules`。仅时序电路的 D 分支追加结构相关的行为检查。重复实验中更多改写通过验证，合选收益未提高，后续仍以 V2 为基线。双配置结果由 `python experiments/run_stage.py v5` 汇总。
+
+**[V4 修复实验与配对分析](experiments/v4/ANALYSIS.md)** · [32 题指标与修改](experiments/v4/RESULTS.md) · [五轮对照](experiments/v4/paired.csv)
+
+V4 使用 `--wide-search --distilled --counterexample-feedback`。保留 V2 作为开发基线。模拟时序题的发布检查由实验脚本完成，结果以 `python experiments/run_stage.py v4` 汇总后每题目录下的 `optimized.v` 和 `strict.v` 为准。原始 WH 选择曾漏过功能错误，详见 V4 分析。
+
+**[V3 数据流匹配实测](experiments/v3/ANALYSIS.md)** · [32 题逐题改动与指标](experiments/v3/RESULTS.md) · [四轮对照](experiments/v3/paired.csv)
+
+在线参数 `--wide-search --flow-routing` 使用 V3。该选项替代 `--distilled`，两者互斥。V3 暂时只用于实验，V2 仍为后续开发的对照。
+
+**[V2 蒸馏实验结论](experiments/v2/ANALYSIS.md)** · [32 题指标与修改](experiments/v2/RESULTS.md) · [V0 / V1 / V2 对比](experiments/v2/paired.csv)
+
+在 WH 原有在线命令上添加 `--wide-search --distilled` 可使用 V2。单独评估 V2 时关闭 `--bottleneck`。默认流程保留原版生成策略。
+
+**[WH 主线开发计划和 V0、V1 实测对比](AGENT_PLAN.md)** · [V0 逐题](experiments/v0/RESULTS.md) · [V1 逐题](experiments/v1/RESULTS.md)
+
+当前分支保留 WH 的生成与修复流程。`run_opt.py` 可选 `--bottleneck` 开启 V1 诊断。下文介绍原有单配置选择。`experiments/run_stage.py` 仅用于复现历史双配置实验。
+
 输入 Verilog 或 SystemVerilog，工具先用 Yosys 综合基线，再根据电路结构选择 Markdown Skill，让 DeepSeek 生成候选。候选通过功能检查后，程序用同一工艺库比较面积和延迟。两项都不退步且至少一项提升才会入选，否则保留原设计。
 
 [开发集结果](RESULTS.md) · [设计与验证](REPORT.md) · [新旧版对照](results_generalization.csv) · [首次测试](results_holdout.csv) · [开发记录](results_trials.csv) · [Skill 目录](src/rtl_opt_agent/skills)
