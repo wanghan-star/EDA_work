@@ -35,6 +35,11 @@ Output format (STRICT):
 - NEVER output prose without the complete ```verilog module code."""
 
 
+def rtl_token_limit(source: str) -> int:
+    """Allow room for a complete long module while bounding generation cost."""
+    return min(8192, max(4096, (len(source) + 1) // 2))
+
+
 def primary_delay(m: SynthMetrics) -> float:
     """Return exact ABC Liberty STA delay (ps) when available, else fallback to LTP."""
     return m.abc_delay_ps if m.abc_delay_ps > 0 else float(m.ltp)
@@ -385,6 +390,11 @@ class RTLOptNodes:
                 sections.append(state.get("path_guidance", ""))
             if tag == "B_area" and not state["design_focus"]:
                 sections.extend([plan["evidence"], plan["action"]])
+            if tag == "D_structure" and rtl_token_limit(state["baseline_rtl"]) > 4096:
+                sections = [original, feedback, state.get("path_guidance", ""), plan["evidence"],
+                            "只选一个有实测依据的局部逻辑锥优化。先标出它的输入、输出和寄存器边界，"
+                            "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
+                            "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -395,7 +405,7 @@ class RTLOptNodes:
                 top_module=state["top_module"],
                 use_thinking=False,
                 temperature=temp,
-                max_tokens=4096,
+                max_tokens=rtl_token_limit(state["baseline_rtl"]),
             )
             cand_path = os.path.join(state["workdir"], f"cand_iter1_{tag}.v")
             with open(cand_path, "w", encoding="utf-8") as fh:
@@ -695,7 +705,7 @@ class RTLOptNodes:
             top_module=state["top_module"],
             use_thinking=use_thinking,
             temperature=temp,
-            max_tokens=4096,
+            max_tokens=rtl_token_limit(state["baseline_rtl"]),
         )
 
         tag = f"iter{iteration}_r{repair_step}"

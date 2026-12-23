@@ -79,6 +79,7 @@ def _gen_smart_auto_tb(
       - Phase 1: Reset + post-reset stability
       - Phase 2: Directed corner cases (0, all-1, MSB, alternating, equal operands)
       - Phase 3: Pseudo-random bursts + mid-run re-reset + enable gating cycles
+      - Phase 4: Stable small settings and slow transitions for stateful logic
     """
     ins = [(n, w) for n, (d, w) in sorted(ports.items()) if d in ("input", "inout")]
     outs = [(n, w) for n, (d, w) in sorted(ports.items()) if d in ("output", "inout")]
@@ -269,6 +270,30 @@ def _gen_smart_auto_tb(
     else:
         L.append("      #10;")
     L.append("    end")
+    if clk and data_ins:
+        # Random wide settings rarely let a down-counter expire. Hold the buses
+        # stable and vary the duration of levels independently of the clock.
+        for value, shift in ((1, 3), (2, 4), (3, 5)):
+            # Clear any long pending transaction from the preceding phase.
+            for n, low in rsts:
+                L.append(f"    {n} = 1'b{int(not low)};")
+            for n, w in data_ins:
+                L.append(f"    {n} = {w}'d{value if w > 1 else 1};")
+            L.extend(emit_tick())
+            for n, low in rsts:
+                L.append(f"    {n} = 1'b{int(low)};")
+            L.extend(emit_tick())
+            L.append(f"    for (k = 0; k < {32 << shift}; k = k + 1) begin")
+            for idx, (n, w) in enumerate(data_ins):
+                if w > 1:
+                    expr = f"{w}'d{value}"
+                elif n in en_signals:
+                    expr = "1'b1"
+                else:
+                    expr = f"(32'hF08155C7 >> (((k >> {shift}) + {idx}) % 32)) & 1"
+                L.append(f"      {n} = {expr};")
+            L.extend(emit_tick())
+            L.append("    end")
     L.append("    $finish;")
     L.append("  end")
     L.append("endmodule")
