@@ -372,6 +372,11 @@ class RTLOptNodes:
             if parent:
                 if parent["equiv"].passed:
                     task = recovery_prompt(base_m, parent)
+                    if state.get("rulebook") and compute_objective_gain(base_m, parent["metrics"]) > 0:
+                        task = (state["path_guidance"] + "\n已验证候选已节省面积，保留其存储和运算位宽。"
+                                "原始路径仅供定位，重新跟踪候选最长依赖。长优先链分块并行求局部摘要后"
+                                "按原顺序合并，串行进位先压缩再做一次加法，晚到控制尽量只选最终结果。"
+                                "选择适用的一种，限制复制成本，争取面积不变且延迟更短。")
                 else:
                     task = ("修复这份本轮候选。核对首次错误前的输入、复位/保持和位宽。"
                             "只修复差异，保留其结构。\n" + parent["equiv"].feedback_text()[:900])
@@ -435,6 +440,11 @@ class RTLOptNodes:
                             "只选一个有实测依据的局部逻辑锥优化。先标出它的输入、输出和寄存器边界，"
                             "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
                             "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
+            if state.get("rulebook") and tag == "C_sta" and tag not in strategies:
+                sections = [original, state["path_guidance"], plan["evidence"],
+                            "按数据依赖重建最长组合路径。相同操作的线性递推先推导可结合的区间摘要，"
+                            "双路数据先并行处理再选择，比较后取值须保留相等时的优先级。"
+                            "以对数深度为目标，复用中间结果，不复制宽运算，不更改流水级。返回完整 RTL。"]
             ids = []
             if state.get("rulebook") and tag == "D_structure" and tag not in strategies:
                 sections = [original, state["rulebook"]["area_evidence"], plan["evidence"], feedback,
@@ -510,8 +520,8 @@ class RTLOptNodes:
             results = collect(first, futs)
             first_count = len(results)
             converged = state.get("rulebook") and any(
-                r["metrics"].area <= .8 * base_m.area and
-                r["metrics"].abc_delay_ps <= .92 * base_m.abc_delay_ps
+                r["metrics"].area <= .6 * base_m.area and
+                r["metrics"].abc_delay_ps <= .65 * base_m.abc_delay_ps
                 for r in frontier(results))
             if converged:
                 self._log("Strong first wave; skip extra requests")
@@ -520,6 +530,11 @@ class RTLOptNodes:
                 if state.get("rulebook"):
                     feedback += "\n" + resource_feedback(base_m, results)
                 parent = recovery_target(base_m, results)
+                if state.get("rulebook"):
+                    winners = [r for r in frontier(results)
+                               if compute_objective_gain(base_m, r["metrics"]) > 0]
+                    if winners:
+                        parent = min(winners, key=lambda r: r["metrics"].area)
                 if not any(frontier(results)):
                     parent = next((r for r in results if not r["equiv"].passed and r["rtl"] and
                                    (r["equiv"].first_mismatch or r["equiv"].error)), None)
@@ -1047,7 +1062,7 @@ class RTLOptNodes:
             if base_m.abc_delay_ps > 0 else 0.0
         )
 
-        if state.get("rulebook") and area_save >= .20 and delay_save >= .08:
+        if state.get("rulebook") and area_save >= .40 and delay_save >= .35:
             done = True
             stop_reason = "Strong improvement on both metrics"
         elif iteration >= max_iter:

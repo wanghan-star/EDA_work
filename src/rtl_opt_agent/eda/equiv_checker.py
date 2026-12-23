@@ -69,6 +69,7 @@ def _gen_smart_auto_tb(
     gold_src: str,
     steps: int = 600,
     seed: int = AUTO_STIM_SEED,
+    hold_cycles: int = 0,
 ) -> str:
     """Generate a comprehensive protocol-aware deterministic testbench for hidden/unseen circuits.
 
@@ -188,6 +189,17 @@ def _gen_smart_auto_tb(
 
     # Directed corner cases: all-0, all-1, MSB=1, alternating 0xAA/0x55
     data_ins = [(n, w) for n, w in ins if n != clk and n not in rst_names]
+    if clk and hold_cycles:
+        # Stable epochs exercise timers and qualification counters that random
+        # vectors constantly clear. Bound the control sweep on wide designs.
+        controls = [n for n, w in data_ins if w == 1]
+        for active in [None, *controls[:6]]:
+            for n, w in data_ins:
+                val = int(w > 1 or n == active or active is None)
+                L.append(f"    {n} = {w}'d{val};")
+            L.append(f"    repeat ({hold_cycles}) begin")
+            L.extend(emit_tick())
+            L.append("    end")
     for pattern in ("zeros", "ones", "msb", "alt"):
         for n, w in data_ins:
             if n in en_signals:
@@ -706,14 +718,20 @@ class EquivChecker:
             # Probe one parameter at a time. The reference must run successfully
             # under the same override. This is additional simulation, not proof.
             count = 0
+            probes = []
+            # Yosys may omit real-valued periods from parameter_default_values.
+            clean = re.sub(r"//[^\n]*|/\*.*?\*/", "", gold_src, flags=re.S)
+            for name in re.findall(r"\bparameter\s+(?:real\s+)?(\w+)\s*=\s*\d{4,}\s*/\s*\d+\.\d+", clean):
+                probes.append((name, 31, 1024))
             for name, bits in original.get("parameter_default_values", {}).items():
                 if not re.fullmatch(r"[A-Za-z_]\w*", name) or not re.fullmatch("[01]{1,32}", bits):
                     continue
                 value = 2 * int(bits, 2)
-                if not 4 <= value <= 512 or value.bit_length() >= len(bits):
-                    continue
+                if 4 <= value <= 512 and value.bit_length() < len(bits):
+                    probes.append((name, value, 0))
+            for name, value, hold in probes:
                 count += 1
-                tb = _gen_smart_auto_tb(gp, top, gold_src, steps=512)
+                tb = _gen_smart_auto_tb(gp, top, gold_src, steps=512, hold_cycles=hold)
                 tb = tb.replace(f"{top} dut_i(", f"{top} #(.{name}({value})) dut_i(")
                 probe = Path(workdir) / f"probe_{count}.v"
                 probe.write_text(tb, encoding="utf8")
