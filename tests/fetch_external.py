@@ -1,0 +1,67 @@
+"""Materialize the locked external evaluation set; keep upstream license headers."""
+import argparse
+import hashlib
+from pathlib import Path
+import urllib.request
+
+
+SOURCES = {
+    "axis_frame_len": ("alexforencich/verilog-axis",
+        "48ff7a7e2ef782cf778d47910cf85835c64b1bce", "49ce097a1c24903344f483075721e6c84ba905e2"),
+    "axis_rate_limit": ("alexforencich/verilog-axis",
+        "48ff7a7e2ef782cf778d47910cf85835c64b1bce", "e748a15c5466070b36bb4878cea483072ba73759"),
+    "uart_rx": ("alexforencich/verilog-uart",
+        "1b867e53af738e4a8bc7c839ca2f1c07f40382dc", "9c7985daa41c48154ab216fe839a6bba756b463f"),
+    "eth_axis_rx": ("alexforencich/verilog-ethernet",
+        "77320a9471d19c7dd383914bc049e02d9f4f1ffb", "bd56e28e4dbcdf14c184a3d01a21f26aba460c84"),
+}
+
+
+PROJECT_F = {
+    "display/display_24x18": "eb0632a218511f508c8e7c0889cfb59baf0bbfd5",
+    "display/tmds_encoder_dvi": "58744a86b107e80c33fd257f36ead2be7f8277f1",
+    "graphics/draw_line": "5ca0cdd534150c2f18d27dbb901cb94c7d8f34db",
+    "maths/sqrt_int": "c79f685d0f676a85700c037ed55cc3578a061603",
+}
+
+
+RTLLM = {
+    "Others/calendar": "25a57565ec267bb64ef5edb0edfa7e92fb75a006",
+    "Others/traffic_light": "9f50e86dee70bda220a8fe35d609d2b2c82a129d",
+    "Others/pulse_detect": "12ca68b1b149bc458d1463835981d2cc1cd320b2",
+    "RISC-V/instr_reg": "e413e8deca9851163a93dec4399daf1fc98f54db",
+}
+
+
+def fetch(root, project_f=False, rtllm=False):
+    sources = [(name, repo, rev, f"rtl/{name}.v", blob) for name, (repo, rev, blob) in SOURCES.items()]
+    if project_f:
+        sources = [(Path(path).name, "projf/projf-explore", "dd212c2e5e0e0d8bdcf93ba077630dbfd49ae708",
+                    f"lib/{path}.sv", blob) for path, blob in PROJECT_F.items()]
+    if rtllm:
+        sources = [(Path(path).name, "hkust-zhiyao/RTLLM", "51ed553d0ffd32797a1a0a13e051656bf302c81f",
+                    f"Miscellaneous/{path}/verified_{Path(path).name}.v", blob) for path, blob in RTLLM.items()]
+    for name, repo, rev, path, blob in sources:
+        dest = root / name / "rtl.v"
+        url = f"https://raw.githubusercontent.com/{repo}/{rev}/{path}"
+        if dest.exists():
+            data = dest.read_bytes()
+        else:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                data = response.read()
+        if hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() != blob:
+            raise ValueError(f"Unexpected contents at {dest}")
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        print(name, len(data.splitlines()), url)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--project-f", action="store_true")
+    group.add_argument("--rtllm", action="store_true")
+    args = parser.parse_args()
+    fetch(args.directory, args.project_f, args.rtllm)
