@@ -15,6 +15,7 @@ from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
+from .area import area_evidence, resource_feedback, next_goal
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
 from ..skills.patterns import features, guidance, public_id, retrieve
@@ -173,6 +174,7 @@ class RTLOptNodes:
             if not isinstance(weights, dict):
                 raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
             book = dict(features=keys, **retrieve(keys, weights))
+            book["area_evidence"] = area_evidence(netlist, base_metrics)
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
             "public_id": known, "rulebook": book, "elites": [],
@@ -434,7 +436,13 @@ class RTLOptNodes:
                             "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
                             "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
             ids = []
-            if state.get("rulebook") and tag in ("C_sta","D_structure","E_review") and not parent:
+            if state.get("rulebook") and tag == "D_structure" and tag not in strategies:
+                sections = [original, state["rulebook"]["area_evidence"], plan["evidence"], feedback,
+                            state["path_guidance"],
+                            "独立推导一份节省面积的结构。先判断哪类资源能真正省下，"
+                            "再估算新增选择、译码和寄存成本。所有内部位宽必须覆盖可配置参数的边界。"
+                            "只改有收益的逻辑，其余保持原样，返回完整模块。"]
+            elif state.get("rulebook") and tag in ("C_sta","D_structure","E_review") and not parent:
                 ids, advice = guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
                 if advice:
                     sections.append(advice)
@@ -509,6 +517,8 @@ class RTLOptNodes:
                 self._log("Strong first wave; skip extra requests")
             if len(first) < len(branch_specs) and not converged:
                 feedback = summarize(base_m, results)
+                if state.get("rulebook"):
+                    feedback += "\n" + resource_feedback(base_m, results)
                 parent = recovery_target(base_m, results)
                 if not any(frontier(results)):
                     parent = next((r for r in results if not r["equiv"].passed and r["rtl"] and
@@ -519,7 +529,7 @@ class RTLOptNodes:
                 # Retain one independent Skill search to avoid anchoring both
                 # branches to the same unsuccessful implementations.
                 deepen = stalled(base_m, results)
-                extra = [pool.submit(_run_branch, *branch_specs[3], feedback if strategies else ""),
+                extra = [pool.submit(_run_branch, *branch_specs[3], feedback if strategies or state.get("rulebook") else ""),
                          pool.submit(_run_branch, *branch_specs[4], feedback, parent, deepen)]
                 results.extend(collect(branch_specs[3:], extra))
         if not results:
@@ -685,7 +695,8 @@ class RTLOptNodes:
                         f"上一代 {parent_tag} 面积 {m.area}，延迟 {m.abc_delay_ps} ps。"
                         f"基线上限 {base_m.area} 和 {base_m.abc_delay_ps} ps。",
                         parent["rtl"], m.critical_path_summary, state.get("last_feedback","")[:500],
-                        "围绕关键路径只改变一个局部逻辑锥，保持边界寄存器、复位、停顿与参数行为。"
+                        resource_feedback(base_m, [parent]), next_goal(base_m, parent),
+                        "只改变一个局部逻辑锥，保持边界寄存器、复位、停顿与参数行为。"
                         "避免重复已测结构，输出完整模块。", advice]
         elif phase == "repair" and state.get("recovery"):
             sections = [state["active_skills_text"], state["recovery"]["task"], "原始设计\n" + state["baseline_rtl"],

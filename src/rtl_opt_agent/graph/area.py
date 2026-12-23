@@ -1,0 +1,71 @@
+"""Explain area opportunities from the current input, without producing RTL."""
+from collections import Counter, defaultdict
+
+
+def area_evidence(module, base):
+    widths = Counter()
+    shared = defaultdict(list)
+    mux_load = Counter()
+    for cell in module.get("cells", {}).values():
+        kind, pins = cell["type"], cell["connections"]
+        if kind not in ("$mux","$pmux","$add","$sub","$mul","$lt","$gt","$ge","$le","$eq"):
+            continue
+        width = len(pins.get("Y", []))
+        widths[kind] += width
+        if kind in ("$mux","$pmux"):
+            for b in pins.get("S", []):
+                if isinstance(b, int):
+                    mux_load[b] += width
+        else:
+            for pin in ("A","B"):
+                bits = tuple(pins.get(pin, []))
+                if len(bits)>=3 and any(isinstance(b,int) for b in bits):
+                    shared[bits].append(kind)
+    aliases = {tuple(net["bits"]): name for name,net in module.get("netnames",{}).items()
+               if not net.get("hide_name") and not name.startswith("$")}
+    repeated = sorted(((len(ops),aliases[key],ops) for key,ops in shared.items()
+                       if key in aliases and len(ops)>1),reverse=True)
+    costs = "、".join(f"{k} {v}" for k,v in widths.most_common(5))
+    notes = [f"映射后触发器面积占比 {base.seq_area_ratio:.1%}。映射前各算子累计输出位数：{costs or '无'}。"]
+    if repeated:
+        notes.append("重复操作数：" + "；".join(f"{name} 参与 {n} 次运算（{','.join(ops[:4])}）"
+                                         for n,name,ops in repeated[:3]))
+    if mux_load:
+        notes.append(f"单个选择位最多控制 {max(mux_load.values())} 位数据。")
+    if base.seq_area_ratio >= .4:
+        notes.append("优先减少必须跨拍存储的信息。检查不同寄存器能否由共同状态恢复、有效位能否编码占用、"
+                     "仅供一个下游函数使用的操作数能否换成更窄的充分结果。"
+                     "检查多路同时有效、连续更新、空闲拍原值和复位后的未知位。")
+    elif repeated or widths["$mul"] or widths["$add"]+widths["$sub"]>widths["$mux"]:
+        notes.append("优先比较代数因式分解、共享部分结果与互斥运算共用一个算术单元。"
+                     "仅在截断、舍入和符号规则允许时合并；多项累加对比平衡树与串行链。")
+    else:
+        notes.append("从各输出真值关系逆推共享译码或掩码，提取公共默认数据，减少宽选择器的输入数。"
+                     "重叠条件必须保持原优先级，不得假定互斥。")
+    return "\n".join(notes)
+
+
+def resource_feedback(base, trials):
+    notes = []
+    for trial in trials:
+        m = trial["metrics"]
+        if not trial["equiv"].passed or not m.ok:
+            continue
+        changes = Counter(m.cell_counts)
+        changes.subtract(base.cell_counts)
+        delta = sorted(((abs(v),k,v) for k,v in changes.items() if v), reverse=True)
+        detail = "、".join(f"{k} {v:+d}" for _,k,v in delta[:4]) or "映射单元数量未变"
+        notes.append(f"{trial['tag']} 相对原版时序单元面积 {m.seq_area-base.seq_area:+.2f}，"
+                     f"组合面积 {m.comb_area-base.comb_area:+.2f}，{detail}")
+    return "\n".join(notes)
+
+
+def next_goal(base, trial):
+    m = trial["metrics"]
+    if m.abc_delay_ps > base.abc_delay_ps:
+        return "保留节省面积的部分，只缩短超限路径，不复制整个数据通路。"
+    slack = base.abc_delay_ps - m.abc_delay_ps
+    if m.area >= base.area*.98 or m.area*base.abc_delay_ps > base.area*m.abc_delay_ps:
+        return (f"已有 {slack:.2f} ps 时序余量。找出不在关键路径上的重复逻辑或冗余状态，"
+                "尽量同时保留时序收益，避免为小幅加速复制宽运算。")
+    return "保留面积收益，只对关键路径上最深的局部逻辑重新分组，比较控制和数据到达顺序。"
