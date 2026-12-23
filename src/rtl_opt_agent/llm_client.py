@@ -24,6 +24,10 @@ class LLMResponse:
     calls: int = 1
 
 
+class GenerationUnavailable(RuntimeError):
+    """No usable model response after transport retries."""
+
+
 class DeepSeekClient:
     """Zero-overhead OpenAI-compatible HTTP client tuned for DeepSeek MaaS endpoints."""
 
@@ -104,7 +108,7 @@ class DeepSeekClient:
                 last_err = e
                 if attempt < retries:
                     time.sleep(1.5 * (attempt + 1))
-        raise RuntimeError(f"LLM API call failed after retries: {last_err}")
+        raise GenerationUnavailable(f"LLM API call failed after retries: {last_err}")
 
 
 def extract_verilog_and_note(text: str, top_module: str = "") -> tuple[str, str]:

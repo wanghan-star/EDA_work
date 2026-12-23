@@ -12,8 +12,8 @@ from ..config import AppConfig
 from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
-from .search import recovery_prompt, recovery_target, summarize, frontier
-from ..llm_client import DeepSeekClient, extract_verilog_and_note
+from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
+from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
 
@@ -323,7 +323,7 @@ class RTLOptNodes:
         plan = state["search_plan"]
 
         def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "",
-                        parent=None) -> Dict[str, Any]:
+                        parent=None, deepen=False) -> Dict[str, Any]:
             targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
             original = f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```"
             sections = [
@@ -342,6 +342,13 @@ class RTLOptNodes:
                             "只修复差异，保留其结构。\n" + parent["equiv"].feedback_text()[:900])
                 sections = [sections[-1], feedback, task,
                             "待修改候选\n" + parent["rtl"], "仅返回修改后完整模块。"]
+            elif deepen and tag not in strategies:
+                sections = [original, feedback, plan["evidence"], plan["action"],
+                            "前三路未获得明显双指标收益。根据原文独立推导两个不同的硬件结构，"
+                            "比较寄存器位数、选择层数和最长进位链，只实现代价较低的一个。"
+                            "若缩窄有状态的量，先从初值、所有加载和递推分支证明可达范围闭合，"
+                            "包括负下界与正上界，再决定符号扩展。保留未复位寄存器和无效拍的可观察值。"
+                            "保持参数可配置和每个端口的声明。只输出完整 RTL。"]
             elif tag in strategies:
                 system = ("你是数字电路工程师。保持端口、参数、每拍行为和复位语义。"
                           "先逐拍推导输入、有效信号、寄存器、输出之间的依赖，再实施指定的一种优化。"
@@ -370,8 +377,6 @@ class RTLOptNodes:
                     # reference in a separate message so examples cannot override them.
                     system += "\n" + state["design_focus"]
                     sections = [sections[0], variant + "用新的局部变量实现上述方法，保持端口行为。"]
-            elif tag == "D_structure" and state["circuit_type"] == "sequential":
-                sections = [original, feedback, plan["evidence"], plan["action"]]
             elif tag == "D_structure" and state["design_focus"]:
                 sections.append("Mandatory architecture where applicable. Follow each equation, "
                                 "retain the original interface and derive the implementation yourself.\n"
@@ -429,6 +434,7 @@ class RTLOptNodes:
                 )
             return {
                 "tag": tag,
+                "replanned": deepen and not parent and tag not in strategies,
                 "parent": parent["tag"] if parent else "",
                 "rtl": cand_rtl,
                 "path": cand_path,
@@ -438,11 +444,23 @@ class RTLOptNodes:
                 "metrics": synth_m,
             }
 
+        failed = []
+        def collect(specs, futures):
+            batch = []
+            for spec, future in zip(specs, futures):
+                try:
+                    batch.append(future.result())
+                except GenerationUnavailable as exc:
+                    failed.append(spec[0])
+                    self._log(f"{spec[0]} unavailable after retries: {exc}")
+            return batch
+
         self._log(f"Generating {len(branch_specs)} RTL candidates...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             first = branch_specs[:3]
             futs = [pool.submit(_run_branch, *spec) for spec in first]
-            results = [f.result() for f in futs]
+            results = collect(first, futs)
+            first_count = len(results)
             if len(first) < len(branch_specs):
                 feedback = summarize(base_m, results)
                 parent = recovery_target(base_m, results)
@@ -452,15 +470,19 @@ class RTLOptNodes:
                 # Keep D independent of any candidate source. E may refine a near miss.
                 if parent and len(parent["rtl"]) > 9000:
                     parent = None
-                extra = [pool.submit(_run_branch, *branch_specs[3], feedback),
-                         pool.submit(_run_branch, *branch_specs[4], feedback, parent)]
-                results.extend(f.result() for f in extra)
+                # Retain one independent Skill search to avoid anchoring both
+                # branches to the same unsuccessful implementations.
+                deepen = stalled(base_m, results)
+                extra = [pool.submit(_run_branch, *branch_specs[3], feedback if strategies else ""),
+                         pool.submit(_run_branch, *branch_specs[4], feedback, parent, deepen)]
+                results.extend(collect(branch_specs[3:], extra))
+        if not results:
+            raise GenerationUnavailable("All exploration requests failed")
 
         total_in = sum(r["resp"].prompt_tokens for r in results)
         total_out = sum(r["resp"].completion_tokens for r in results)
-        max_elapsed = max(r["resp"].elapsed_s for r in results[:len(first)])
-        if len(first) < len(results):
-            max_elapsed += max(r["resp"].elapsed_s for r in results[len(first):])
+        max_elapsed = max((r["resp"].elapsed_s for r in results[:first_count]), default=0.0)
+        max_elapsed += max((r["resp"].elapsed_s for r in results[first_count:]), default=0.0)
 
         for r in results:
             eq_s = "PASS" if r["equiv"].passed else "FAIL"
@@ -502,6 +524,7 @@ class RTLOptNodes:
 
         # Keep a bounded summary of other architectures for refinement.
         tried_notes = list(state.get("tried_notes", []))
+        tried_notes.extend(f"{tag}: request unavailable after retries" for tag in failed)
         for loser in losers:
             if loser["equiv"].passed and loser["metrics"].ok:
                 lm = loser["metrics"]
@@ -553,6 +576,7 @@ class RTLOptNodes:
             "alternative_feedback": retry["equiv"].feedback_text() if retry else "",
             "generations": [
                 dict(_generation_record(state, r["tag"], r["rtl"], r["resp"]),
+                     replanned=r["replanned"],
                      parent=r["parent"], verified=r["equiv"].passed,
                      area=r["metrics"].area, delay_ps=r["metrics"].abc_delay_ps,
                      frontier=r["tag"] in frontier_tags) for r in results

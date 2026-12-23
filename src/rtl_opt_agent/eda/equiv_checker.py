@@ -270,6 +270,12 @@ def _gen_smart_auto_tb(
     else:
         L.append("      #10;")
     L.append("    end")
+    if clk and not data_ins:
+        # A free-running machine can need thousands of uninterrupted clocks
+        # before its high bits change. Random resets keep restarting it.
+        L.append("    repeat (8192) begin")
+        L.extend(emit_tick())
+        L.append("    end")
     if clk and data_ins:
         # Random wide settings rarely let a down-counter expire. Hold the buses
         # stable and vary the duration of levels independently of the clock.

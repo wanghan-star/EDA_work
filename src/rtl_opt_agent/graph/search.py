@@ -10,6 +10,8 @@ def plan_search(state):
     metrics = state["baseline_metrics"]
     profile = (f"映射前触发器位数，内部 {internal}，直连输出 {visible}，"
                f"最大共用使能覆盖 {shape['shared_enable']} 位。")
+    if shape.get("registers"):
+        profile += shape["registers"] + "。常量值是原始比特模式。先核对符号、复位值和各自数据条件。"
     if internal > 0 and (internal >= visible or metrics.seq_area_ratio >= .35):
         target = "storage"
         action = ("先逐拍列出必须保留的最小信息。若多份数据只供同一后续运算，"
@@ -61,6 +63,19 @@ def recovery_target(base, trials):
             if loss <= 0.25 and gain >= 0.005:
                 candidates.append((gain / (0.01 + loss), r))
     return max(candidates, key=lambda pair: pair[0])[1] if candidates else None
+
+
+def stalled(base, trials):
+    """A first wave is flat if it found no credible, legal joint improvement."""
+    if not _usable(base):
+        return False
+    for r in frontier(trials):
+        m = r["metrics"]
+        if m.area <= base.area and m.abc_delay_ps <= base.abc_delay_ps:
+            gain = .625 * (1 - m.area/base.area) + .375 * (1 - m.abc_delay_ps/base.abc_delay_ps)
+            if gain >= .01:
+                return False
+    return True
 
 
 def recovery_prompt(base, parent):

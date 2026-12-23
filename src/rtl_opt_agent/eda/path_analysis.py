@@ -76,6 +76,42 @@ def localize_mismatch(mod: dict, message: str) -> str:
     return ("候选输出 " + failed[1] + " 的上游逻辑（从近到远）" + "，".join(notes)) if notes else ""
 
 
+def register_evidence(mod):
+    """Group registers by control and trace direct arithmetic users of their Q bits."""
+    names = {}
+    for name, net in mod.get("netnames", {}).items():
+        if not net.get("hide_name") and not name.startswith("$"):
+            names.setdefault(tuple(net["bits"]), name)
+    users = defaultdict(set)
+    groups = defaultdict(list)
+    for cell in mod.get("cells", {}).values():
+        kind, pins = cell["type"], cell["connections"]
+        if "ff" in kind and "Q" in pins:
+            controls = tuple((k, tuple(v)) for k, v in sorted(pins.items()) if k not in ("D","Q"))
+            params = tuple((k, v) for k, v in sorted(cell.get("parameters", {}).items()) if "POLARITY" in k)
+            groups[kind, controls, params].append(cell)
+        if kind not in {"$add","$sub","$mul","$lt","$gt","$le","$ge","$eq","$ne"}:
+            continue
+        for k, other in (("A", "B"), ("B", "A")):
+            v = pins.get(other, [])
+            const = "".join(reversed(v)) if v and all(b in ("0","1") for b in v) else ""
+            desc = kind[1:] + (f"(0x{int(const, 2):x})" if const else "")
+            for b in _bits(pins.get(k, [])):
+                users[b].add(desc)
+    def size(group):
+        return sum(len(cell["connections"]["Q"]) for cell in group)
+    notes = []
+    for group in sorted(groups.values(), key=size, reverse=True)[:4]:
+        regs = []
+        for cell in sorted(group, key=lambda c: -len(c["connections"]["Q"]))[:4]:
+            q = tuple(cell["connections"]["Q"])
+            ops = sorted(set().union(*(users.get(b, set()) for b in q)))
+            name = names.get(q, "L" + (_line(cell) or "?"))
+            regs.append(f"{name}[{len(q)}位]" + ("→" + ",".join(ops[:4]) if ops else ""))
+        notes.append(f"控制连接相同的 {size(group)} 位中有 " + "、".join(regs))
+    return "。".join(notes)
+
+
 def shape_profile(mod: dict) -> dict:
     """Estimate storage and repeated datapath opportunities, independent of HDL names."""
     state, enables, ops = Counter(), Counter(), Counter()
@@ -91,7 +127,7 @@ def shape_profile(mod: dict) -> dict:
                 enables[bit] += len(q)
         elif "Y" in pins:
             ops[kind] += 1
-    return dict(internal=state["internal"], output=state["output"],
+    return dict(internal=state["internal"], output=state["output"], registers=register_evidence(mod),
                 shared_enable=max(enables.values(), default=0), operators=dict(ops))
 
 
