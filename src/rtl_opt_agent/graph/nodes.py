@@ -6,6 +6,8 @@ import os
 import hashlib
 from pathlib import Path
 import time
+import json
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import AppConfig
@@ -15,6 +17,7 @@ from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
+from ..skills.patterns import features, guidance, public_id, retrieve
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
 
 
@@ -38,6 +41,21 @@ Output format (STRICT):
 def rtl_token_limit(source: str) -> int:
     """Allow room for a complete long module while bounding generation cost."""
     return min(8192, max(4096, (len(source) + 1) // 2))
+
+
+def parameter_guard(names, original, proposed):
+    """Conservative check for declared-but-disconnected configuration inputs."""
+    if not names:
+        return None
+    def tokens(source):
+        code = re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', " ", source, flags=re.S)
+        return re.findall(r"[a-zA-Z_][a-zA-Z_0-9$]*", code)
+    before, after = tokens(original), tokens(proposed)
+    missing = [k for k in names if k not in after or (before.count(k)>1 and after.count(k)<2)]
+    if missing:
+        return EquivResult(passed=False, method="parameter_guard",
+                           error="保留参数并用其推导位宽和逻辑，不得固定为默认值：" + ", ".join(missing))
+    return None
 
 
 def primary_delay(m: SynthMetrics) -> float:
@@ -143,7 +161,22 @@ class RTLOptNodes:
             f"LTP={base_metrics.ltp} | SeqArea={base_metrics.seq_area_ratio*100:.1f}% ({base_metrics.seq_cells}FF) | Flags={flags}"
         )
 
+        shape = shape_profile(netlist)
+        known = public_id(rtl_src)
+        book = {}
+        if not known and not state["offline"]:
+            keys = features(netlist, shape, rtl_src)
+            if base_metrics.ltp >= 10:
+                keys.append("deep")
+            path = os.getenv("RTL_SKILL_WEIGHTS")
+            weights = json.loads(Path(path).read_text(encoding="utf8")) if path else {}
+            if not isinstance(weights, dict):
+                raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
+            book = dict(features=keys, **retrieve(keys, weights))
+        self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
+            "public_id": known, "rulebook": book, "elites": [],
+            "parameters": list(netlist.get("parameter_default_values", {})) if book else [],
             "baseline_rtl": rtl_src,
             "ports": ports,
             "circuit_type": circuit_type,
@@ -152,7 +185,7 @@ class RTLOptNodes:
             "baseline_metrics": base_metrics,
             "diagnostic_brief": brief,
             "path_guidance": describe_cone(netlist, base_metrics),
-            "shape_profile": shape_profile(netlist),
+            "shape_profile": shape,
             "best_rtl": rtl_src,
             "best_metrics": base_metrics,
             "best_equiv": None,
@@ -400,6 +433,11 @@ class RTLOptNodes:
                             "只选一个有实测依据的局部逻辑锥优化。先标出它的输入、输出和寄存器边界，"
                             "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
                             "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
+            ids = []
+            if state.get("rulebook") and tag in ("C_sta","D_structure","E_review") and not parent:
+                ids, advice = guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
+                if advice:
+                    sections.append(advice)
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -417,11 +455,12 @@ class RTLOptNodes:
                 fh.write(cand_rtl + "\n")
 
             eq_dir = os.path.join(state["workdir"], f"equiv_iter1_{tag}")
-            eq_res = self.equiv.verify(
+            eq_res = parameter_guard(state.get("parameters"), state["baseline_rtl"], cand_rtl) or self.equiv.verify(
                 gold_path=state["baseline_path"],
                 opt_path=cand_path,
                 top=state["top_module"],
                 workdir=eq_dir,
+                probe_parameters=bool(state.get("parameters")),
                 circuit_type=state["circuit_type"],
                 tb_file=state.get("tb_file", ""),
                 enable_formal=state.get("enable_formal", True),
@@ -434,6 +473,7 @@ class RTLOptNodes:
                 )
             return {
                 "tag": tag,
+                "rules": ids,
                 "replanned": deepen and not parent and tag not in strategies,
                 "parent": parent["tag"] if parent else "",
                 "rtl": cand_rtl,
@@ -461,7 +501,13 @@ class RTLOptNodes:
             futs = [pool.submit(_run_branch, *spec) for spec in first]
             results = collect(first, futs)
             first_count = len(results)
-            if len(first) < len(branch_specs):
+            converged = state.get("rulebook") and any(
+                r["metrics"].area <= .8 * base_m.area and
+                r["metrics"].abc_delay_ps <= .92 * base_m.abc_delay_ps
+                for r in frontier(results))
+            if converged:
+                self._log("Strong first wave; skip extra requests")
+            if len(first) < len(branch_specs) and not converged:
                 feedback = summarize(base_m, results)
                 parent = recovery_target(base_m, results)
                 if not any(frontier(results)):
@@ -571,12 +617,14 @@ class RTLOptNodes:
                             + retry["equiv"].feedback_text()[:900], "tag": retry["tag"]}
         frontier_tags = {r["tag"] for r in frontier(results)}
         return {
+            "elites": [{k: r[k] for k in ("tag","metrics","rtl","equiv","rules")}
+                       for r in frontier(results)] if state.get("rulebook") else [],
             "recovery": recovery,
             "alternative_rtl": retry["rtl"] if retry else "",
             "alternative_feedback": retry["equiv"].feedback_text() if retry else "",
             "generations": [
                 dict(_generation_record(state, r["tag"], r["rtl"], r["resp"]),
-                     replanned=r["replanned"],
+                     replanned=r["replanned"], rules=r["rules"],
                      parent=r["parent"], verified=r["equiv"].passed,
                      area=r["metrics"].area, delay_ps=r["metrics"].abc_delay_ps,
                      frontier=r["tag"] in frontier_tags) for r in results
@@ -620,7 +668,26 @@ class RTLOptNodes:
             f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
         ]
 
-        if phase == "repair" and state.get("recovery"):
+        parent_tag = (state.get("recovery") or {}).get("tag", "")
+        ids = []
+        if phase == "refine" and state.get("elites"):
+            pool = state["elites"]
+            used = [r.get("parent") for r in state["generations"]]
+            parent = max(pool, key=lambda r: (-used.count(r["tag"]),
+                         compute_objective_gain(base_m, r["metrics"])))
+            parent_tag = parent["tag"]
+            previously_used = {i for g in state["generations"] for i in g.get("rules", [])}
+            unused = [i for i in state["rulebook"]["try_ids"] if i not in previously_used]
+            book = dict(state["rulebook"], try_ids=unused) if unused else state["rulebook"]
+            ids, advice = guidance(book, 0 if unused else iteration + 1)
+            m = parent["metrics"]
+            sections = [state["active_skills_text"], "原始设计是唯一功能参照\n" + state["baseline_rtl"],
+                        f"上一代 {parent_tag} 面积 {m.area}，延迟 {m.abc_delay_ps} ps。"
+                        f"基线上限 {base_m.area} 和 {base_m.abc_delay_ps} ps。",
+                        parent["rtl"], m.critical_path_summary, state.get("last_feedback","")[:500],
+                        "围绕关键路径只改变一个局部逻辑锥，保持边界寄存器、复位、停顿与参数行为。"
+                        "避免重复已测结构，输出完整模块。", advice]
+        elif phase == "repair" and state.get("recovery"):
             sections = [state["active_skills_text"], state["recovery"]["task"], "原始设计\n" + state["baseline_rtl"],
                         "待修改候选\n" + state["recovery"]["rtl"], "只返回修改后的完整模块。"]
         elif phase == "repair":
@@ -710,11 +777,19 @@ class RTLOptNodes:
 
         if state.get("path_guidance") and not state.get("recovery"):
             sections.append("原始设计的依赖信息\n" + state["path_guidance"])
-        if state["design_focus"] and not state.get("recovery"):
+        if state["design_focus"] and not state.get("recovery") and not (phase=="refine" and parent_tag):
             sections.append("Audit the previous design against these Skill steps. Implement missing "
                             "steps and check the edge cases carefully.\n" + state["design_focus"])
-        if phase == "refine" and state["best_iteration"]:
+        if phase == "refine" and state["best_iteration"] and not parent_tag:
             sections.append(f"## Original behavior for cross-checking\n{state['baseline_rtl']}")
+        if state.get("rulebook") and phase == "repair":
+            parent_tag = parent_tag or state["generations"][-1]["tag"]
+            context = "\n".join(sections)
+            lines = (state.get("recovery") or {}).get("rtl", state["candidate_rtl"]).splitlines()
+            locs = list(dict.fromkeys(int(i) for i in re.findall(r"@L(\d+)", context)))[:5]
+            if locs:
+                sections.append("首先核查差异位的驱动，保持其他逻辑不变。候选行号与内容\n" +
+                                "\n".join(f"{i} {lines[i-1][:180]}" for i in locs if 0<i<=len(lines)))
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(sections)},
@@ -743,7 +818,7 @@ class RTLOptNodes:
 
         return {
             "generations": state["generations"] + [dict(_generation_record(state, tag, cand_rtl, resp),
-                            parent=(state.get("recovery") or {}).get("tag", ""))],
+                            parent=parent_tag, rules=ids)],
             "recovery": None,
             "candidate_rtl": cand_rtl,
             "candidate_path": cand_path,
@@ -764,11 +839,13 @@ class RTLOptNodes:
     def verify_equivalence(self, state: AgentState) -> Dict[str, Any]:
         tag = f"iter{state['iteration']}_r{state['repair_attempts']}"
         eq_dir = os.path.join(state["workdir"], f"equiv_{tag}")
-        eq_res = self.equiv.verify(
+        eq_res = parameter_guard(state.get("parameters"), state["baseline_rtl"],
+                                 state["candidate_rtl"]) or self.equiv.verify(
             gold_path=state["baseline_path"],
             opt_path=state["candidate_path"],
             top=state["top_module"],
             workdir=eq_dir,
+            probe_parameters=bool(state.get("parameters")),
             circuit_type=state["circuit_type"],
             tb_file=state.get("tb_file", ""),
             enable_formal=state.get("enable_formal", True),
@@ -959,7 +1036,10 @@ class RTLOptNodes:
             if base_m.abc_delay_ps > 0 else 0.0
         )
 
-        if iteration >= max_iter:
+        if state.get("rulebook") and area_save >= .20 and delay_save >= .08:
+            done = True
+            stop_reason = "Strong improvement on both metrics"
+        elif iteration >= max_iter:
             done = True
             stop_reason = f"Reached max_iterations ({max_iter})"
         elif best_m.area < 40.0 and area_save >= 0.02 and iteration >= 2:
@@ -972,12 +1052,29 @@ class RTLOptNodes:
             done = True
             stop_reason = f"Early stop: {no_improve_streak} consecutive non-improving rounds after gain"
 
+        elites = state.get("elites", [])
+        generations = state["generations"]
+        if state.get("rulebook") and (iteration > 1 or state["repair_attempts"]):
+            trial = dict(generations[-1], verified=cand_eq.passed, area=cand_m.area,
+                         delay_ps=cand_m.abc_delay_ps)
+            generations = generations[:-1] + [trial]
+            child = dict(tag=trial["tag"], rtl=state["candidate_rtl"], metrics=cand_m,
+                         equiv=cand_eq, rules=trial["rules"])
+            elite_front = list(frontier(elites + [child]))
+            if len(elite_front) > 6:
+                middle = sorted(elite_front[1:-1], key=lambda r:
+                                compute_objective_gain(base_m, r["metrics"]), reverse=True)
+                elite_front = [elite_front[0], *middle[:4], elite_front[-1]]
+            elites = elite_front
+        if not done and state.get("rulebook") and no_improve_streak >= 2 and not elites:
+            done, stop_reason = True, "No verified parent after two unsuccessful rounds"
         if done:
             self._log(f"Stopping optimization: {stop_reason}")
         else:
             self._log(f"Proceeding to Iter {iteration + 1} (refine on {self.cfg.llm_model_strong})")
 
         return {
+            "elites": elites, "generations": generations,
             "best_rtl": best_rtl,
             "best_metrics": best_m,
             "best_equiv": best_equiv,

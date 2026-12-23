@@ -3,6 +3,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import urllib.request
+from urllib.parse import quote
 
 
 SOURCES = {
@@ -33,17 +34,26 @@ RTLLM = {
 }
 
 
-def fetch(root, project_f=False, rtllm=False):
+NEW_INPUTS = {
+    "Miscellaneous/Others/parallel2serial": "40400e00878b652ca2455fcf804471bee8605179",
+    "Miscellaneous/Signal generation/signal_generator": "8c748addf3c61ab76134c0b4c1030e26d343e922",
+    "Miscellaneous/Frequency divider/freq_divbyeven": "0264f3d703bec904445c287108d6e979c58dab4f",
+    "Control/Counter/JC_counter": "c1aea4296f53c0c26ae3d2fc397034887f8490c2",
+}
+
+
+def fetch(root, project_f=False, rtllm=False, group_l=False):
     sources = [(name, repo, rev, f"rtl/{name}.v", blob) for name, (repo, rev, blob) in SOURCES.items()]
     if project_f:
         sources = [(Path(path).name, "projf/projf-explore", "dd212c2e5e0e0d8bdcf93ba077630dbfd49ae708",
                     f"lib/{path}.sv", blob) for path, blob in PROJECT_F.items()]
-    if rtllm:
+    if rtllm or group_l:
+        paths = NEW_INPUTS if group_l else {"Miscellaneous/"+p: b for p,b in RTLLM.items()}
         sources = [(Path(path).name, "hkust-zhiyao/RTLLM", "51ed553d0ffd32797a1a0a13e051656bf302c81f",
-                    f"Miscellaneous/{path}/verified_{Path(path).name}.v", blob) for path, blob in RTLLM.items()]
+                    f"{path}/verified_{Path(path).name}.v", blob) for path, blob in paths.items()]
     for name, repo, rev, path, blob in sources:
         dest = root / name / "rtl.v"
-        url = f"https://raw.githubusercontent.com/{repo}/{rev}/{path}"
+        url = f"https://raw.githubusercontent.com/{repo}/{rev}/{quote(path)}"
         if dest.exists():
             data = dest.read_bytes()
         else:
@@ -63,5 +73,6 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--project-f", action="store_true")
     group.add_argument("--rtllm", action="store_true")
+    group.add_argument("--group-l", action="store_true")
     args = parser.parse_args()
-    fetch(args.directory, args.project_f, args.rtllm)
+    fetch(args.directory, args.project_f, args.rtllm, args.group_l)

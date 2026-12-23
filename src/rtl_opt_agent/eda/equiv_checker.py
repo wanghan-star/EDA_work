@@ -578,13 +578,15 @@ class EquivChecker:
         circuit_type: str,
         tb_file: str = "",
         enable_formal: bool = True,
+        probe_parameters: bool = False,
     ) -> EquivResult:
         os.makedirs(workdir, exist_ok=True)
         log_path = os.path.join(workdir, "equiv.log")
 
         # 1) Structural port check via Yosys
         try:
-            gp = self.yosys.extract_ports(gold_path, top)
+            original = {}
+            gp = self.yosys.extract_ports(gold_path, top, netlist=original) if probe_parameters else self.yosys.extract_ports(gold_path, top)
         except Exception as e:
             return EquivResult(passed=False, method="port_check", error=f"Gold port check error: {e}", log_path=log_path)
 
@@ -700,6 +702,37 @@ class EquivChecker:
                 first_mismatch = "[Seed2 Stress Test] " + (log_g2 if not ok_g2 else log_o2)
                 details.append(first_mismatch)
 
+        if sim_ok and probe_parameters:
+            # Probe one parameter at a time. The reference must run successfully
+            # under the same override. This is additional simulation, not proof.
+            count = 0
+            for name, bits in original.get("parameter_default_values", {}).items():
+                if not re.fullmatch(r"[A-Za-z_]\w*", name) or not re.fullmatch("[01]{1,32}", bits):
+                    continue
+                value = 2 * int(bits, 2)
+                if not 4 <= value <= 512 or value.bit_length() >= len(bits):
+                    continue
+                count += 1
+                tb = _gen_smart_auto_tb(gp, top, gold_src, steps=512)
+                tb = tb.replace(f"{top} dut_i(", f"{top} #(.{name}({value})) dut_i(")
+                probe = Path(workdir) / f"probe_{count}.v"
+                probe.write_text(tb, encoding="utf8")
+                gv_path = os.path.join(workdir, f"probe_{count}_gold.vcd")
+                ov_path = os.path.join(workdir, f"probe_{count}_opt.vcd")
+                ok_g, _ = self._run_sim(str(probe), gold_path, gv_path, workdir, "param_gold")
+                if ok_g:
+                    ok_o, error = self._run_sim(str(probe), opt_path, ov_path, workdir, "param_opt")
+                    if ok_o:
+                        ok_o, _, error = compare_vcd_waveforms(parse_vcd(gv_path), parse_vcd(ov_path),
+                                                              out_names, in_names)
+                    if not ok_o:
+                        sim_ok, sim_status = False, "fail"
+                        first_mismatch = f"[{name}={value}] {error[:540]}。参数变化时须同步推导内部位宽。"
+                        details.insert(0, first_mismatch)
+                        break
+                details.append(f"{name}={value}: " + ("MATCH" if ok_g else "reference unavailable"))
+                if count >= 3:
+                    break
         method = f"formal+sim_{tb_source}" if formal_status == "proven" else f"sim_{tb_source}"
         if not sim_ok:
             location = localize_mismatch(candidate_netlist, first_mismatch)

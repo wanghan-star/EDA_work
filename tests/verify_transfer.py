@@ -13,6 +13,11 @@ from rtl_opt_agent.eda.yosys_runner import YosysRunner, detect_top_module
 
 def directed(name):
     # Stimulate rare valid transactions after a fresh reset. No expected RTL here.
+    if name in ("JC_counter", "freq_divbyeven", "signal_generator"):
+        return "rst_n=0; repeat(3) tick; rst_n=1; repeat(16384) tick;"
+    if name == "parallel2serial":
+        return ("rst_n=0; repeat(3) tick; rst_n=1; for(k=0;k<16;k=k+1) begin "
+                "d=k; repeat(8) tick; end")
     if name == "quadrature":
         return ("rst=1; repeat(3) tick; rst=0; sample=1; "
                 "for(k=0;k<2048;k=k+1) begin a=(k&2)?255:0; b=((k+1)&2)?255:0; tick; end "
@@ -102,7 +107,7 @@ ACTIVITY = {"uart_rx": "m_axis_tvalid", "eth_axis_rx": "m_eth_hdr_valid",
             "recognizer": "hit", "sqrt_int": "valid", "draw_line": "done", "display_24x18": "frame"}
 
 
-def check(inputs, outputs, display_width=None):
+def check(inputs, outputs, display_width=None, divisor=None):
     cfg = load_config()
     runner = YosysRunner(cfg)
     checker = EquivChecker(cfg, runner)
@@ -111,12 +116,16 @@ def check(inputs, outputs, display_width=None):
         name = src.parent.name
         if display_width is not None and name != "display_24x18":
             continue
+        if divisor is not None and name != "freq_divbyeven":
+            continue
         opt = outputs / name / "optimized.v"
         top = detect_top_module(str(src))
         ports = runner.extract_ports(str(src), top)
         tb = _gen_smart_auto_tb(ports, top, src.read_text(encoding="utf8"), steps=3000, seed=0x571BF341)
         if display_width is not None:
             tb = tb.replace(f"{top} dut_i(", f"{top} #(.H_RES({display_width})) dut_i(")
+        if divisor is not None:
+            tb = tb.replace(f"{top} dut_i(", f"{top} #(.NUM_DIV({divisor})) dut_i(")
         clk = next(n for n in ("clk_pix","clk","CLK") if n in ports)
         task = "advance" if name == "pwm" else "tick"
         tb = tb.replace("integer k;", f"integer k, j; task {task}; begin #5; {clk}=1; #5; {clk}=0; end endtask")
@@ -134,14 +143,16 @@ def check(inputs, outputs, display_width=None):
                     raise RuntimeError(f"{name}: directed transaction was never observed")
             print(outputs.name, name, eq.passed, eq.first_mismatch or eq.error, flush=True)
             results.append(eq.passed)
-    return len(results) == (1 if display_width is not None else 4) and all(results)
+    return len(results) == (1 if display_width is not None or divisor is not None else 4) and all(results)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("inputs", type=Path)
     parser.add_argument("outputs", type=Path, nargs="+")
-    parser.add_argument("--display-width", type=int, help="separate parameter portability probe for Project F")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--display-width", type=int, help="separate parameter portability probe for Project F")
+    group.add_argument("--divisor", type=int, help="separate parameter portability probe for group L")
     args = parser.parse_args()
-    sys.exit(0 if all([check(args.inputs.resolve(), out.resolve(), args.display_width)
+    sys.exit(0 if all([check(args.inputs.resolve(), out.resolve(), args.display_width, args.divisor)
                        for out in args.outputs]) else 1)

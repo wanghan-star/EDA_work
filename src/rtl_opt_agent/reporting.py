@@ -97,6 +97,8 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
 
     summary_json: Dict[str, Any] = {
         "case_name": state["case_name"],
+        "public_id": state.get("public_id", ""),
+        "rulebook": state.get("rulebook", {}),
         "run_mode": mode,
         "wide_search": state.get("wide_search", False),
         "generations": state.get("generations", []),

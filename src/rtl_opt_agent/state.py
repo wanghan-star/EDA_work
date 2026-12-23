@@ -101,6 +101,10 @@ class IterationRecord:
 
 
 class AgentState(TypedDict, total=False):
+    public_id: str
+    parameters: List[str]
+    rulebook: Dict[str, Any]
+    elites: List[Dict[str, Any]]
     # Problem definition
     case_name: str
     baseline_path: str

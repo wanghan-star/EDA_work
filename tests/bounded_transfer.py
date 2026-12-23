@@ -1,4 +1,4 @@
-"""Additional bounded reset checks on the post-freeze J and K suites."""
+"""Additional bounded reset checks on the J, K and L suites."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -14,10 +14,13 @@ def verify(src, gate, runner):
     top = detect_top_module(str(src))
     name = src.parent.name
     steps = 4 if name in ("life", "diffusion", "pwm", "quadrature") else 10
-    reset, level = {
+    resets = {
         "calendar": ("RST", 1), "traffic_light": ("rst_n", 0),
         "pulse_detect": ("rst_n", 0), "instr_reg": ("rst", 0),
-    }.get(name, ("rst", 1))
+        **{k: ("rst_n", 0) for k in ("JC_counter", "freq_divbyeven", "parallel2serial", "signal_generator")},
+        **{k: ("rst", 1) for k in ("life", "diffusion", "pwm", "quadrature")},
+    }
+    reset, level = resets[name]
     def read(path, alias):
         return (f'read_verilog -sv "{path.as_posix()}"; hierarchy -top {top}; '
                 f'proc; flatten; memory; opt; async2sync; opt; rename {top} {alias}; ')
