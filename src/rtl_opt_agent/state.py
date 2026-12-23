@@ -21,6 +21,8 @@ class SynthMetrics:
     critical_path_summary: str = ""
     error: str = ""
     log_path: str = ""
+    sta_start: str = ""
+    sta_end: str = ""
 
     @property
     def seq_area_ratio(self) -> float:
@@ -127,6 +129,10 @@ class AgentState(TypedDict, total=False):
     active_skill_names: List[str]
     active_skills_text: str
     branch_strategies: Dict[str, str]
+    path_guidance: str
+    shape_profile: Dict[str, Any]
+    search_plan: Dict[str, str]
+    recovery: Optional[Dict[str, str]]
     design_focus: str
 
     # Loop control

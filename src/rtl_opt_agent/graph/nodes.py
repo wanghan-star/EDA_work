@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..config import AppConfig
 from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
+from ..eda.path_analysis import describe_cone, shape_profile
+from .search import recovery_prompt, recovery_target, summarize, frontier
 from ..llm_client import DeepSeekClient, extract_verilog_and_note
 from ..skills import SkillRegistry
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
@@ -117,7 +119,8 @@ class RTLOptNodes:
         os.makedirs(state["outdir"], exist_ok=True)
 
         rtl_src = Path(baseline_path).read_text(encoding="utf-8")
-        ports = self.yosys.extract_ports(baseline_path, top)
+        netlist = {}
+        ports = self.yosys.extract_ports(baseline_path, top, netlist=netlist)
         base_log = os.path.join(workdir, "synth_baseline.log")
         base_metrics = self.yosys.evaluate(
             baseline_path, top, log_path=base_log, include_rtl_profile=True
@@ -143,6 +146,8 @@ class RTLOptNodes:
             "static_hints": hints,
             "baseline_metrics": base_metrics,
             "diagnostic_brief": brief,
+            "path_guidance": describe_cone(netlist, base_metrics),
+            "shape_profile": shape_profile(netlist),
             "best_rtl": rtl_src,
             "best_metrics": base_metrics,
             "best_equiv": None,
@@ -310,18 +315,29 @@ class RTLOptNodes:
             ])
 
         strategies = state.get("branch_strategies", {})
+        plan = state["search_plan"]
 
-        def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "") -> Dict[str, Any]:
+        def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "",
+                        parent=None) -> Dict[str, Any]:
             targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
+            original = f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```"
             sections = [
                 f"## Active Optimization Skills\n{state['active_skills_text']}",
                 f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
                 f"## Task (Iteration 1 — {tag})\n{focus_prompt}\n"
                 f"Baseline Target: Area={base_m.area:.3f} um^2, STA Delay={base_m.abc_delay_ps:.1f} ps, LTP={base_m.ltp}.",
-                f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```",
+                original,
             ]
             system = SYSTEM_PROMPT
-            if tag in strategies:
+            if parent:
+                if parent["equiv"].passed:
+                    task = recovery_prompt(base_m, parent)
+                else:
+                    task = ("修复这份本轮候选。核对首次错误前的输入、复位/保持和位宽。"
+                            "只修复差异，保留其结构。\n" + parent["equiv"].feedback_text()[:900])
+                sections = [sections[-1], feedback, task,
+                            "待修改候选\n" + parent["rtl"], "仅返回修改后完整模块。"]
+            elif tag in strategies:
                 system = ("你是数字电路工程师。保持端口、参数、每拍行为和复位语义。"
                           "先逐拍推导输入、有效信号、寄存器、输出之间的依赖，再实施指定的一种优化。"
                           "连续两个不同输入、停顿和恢复必须完全等价。禁止改变延迟。"
@@ -349,6 +365,8 @@ class RTLOptNodes:
                     # reference in a separate message so examples cannot override them.
                     system += "\n" + state["design_focus"]
                     sections = [sections[0], variant + "用新的局部变量实现上述方法，保持端口行为。"]
+            elif tag == "D_structure" and state["circuit_type"] == "sequential":
+                sections = [original, feedback, plan["evidence"], plan["action"]]
             elif tag == "D_structure" and state["design_focus"]:
                 sections.append("Mandatory architecture where applicable. Follow each equation, "
                                 "retain the original interface and derive the implementation yourself.\n"
@@ -357,6 +375,16 @@ class RTLOptNodes:
                 sections.append("Apply the matching Skill mechanisms explicitly in RTL. Avoid cosmetic "
                                 "changes or expecting synthesis to discover them. Test the exact zero, "
                                 "equality, carry, maximum input, invalid mode and reset branches mentally.")
+            if feedback and feedback not in sections:
+                sections.append(feedback)
+                sections.append("从原始 RTL 推导结构，跳过不符合的建议。"
+                                + ("尝试缩小跨拍保存的状态或合并互斥运算，优先改变数据表示。"
+                                   if tag == "D_structure" else
+                                   "沿报告中的依赖链检查控制和数据到达顺序，尝试局部重排，保持所有接口时序。"))
+            if not parent and (feedback or (tag == "C_sta" and not state["design_focus"])):
+                sections.append(state.get("path_guidance", ""))
+            if tag == "B_area" and not state["design_focus"]:
+                sections.extend([plan["evidence"], plan["action"]])
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -391,6 +419,7 @@ class RTLOptNodes:
                 )
             return {
                 "tag": tag,
+                "parent": parent["tag"] if parent else "",
                 "rtl": cand_rtl,
                 "path": cand_path,
                 "note": note,
@@ -401,20 +430,20 @@ class RTLOptNodes:
 
         self._log(f"Generating {len(branch_specs)} RTL candidates...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            first = branch_specs[:3] if strategies else branch_specs
+            first = branch_specs[:3]
             futs = [pool.submit(_run_branch, *spec) for spec in first]
             results = [f.result() for f in futs]
             if len(first) < len(branch_specs):
-                notes = [f"基线面积 {base_m.area:.2f}，延迟 {primary_delay(base_m):.2f}。首批实测："]
-                for trial in results:
-                    m, eq = trial["metrics"], trial["equiv"]
-                    if eq.passed and m.ok:
-                        outcome = f"面积 {m.area:.2f}，延迟 {primary_delay(m):.2f}"
-                    else:
-                        outcome = (eq.first_mismatch or eq.error or m.error)[:150]
-                    notes.append(f"{strategies.get(trial['tag'], '常规化简')} → {outcome}")
-                feedback = "\n".join(notes)
-                extra = [pool.submit(_run_branch, *spec, feedback) for spec in branch_specs[3:]]
+                feedback = summarize(base_m, results)
+                parent = recovery_target(base_m, results)
+                if not any(frontier(results)):
+                    parent = next((r for r in results if not r["equiv"].passed and r["rtl"] and
+                                   (r["equiv"].first_mismatch or r["equiv"].error)), None)
+                # Keep D independent of any candidate source. E may refine a near miss.
+                if parent and len(parent["rtl"]) > 9000:
+                    parent = None
+                extra = [pool.submit(_run_branch, *branch_specs[3], feedback),
+                         pool.submit(_run_branch, *branch_specs[4], feedback, parent)]
                 results.extend(f.result() for f in extra)
 
         total_in = sum(r["resp"].prompt_tokens for r in results)
@@ -488,11 +517,35 @@ class RTLOptNodes:
                 last_fast_rtl = r["rtl"]
                 last_fast_m = rm
 
+        # A single legal-but-slower branch used to suppress all repair attempts.
+        # Reuse the existing repair budget only if no positive winner was found.
+        recovery = None
+        if valid and state["max_repairs"] > 0 and not is_valid_improvement(base_m, base_m, winner["metrics"]):
+            target = recovery_target(base_m, valid)
+            if target:
+                tried = {r["parent"] for r in results if r["parent"]}
+                task = recovery_prompt(base_m, target)
+                if target["tag"] in tried:
+                    other = recovery_target(base_m, [r for r in frontier(valid) if r["tag"] not in tried])
+                    if other:
+                        target = other
+                        task = recovery_prompt(base_m, target)
+                    else:
+                        task += "\n上次局部调整未达标，请改变分组、选择顺序或进位边界。"
+                recovery = {"rtl": target["rtl"], "task": task, "tag": target["tag"]}
+            elif retry and retry["rtl"]:
+                recovery = {"rtl": retry["rtl"], "task": "修复本轮候选的首次功能差异，保留结构。\n"
+                            + retry["equiv"].feedback_text()[:900], "tag": retry["tag"]}
+        frontier_tags = {r["tag"] for r in frontier(results)}
         return {
+            "recovery": recovery,
             "alternative_rtl": retry["rtl"] if retry else "",
             "alternative_feedback": retry["equiv"].feedback_text() if retry else "",
             "generations": [
-                _generation_record(state, r["tag"], r["rtl"], r["resp"]) for r in results
+                dict(_generation_record(state, r["tag"], r["rtl"], r["resp"]),
+                     parent=r["parent"], verified=r["equiv"].passed,
+                     area=r["metrics"].area, delay_ps=r["metrics"].abc_delay_ps,
+                     frontier=r["tag"] in frontier_tags) for r in results
             ],
             "candidate_rtl": winner["rtl"],
             "candidate_path": winner["path"],
@@ -533,7 +586,10 @@ class RTLOptNodes:
             f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
         ]
 
-        if phase == "repair":
+        if phase == "repair" and state.get("recovery"):
+            sections = [state["active_skills_text"], state["recovery"]["task"], "原始设计\n" + state["baseline_rtl"],
+                        "待修改候选\n" + state["recovery"]["rtl"], "只返回修改后的完整模块。"]
+        elif phase == "repair":
             sections.append(
                 f"## Task (Iteration {iteration}, Repair #{repair_step}: Fix Equivalence / Compile Error)\n"
                 f"Your previous candidate failed verification. Fix the EXACT discrepancy below while KEEPING valid area & delay savings.\n"
@@ -618,7 +674,9 @@ class RTLOptNodes:
                 )
                 sections.append(f"{rtl_header}\n```verilog\n{best_rtl_for_llm}\n```")
 
-        if state["design_focus"]:
+        if state.get("path_guidance") and not state.get("recovery"):
+            sections.append("原始设计的依赖信息\n" + state["path_guidance"])
+        if state["design_focus"] and not state.get("recovery"):
             sections.append("Audit the previous design against these Skill steps. Implement missing "
                             "steps and check the edge cases carefully.\n" + state["design_focus"])
         if phase == "refine" and state["best_iteration"]:
@@ -650,7 +708,9 @@ class RTLOptNodes:
         )
 
         return {
-            "generations": state["generations"] + [_generation_record(state, tag, cand_rtl, resp)],
+            "generations": state["generations"] + [dict(_generation_record(state, tag, cand_rtl, resp),
+                            parent=(state.get("recovery") or {}).get("tag", ""))],
+            "recovery": None,
             "candidate_rtl": cand_rtl,
             "candidate_path": cand_path,
             "candidate_rationale": note,
@@ -701,16 +761,16 @@ class RTLOptNodes:
             model=state["candidate_model"],
             thinking=state["candidate_thinking"],
             skills_used=list(state.get("active_skill_names", [])),
-            equiv_passed=False,
+            equiv_passed=eq.passed,
             equiv_method=eq.method,
-            area=None,
-            ltp=None,
-            abc_delay_ps=None,
+            area=state["candidate_metrics"].area if eq.passed else None,
+            ltp=state["candidate_metrics"].ltp if eq.passed else None,
+            abc_delay_ps=state["candidate_metrics"].abc_delay_ps if eq.passed else None,
             accepted_as_best=False,
             prompt_tokens=state["candidate_prompt_tokens"],
             completion_tokens=state["candidate_completion_tokens"],
             elapsed_s=round(state["candidate_elapsed_s"], 2),
-            note=(eq.first_mismatch or eq.error)[:180],
+            note=((state.get("recovery") or {}).get("task") or eq.first_mismatch or eq.error)[:180],
         )
         history = list(state.get("history", []))
         history.append(rec)

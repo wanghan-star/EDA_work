@@ -62,6 +62,11 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
             "> **Verdict**: `[FALLBACK] BASELINE KEPT` — No strictly improving equivalent candidate found; baseline preserved safely."
         )
 
+    if state.get("path_guidance"):
+        lines.extend(["", "## RTL dependency analysis", "", state["path_guidance"]])
+    if state.get("search_plan"):
+        plan = state["search_plan"]
+        lines.extend(["", "## Structural search plan", "", plan["evidence"], plan["action"]])
     if state.get("local_trials"):
         lines.extend(["", "## Local candidate screening", "",
                       "| Candidate | Area (µm²) | Delay (ps) | Status |", "|---|---:|---:|---|"])
@@ -100,6 +105,8 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
         "top_module": state["top_module"],
         "circuit_type": state["circuit_type"],
         "static_flags": state.get("static_flags", []),
+        "path_guidance": state.get("path_guidance", ""),
+        "search_plan": state.get("search_plan", {}),
         "baseline": base.to_dict(),
         "optimized": best.to_dict(),
         "area_delta_pct": round((best.area - base.area) / base.area * 100.0, 2) if base.area > 0 else 0.0,

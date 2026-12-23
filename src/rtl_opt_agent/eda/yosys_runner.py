@@ -84,7 +84,7 @@ class YosysRunner:
             errors="replace",
         )
 
-    def extract_ports(self, rtl_path: str, top: str) -> Dict[str, Tuple[str, int]]:
+    def extract_ports(self, rtl_path: str, top: str, *, netlist: dict | None = None) -> Dict[str, Tuple[str, int]]:
         """Return {port_name: (direction, width)} via Yosys JSON export + multi-driver check."""
         with tempfile.TemporaryDirectory() as td:
             jf = to_yosys_path(os.path.join(td, "ports.json"))
@@ -114,6 +114,8 @@ class YosysRunner:
         mod = data.get("modules", {}).get(top)
         if not mod:
             raise RuntimeError(f"Top module '{top}' not found in Yosys JSON")
+        if netlist is not None:
+            netlist.update(mod)
         ports: Dict[str, Tuple[str, int]] = {}
         input_bits = set()
         for name, info in mod.get("ports", {}).items():
@@ -358,8 +360,12 @@ class YosysRunner:
 
         rtl_cells = self.profile_rtl_cells(rtl_path, top) if include_rtl_profile else {}
 
+        endpoints = re.findall(r"ABC: Start-point = \S+ \((.*?)\)\.\s+End-point = \S+ \((.*?)\)\.", full_log)
+        start, end = endpoints[-1] if endpoints else ("", "")
         return SynthMetrics(
             ok=True,
+            sta_start=start.lstrip("\\"),
+            sta_end=end.lstrip("\\"),
             area=area,
             ltp=ltp,
             abc_delay_ps=abc_delay,

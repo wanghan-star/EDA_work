@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Tuple
 from ..config import AppConfig, to_yosys_path
 from ..state import EquivResult
 from .yosys_runner import YosysRunner
+from .path_analysis import localize_mismatch
 
 AUTO_STIM_SEED = 0xDEADBEEF
 
@@ -371,6 +372,7 @@ def compare_vcd_waveforms(
     details: List[str] = []
     ok = True
     first_mismatch = ""
+    earliest = float("inf")
 
     for name in out_names:
         ge_raw = gold.get(name)
@@ -392,23 +394,31 @@ def compare_vcd_waveforms(
             g = ge[i] if i < len(ge) else None
             o = oe[i] if i < len(oe) else None
             if g != o:
-                g_prev = ge[i - 1] if i > 0 and i - 1 < len(ge) else None
-                o_prev = oe[i - 1] if i > 0 and i - 1 < len(oe) else None
-                t_diff = g[0] if g else (o[0] if o else 0)
-                t_opt = o[0] if o else t_diff
-                t_snap = min(t_diff, t_opt)
-                in_snap = ", ".join(
-                    f"{inp}={_value_at_time(gold[inp], t_snap)}"
-                    for inp in in_names[:10]
-                    if inp in gold
-                )
-                prev_str = f" (prev: gold={g_prev}, opt={o_prev})" if (g_prev or o_prev) else ""
-                msg = (
-                    f"{name}: MISMATCH at t={t_snap}ps | gold={g} vs opt={o}{prev_str}"
-                    + (f" | inputs@{t_snap}ps: {{{in_snap}}}" if in_snap else "")
-                )
+                # Compare settled values at one timestamp, never a future transition.
+                t_snap = min(e[0] for e in (g, o) if e)
+                a, b = _value_at_time(ge, t_snap), _value_at_time(oe, t_snap)
+                msg = f"{name}: MISMATCH at t={t_snap}ps | gold={a} vs opt={b}"
+                if a and b and set(a + b) <= {"0", "1"}:
+                    diff = int(a, 2) ^ int(b, 2)
+                    msg += f" | xor=0x{diff:x}"
+                if i:
+                    msg += f" | previous={ge[i-1]}"
+                names = [n for n in in_names if gold.get(n)]
+                # Prefer controls and changing inputs when the bus is very wide.
+                recent = sorted({t for n in names for t, _ in gold[n] if t < t_snap})[-3:]
+                def input_rank(n):
+                    now = _value_at_time(gold[n], t_snap)
+                    stable = bool(recent and now == _value_at_time(gold[n], recent[0]))
+                    return len(now) > 1, stable
+                names.sort(key=input_rank)
+                for t in [t_snap, *reversed(recent)]:
+                    snapshot = ", ".join(f"{n}={_value_at_time(gold[n], t)}" for n in names[:10])
+                    if snapshot:
+                        msg += f" | inputs@{t}ps: {{{snapshot}}}"
+                msg = msg[:690]
                 details.append(msg)
-                if not first_mismatch:
+                if t_snap < earliest:
+                    earliest = t_snap
                     first_mismatch = msg
                 break
     return ok, details, first_mismatch
@@ -548,7 +558,8 @@ class EquivChecker:
             return EquivResult(passed=False, method="port_check", error=f"Gold port check error: {e}", log_path=log_path)
 
         try:
-            op = self.yosys.extract_ports(opt_path, top)
+            candidate_netlist = {}
+            op = self.yosys.extract_ports(opt_path, top, netlist=candidate_netlist)
         except Exception as e:
             return EquivResult(
                 passed=False,
@@ -659,6 +670,10 @@ class EquivChecker:
                 details.append(first_mismatch)
 
         method = f"formal+sim_{tb_source}" if formal_status == "proven" else f"sim_{tb_source}"
+        if not sim_ok:
+            location = localize_mismatch(candidate_netlist, first_mismatch)
+            if location:
+                details.insert(0, location)
         Path(log_path).write_text(
             f"Verdict: {'PASS' if sim_ok else 'FAIL'} ({method})\n" + "\n".join(details) + "\n", encoding="utf-8"
         )

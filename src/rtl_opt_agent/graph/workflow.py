@@ -9,6 +9,7 @@ from ..config import AppConfig
 from ..eda.yosys_runner import detect_top_module
 from ..state import AgentState
 from .nodes import RTLOptNodes
+from .search import plan_search
 
 
 def _route_after_skills(state: AgentState) -> str:
@@ -20,7 +21,7 @@ def _route_after_skills(state: AgentState) -> str:
 
 def _route_after_exploration(state: AgentState) -> str:
     eq = state["candidate_equiv"]
-    if eq.passed:
+    if eq.passed and not state.get("recovery"):
         return "decide_next"
     if state["repair_attempts"] < state["max_repairs"]:
         return "prepare_repair"
@@ -54,6 +55,7 @@ class RTLOptimizationGraph:
         sg = StateGraph(AgentState)
 
         sg.add_node("profile_baseline", self.nodes.profile_baseline)
+        sg.add_node("plan_search", plan_search)
         sg.add_node("select_skills", self.nodes.select_skills)
         sg.add_node("explore_branches", self.nodes.explore_branches)
         sg.add_node("generate_candidate", self.nodes.generate_candidate)
@@ -66,9 +68,10 @@ class RTLOptimizationGraph:
         sg.set_entry_point("profile_baseline")
         sg.add_node("local_search", self.nodes.local_search)
         sg.add_conditional_edges(
-            "profile_baseline", lambda s: "local_search" if s["offline"] else "select_skills",
-            ["local_search", "select_skills"],
+            "profile_baseline", lambda s: "local_search" if s["offline"] else "plan_search",
+            ["local_search", "plan_search"],
         )
+        sg.add_edge("plan_search", "select_skills")
         sg.add_edge("local_search", "finalize_report")
 
         sg.add_conditional_edges(
