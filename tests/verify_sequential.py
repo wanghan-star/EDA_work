@@ -29,11 +29,14 @@ CASES = {
 }
 
 
-def check(name, runner, public_dir, synthetic_dir):
-    steps, reset, transaction = CASES[name]
+def check(name, runner, public_dir, synthetic_dir, priority_dir=None):
+    steps, reset, transaction = (6, "in_rst 1", "") if priority_dir else CASES[name]
     public = name.startswith("case")
     gold = ROOT / ("case" if public else "synthetic_hidden_cases") / name / "rtl.v"
     gate = (public_dir if public else synthetic_dir) / name / "optimized.v"
+    if priority_dir:
+        gold = priority_dir / name / "rtl.v"
+        gate = synthetic_dir / name / "optimized.v"
     top = detect_top_module(str(gold))
 
     def read(path, alias):
@@ -69,12 +72,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--public-dir", type=Path, default=ROOT / "out")
     parser.add_argument("--synthetic-dir", type=Path, default=ROOT / "out_hidden")
+    parser.add_argument("--priority-dir", type=Path,
+                        help="Compare active-high synchronous priority inputs with --synthetic-dir")
     parser.add_argument("cases", nargs="*")
     args = parser.parse_args()
     runner = YosysRunner(load_config())
     ok = True
-    for name in args.cases or CASES:
-        verdict = check(name, runner, args.public_dir.resolve(), args.synthetic_dir.resolve())
-        print(f"{name}  {CASES[name][0]} steps  {verdict}", flush=True)
+    inputs = args.priority_dir.resolve() if args.priority_dir else None
+    names = args.cases or (sorted(p.parent.name for p in inputs.glob("*/rtl.v")) if inputs else CASES)
+    if not names:
+        parser.error("No designs found")
+    for name in names:
+        verdict = check(name, runner, args.public_dir.resolve(), args.synthetic_dir.resolve(), inputs)
+        print(f"{name}  {6 if inputs else CASES[name][0]} steps  {verdict}", flush=True)
         ok &= verdict == "PASS"
     sys.exit(0 if ok else 1)

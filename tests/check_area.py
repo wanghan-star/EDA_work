@@ -1,4 +1,4 @@
-"""Independent post-selection transaction checks for M/N/P/Q/R. No expected RTL."""
+"""Independent post-selection transaction checks for M/N/P/Q/R/S. No expected RTL."""
 import argparse
 from pathlib import Path
 import re
@@ -11,6 +11,10 @@ from rtl_opt_agent.config import load_config
 from rtl_opt_agent.eda.yosys_runner import YosysRunner
 
 STIM = {
+    "edge_locator": """valid=1; for(k=0;k<25;k=k+1) begin
+      samples=(1<<k)-1; advance; samples=~samples; advance; end""",
+    "channel_pick": """launch=1; ready='1; enabled='1; for(k=0;k<32;k=k+1) begin
+      poisoned=~(1<<k); advance; poisoned=1<<k; advance; end""",
     "free_page": """take=1; for(k=0;k<32;k=k+1) begin
       allocated=~(1<<k); advance; allocated=1<<k; advance; end""",
     "irq_dispatch": """issue=1; for(k=0;k<32;k=k+1) begin

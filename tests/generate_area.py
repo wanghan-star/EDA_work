@@ -1,4 +1,4 @@
-"""Post-freeze N, P, Q and R suites. Generate input designs only, without solution RTL."""
+"""Post-freeze N, P, Q, R and S suites. Generate input designs only, without solution RTL."""
 from pathlib import Path
 import argparse
 from generate_scaled import SIZES
@@ -417,10 +417,66 @@ def irq_dispatch():
 endmodule"""
 
 
+def edge_locator():
+    yield """module edge_locator(input clk, rst, valid, input [24:0] samples,
+    output reg [4:0] position, output reg found, done);
+  reg [4:0] edge_id;
+  always @* begin
+    edge_id = 31;"""
+    for i in range(24):
+        yield f"""    if (samples[{i}] != samples[{i+1}]) begin
+      edge_id = {i};
+    end"""
+    yield """  end
+  always @(posedge clk) begin
+    if (rst) begin
+      position <= 31;
+      found <= 0;
+      done <= 0;
+    end else begin
+      done <= valid;
+      if (valid) begin
+        position <= edge_id;
+        found <= edge_id != 31;
+      end
+    end
+  end
+endmodule"""
+
+
+def channel_pick():
+    yield """module channel_pick(input clk, rst, launch, clear,
+    input [31:0] ready, poisoned, enabled, input bypass,
+    output reg [5:0] id, output reg accepted);
+  reg [5:0] candidate;
+  always @* begin
+    candidate = 0;"""
+    for i in reversed(range(32)):
+        yield f"""    if (enabled[{i}] && ready[{i}] &&
+        (bypass || !poisoned[{i}])) begin
+      candidate = {i+1};
+    end"""
+    yield """  end
+  always @(posedge clk) begin
+    if (rst) begin
+      id <= 0;
+      accepted <= 0;
+    end else if (clear) begin
+      accepted <= 0;
+    end else begin
+      accepted <= launch && candidate != 0;
+      if (launch)
+        id <= candidate;
+    end
+  end
+endmodule"""
+
+
 GROUPS = {"N": (bubble_filter, histogram, deviation, oldest),
           "P": (blend, stride, longest_run, predictor),
           "Q": (sign_span, victim_pick, band_count, fir_bank),
-          "R": (free_page, irq_dispatch)}
+          "R": (free_page, irq_dispatch),
+          "S": (edge_locator, channel_pick)}
 
 
 def designs(group):

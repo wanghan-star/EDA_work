@@ -22,6 +22,25 @@ from dataclasses import replace
 
 
 class PatternTests(TestCase):
+    def test_priority_contract(self):
+        from rtl_opt_agent.graph.priority import compress_chain
+        def source(order,offset):
+            return ("always @* begin q=14; " +
+                    " ".join(f"if (a[{i}] && b[{9-i}]) begin q = {i+offset}; end"
+                             for i in order) + " end")
+        rtl = source(range(10),1)
+        description = compress_chain(rtl)
+        self.assertIn("a[k-1] && b[10-k]",description)
+        self.assertIn("最大的 k",description)
+        self.assertIn("q=14",description)
+        self.assertIn("最小的 k",compress_chain(source(reversed(range(10)),0)))
+        for broken in ("// comment"+rtl,rtl.replace("q = 4;","q = 5;"),
+                       rtl.replace("b[3]","b[5]"),rtl.replace("a[1]","q[1]"),
+                       rtl.replace("a[4]","!a[4]"),rtl.replace("end if","end else if"),
+                       rtl.replace("q = 7;","q = 7; x = 1;")):
+            self.assertFalse(compress_chain(broken))
+
+
     def test_nondefault_parameter_probe(self):
         cfg = load_config()
         checker = EquivChecker(cfg,YosysRunner(cfg))

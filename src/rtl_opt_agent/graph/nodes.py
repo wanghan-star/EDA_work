@@ -15,6 +15,7 @@ from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
+from . import priority as chain
 from .area import area_evidence, resource_feedback, next_goal, priority_evidence
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
@@ -179,6 +180,8 @@ class RTLOptNodes:
             # opt-in until transfer tests show a consistent dual-metric gain.
             if os.getenv("RTL_PRIORITY_EXPERIMENT") == "1":
                 book["priority"] = priority_evidence(netlist)
+            elif priority_evidence(netlist) and (compact := chain.compress_chain(rtl_src)):
+                book["compact"] = compact
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
             "public_id": known, "rulebook": book, "elites": [],
@@ -259,6 +262,9 @@ class RTLOptNodes:
             if "DELAY_REGRESSION" not in flags:
                 flags.append("DELAY_REGRESSION")
 
+        if (state.get("rulebook") or {}).get("compact"):
+            return {"active_skill_names": ["priority_reduction"], "active_skills_text": "",
+                    "branch_strategies": {}, "design_focus": ""}
         max_sk = {"repair": 2, "refine": 4}.get(phase, 3)
         chosen = self.skills.select(
             circuit_type=state["circuit_type"],
@@ -468,6 +474,12 @@ class RTLOptNodes:
                 sections = [original, priority, feedback, variant,
                             "仅处理上述选择逻辑。输出可综合的完整模块。"]
                 ids = []
+            compact = (state.get("rulebook") or {}).get("compact")
+            if compact:
+                system, ids, parent, deepen = chain.SYSTEM, [], None, False
+                sections = [compact, chain.STRATEGIES[tag]]
+                if feedback:
+                    sections.append(feedback[:420])
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -828,8 +840,12 @@ class RTLOptNodes:
             if locs:
                 sections.append("首先核查差异位的驱动，保持其他逻辑不变。候选行号与内容\n" +
                                 "\n".join(f"{i} {lines[i-1][:180]}" for i in locs if 0<i<=len(lines)))
+        compact = (state.get("rulebook") or {}).get("compact")
+        if compact:
+            sections = [part.replace(state["baseline_rtl"], compact) for part in sections
+                        if part != state["active_skills_text"]]
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": chain.SYSTEM if compact else SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(sections)},
         ]
 
