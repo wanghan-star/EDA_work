@@ -106,6 +106,7 @@ def priority_evidence(module):
     # At the last mux both legs are constants. The select may be inverted
     # by synthesis. Describe both alternatives instead of guessing its polarity.
     tail = f"末级二选一为 {best[-1]} 和 {default}，以源码确定最低优先值及未命中默认值。"
+    coding = ""
     step = best[1] - best[0]
     if step and all(v == best[0]+i*step for i,v in enumerate(best[:-1])):
         last = best[0] + step*(len(best)-1)
@@ -115,8 +116,20 @@ def priority_evidence(module):
                      f"编码为 {best[0]} + ({step})×k，无命中值 {other}。"
                      "用 k 对命中条件重新排序，k=0 必须最优先。各叶子直接携带最终常量码，"
                      "无需在运行时加减或反转编码。")
+            # Only suggest a rank representation when the complete mapping,
+            # including the no-hit code, agrees with the arithmetic progression.
+            n = len(best)
+            if best[0] == 0 and step == 1 and other == n:
+                coding = (f"定义 h[k] 为第 k 优先的命中位。补一个恒真最低优先哨兵 h[{n}]。"
+                          "直接编码最低置位位置，位置等于输出，无需偏移。")
+            elif best[0] == n and step == -1 and other == 0:
+                coding = (f"定义 h[j] 为输出编码 j 对应的条件，j 从 1 到 {n}，h[0] 恒真。"
+                          "直接编码最高置位位置，不对普通下标加一。")
+            if coding:
+                coding += ("把 h 的下标按最终码对齐分组，不足时只在高下标端补零。"
+                           "先对照源码确认方向。若有独立状态输出，单独从不含哨兵的原始命中位归约。")
     return (f"网表中存在 {len(best)} 层常量选择链。从输出往回追，最高优先条件成立时编码为 {best[0]}，"
-            f"次高为 {best[1]}。{tail}"
+            f"次高为 {best[1]}。{tail}{coding}"
             "回到源码找对应赋值，多个独立 if 后写覆盖先写。把每个条件按实际优先级分组，"
             "各组并行计算是否命中与局部编码，再按组优先级选择。可按编码高低位拆分，"
             "共享高位组使能，低位只在胜出组有效。先检查无命中、仅两端分别命中、同时命中四种情况。"
