@@ -4,6 +4,10 @@
 
 [开发集结果](RESULTS.md) · [设计与验证](REPORT.md) · [新旧版对照](results_generalization.csv) · [首次测试](results_holdout.csv) · [开发记录](results_trials.csv) · [Skill 目录](src/rtl_opt_agent/skills)
 
+## 最新开发复测
+
+见[结构搜索、验证修复和中断记录](BOOST.md)与[逐题记录](results_boost.csv)。两道预测器均在完整开发复测中取得收益。AXI 交叉开关、符号位统计仅完成单候选复验。S 组两题尚未突破。旧 M2 的 PCIe 候选未通过新增双分段检查，历史数字保留用于追踪。
+
 ## 当前架构 · 公开题保留原策略，未知题按结构探索
 
 - **公开题**按[八份原始 RTL 的 SHA-256](src/rtl_opt_agent/skills/public_inputs.json)识别。读取时统一换行并忽略文末空白。路径和题号不参与判断。沿用原有六份 Skill、分支提示和验证流程，由 DeepSeek 当场生成候选。识别表不保存答案。

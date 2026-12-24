@@ -16,10 +16,10 @@ from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
 from . import priority as chain
-from .area import area_evidence, resource_feedback, next_goal, priority_evidence
+from .area import PORTFOLIO, compress_updates, bank_advice, area_evidence, resource_feedback, next_goal, priority_evidence
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
-from ..skills.patterns import features, guidance, public_id, retrieve
+from ..skills.patterns import features, guidance, public_id, retrieve, plan_portfolio, paired_guidance, refinement_guidance
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
 
 
@@ -175,12 +175,15 @@ class RTLOptNodes:
             if not isinstance(weights, dict):
                 raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
             book = dict(features=keys, **retrieve(keys, weights))
+            plan_portfolio(book, shape, rtl_src, describe_cone(netlist, base_metrics))
             book["area_evidence"] = area_evidence(netlist, base_metrics)
             # Experimental prompts displace three standard branches. Keep them
             # opt-in until transfer tests show a consistent dual-metric gain.
+            if book["family"] == "bank" and compress_updates(rtl_src) == rtl_src:
+                book["family"] = ""
             if os.getenv("RTL_PRIORITY_EXPERIMENT") == "1":
                 book["priority"] = priority_evidence(netlist)
-            elif priority_evidence(netlist) and (compact := chain.compress_chain(rtl_src)):
+            elif priority_evidence(netlist) and (compact := chain.compress_chain(rtl_src, book)):
                 book["compact"] = compact
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
@@ -463,7 +466,7 @@ class RTLOptNodes:
                             "再估算新增选择、译码和寄存成本。所有内部位宽必须覆盖可配置参数的边界。"
                             "只改有收益的逻辑，其余保持原样，返回完整模块。"]
             elif state.get("rulebook") and tag in ("C_sta","D_structure","E_review") and not parent:
-                ids, advice = guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
+                ids, advice = paired_guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
                 if advice:
                     sections.append(advice)
             priority = (state.get("rulebook") or {}).get("priority")
@@ -474,10 +477,39 @@ class RTLOptNodes:
                 sections = [original, priority, feedback, variant,
                             "仅处理上述选择逻辑。输出可综合的完整模块。"]
                 ids = []
-            compact = (state.get("rulebook") or {}).get("compact")
+            book = state.get("rulebook") or {}
+            compact = book.get("compact")
+            family = book.get("family")
+            if family and not compact and not priority:
+                slot = [spec[0] for spec in branch_specs].index(tag)
+                parent, deepen, system = None, False, chain.SYSTEM
+                if family == "control":
+                    ids, advice = paired_guidance(book, slot)
+                    sections = [original, PORTFOLIO[family][slot], advice,
+                                state["path_guidance"][:370], feedback[:520]]
+                if family == "route":
+                    # Decode must be registered per destination. A one-bit reset
+                    # across all destinations would drop all but the first route.
+                    sections = [original, PORTFOLIO[family][slot],
+                                "每个目的端都有独立的选择向量。若用独热码，初始化和复位每个目的端各自最低位为1，"
+                                "其他位为0，不能只把整个拼接总线赋值为1。不要用if链实现独热选择，"
+                                "必须组合逻辑先对每个字段做按位与掩码再用阻塞赋值或归约，"
+                                "必须用 always_comb 确保零时刻求值，禁用 always @*。组合块独立循环变量且先清零，输出级仍在时钟沿寄存。"
+                                "不能直接复述原文。保留所有参数，省略注释。"]
+                    ids = []
+                if family == "bank":
+                    source = state["baseline_rtl"]
+                    sections = [compress_updates(source), bank_advice(source,slot),
+                                "禁止合并成单一动态读写表。用循环精简实现。", feedback[:260]]
+                    ids = []
+            elif book and not compact and not priority and tag == "D_structure" and tag not in strategies:
+                ids, advice = paired_guidance(book,1)
+                sections.append(advice)
             if compact:
                 system, ids, parent, deepen = chain.SYSTEM, [], None, False
-                sections = [compact, chain.STRATEGIES[tag]]
+                strategy = (chain.boundary_strategy(book["boundary"],tag)
+                            if "boundary" in book else chain.STRATEGIES[tag])
+                sections = [compact, strategy]
                 if feedback:
                     sections.append(feedback[:420])
             messages = [
@@ -725,10 +757,7 @@ class RTLOptNodes:
             parent = max(pool, key=lambda r: (-used.count(r["tag"]),
                          compute_objective_gain(base_m, r["metrics"])))
             parent_tag = parent["tag"]
-            previously_used = {i for g in state["generations"] for i in g.get("rules", [])}
-            unused = [i for i in state["rulebook"]["try_ids"] if i not in previously_used]
-            book = dict(state["rulebook"], try_ids=unused) if unused else state["rulebook"]
-            ids, advice = guidance(book, 0 if unused else iteration + 1)
+            ids, advice = refinement_guidance(state["rulebook"], state["generations"], iteration)
             m = parent["metrics"]
             sections = [state["active_skills_text"], "原始设计是唯一功能参照\n" + state["baseline_rtl"],
                         f"上一代 {parent_tag} 面积 {m.area}，延迟 {m.abc_delay_ps} ps。"
@@ -852,14 +881,22 @@ class RTLOptNodes:
         # Anti-stagnation temperature bump on Iter 3 if prior refine stalled
         temp = 0.42 if (phase == "refine" and state.get("no_improve_streak", 0) >= 1 and iteration >= 3) else 0.18
         self._log(f"Calling {model} (phase={phase}, iter={iteration}, repair={repair_step}, temp={temp:.2f})...")
-        cand_rtl, note, resp = self._chat_verilog(
-            messages=messages,
-            model=model,
-            top_module=state["top_module"],
-            use_thinking=use_thinking,
-            temperature=temp,
-            max_tokens=rtl_token_limit(state["baseline_rtl"]),
-        )
+        try:
+            cand_rtl, note, resp = self._chat_verilog(
+                messages=messages,
+                model=model,
+                top_module=state["top_module"],
+                use_thinking=use_thinking,
+                temperature=temp,
+                max_tokens=rtl_token_limit(state["baseline_rtl"]),
+            )
+        except GenerationUnavailable:
+            if not state.get("generations"):
+                raise
+            reason = "Model unavailable during follow-up. Retained the best verified result or baseline."
+            self._log(reason)
+            return {"done": True, "stop_reason": reason}
+
 
         tag = f"iter{iteration}_r{repair_step}"
         cand_path = os.path.join(state["workdir"], f"cand_{tag}.v")

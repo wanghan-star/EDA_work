@@ -33,6 +33,7 @@ class DeepSeekClient:
 
     def __init__(self, cfg: AppConfig) -> None:
         self.cfg = cfg
+        self._billing_blocked = False
 
     def chat(
         self,
@@ -44,6 +45,8 @@ class DeepSeekClient:
         max_tokens: int = 4096,
         retries: int = 2,
     ) -> LLMResponse:
+        if self._billing_blocked:
+            raise GenerationUnavailable("Billing unavailable for this client")
         chosen_model = model or self.cfg.llm_model_fast
         url = self.cfg.llm_base_url.rstrip("/") + "/chat/completions"
 
@@ -95,6 +98,11 @@ class DeepSeekClient:
                     body = e.read().decode("utf-8", errors="replace")[:300]
                 except Exception:
                     pass
+                if "Arrearage" in body or e.code == 402:
+                    self._billing_blocked = True
+                if self._billing_blocked or e.code in (401, 403):
+                    last_err = RuntimeError(f"HTTP {e.code}: {body}")
+                    break
                 # Fallback if endpoint rejects enable_thinking/reasoning_effort on some model
                 if e.code == 400 and ("reasoning_effort" in payload or "enable_thinking" in payload):
                     payload.pop("reasoning_effort", None)

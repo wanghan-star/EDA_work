@@ -4,6 +4,7 @@ no implementation templates. IDs track upstream 62b95a57223e8fb187d8b8ec1dcb3d19
 """
 from pathlib import Path
 import hashlib
+import re
 import json
 from collections import Counter
 from math import isfinite
@@ -136,3 +137,78 @@ def guidance(book, offset):
     for j in (warning[offset:]+warning[:offset])[:3]:
         lines.append(RULES[j-1].split(" ",1)[1])
     return [i] if i else [], "。".join(lines)
+
+
+def plan_portfolio(book, shape, rtl, path):
+    """Rank on connected path operators. Separate time and area objectives."""
+    ops = shape["operators"]
+    keys = set(book["features"])
+    arrays = re.findall(r"\b(?:reg|logic)\s+(?:signed\s+)?\[[^]]+\]\s+\w+\s*\[", rtl)
+    family = ""
+    prefer = []
+    # A table alone does not imply a saturating or recurrent update.
+    narrow = re.search(r"\[\s*1\s*:\s*0\s*\]\s+\w+\s*\[",rtl)
+    paired = narrow and {"sub","add","compare"} <= keys and ops.get("$gt",0) and ops.get("$lt",0)
+    recurrent = not narrow and len(arrays) >= 2 and {"sub","add","compare"} <= keys
+    if (paired or recurrent) and {"table","state","arith"} <= keys and re.search(
+            r"\bif\s*\([^;]*==\s*0\s*\)\s*begin",rtl):
+        family = "bank"
+        prefer = [21, 3, 30, 15, 24, 2, 9]
+    elif ops.get("$shiftx",0) >= 2 and "state" in keys and "+:" in rtl:
+        family = "route"
+        prefer = [12, 8, 19, 3]
+    elif "state" in keys and "mux" in keys and not arrays and sum(ops.values()) < 20:
+        family = "control"
+        prefer = [25, 12, 1]
+    hints = {"mux":[19,16], "pmux":[3,17], "add":[20,9], "sub":[10,5],
+             "mul":[23,5], "xor":[22], "reduce_or":[18], "eq":[2,1]}
+    for op in re.findall(r"\b([a-z_]+)(?:×\d+)?(?= →|。)",path):
+        prefer.extend(hints.get(op,[]))
+    if "compare_mux" in keys:
+        prefer.insert(0,24)
+    if "constant" in keys and not family:
+        prefer.insert(0,23)
+    rank = list(dict.fromkeys(prefer))
+    prior = book["try_ids"]
+    # Preserve the order from learned weights inside each tier.
+    book["try_ids"] = sorted(prior,key=lambda i: (i not in rank,
+        rank.index(i)//2 if i in rank else 0))
+    book["family"] = family
+
+
+def paired_guidance(book, offset):
+    ids, text = guidance(book,offset)
+    if not ids:
+        return ids,text
+    first = RULES[ids[0]-1].split()[0]
+    for other in book["try_ids"][offset+1:]:
+        kind = RULES[other-1].split()[0]
+        if kind != first and other not in (4,7,29) and {ids[0],other} != {14,15}:
+            ids.append(other)
+            text += "。兼容时结合：" + RULES[other-1].split(" ",1)[1]
+            break
+    return ids,text
+
+
+def refinement_guidance(book, generations, iteration):
+    """Prefer unused rules. Once exhausted, reuse verified gains over failed ideas."""
+    pool = book["try_ids"]
+    seen = {i for g in generations for i in g.get("rules", [])}
+    unused = [i for i in pool if i not in seen]
+    if unused:
+        return guidance(dict(book, try_ids=unused), 0)
+    if not pool:
+        return guidance(book,0)
+    # No carryover between benchmark cases. Only use measured feedback.
+    evidence = Counter()
+    for g in generations:
+        if "verified" not in g:
+            continue
+        for i in g.get("rules", []):
+            if g["verified"] and g.get("frontier"):
+                evidence[i] += 1
+            elif not g["verified"]:
+                evidence[i] -= 1
+    if not evidence:
+        return guidance(book, iteration+1)
+    return guidance(dict(book, try_ids=sorted(pool,key=lambda i:-evidence[i])),0)

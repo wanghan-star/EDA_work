@@ -84,12 +84,19 @@ class YosysRunner:
             errors="replace",
         )
 
-    def extract_ports(self, rtl_path: str, top: str, *, netlist: dict | None = None) -> Dict[str, Tuple[str, int]]:
+    def extract_ports(self, rtl_path: str, top: str, *, netlist: dict | None = None,
+                      override: tuple[str, int] | None = None) -> Dict[str, Tuple[str, int]]:
         """Return {port_name: (direction, width)} via Yosys JSON export + multi-driver check."""
         with tempfile.TemporaryDirectory() as td:
             jf = to_yosys_path(os.path.join(td, "ports.json"))
             rtl = to_yosys_path(rtl_path)
-            script = f'read_verilog -sv "{rtl}"; hierarchy -top {top}; proc; flatten; check -assert; opt_dff; opt_clean; write_json "{jf}"'
+            change = ""
+            if override:
+                name, value = override
+                if not re.fullmatch(r"[a-zA-Z_]\w*", name) or not isinstance(value, int):
+                    raise ValueError("Invalid parameter override")
+                change = f"chparam -set {name} {value} {top}; "
+            script = f'read_verilog -sv "{rtl}"; {change}hierarchy -top {top}; proc; flatten; check -assert; opt_dff; opt_clean; write_json "{jf}"'
             p = self._run_yosys(script)
             combined = (p.stdout or "") + "\n" + (p.stderr or "")
             if p.returncode != 0 or not os.path.isfile(jf):

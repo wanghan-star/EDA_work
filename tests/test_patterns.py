@@ -17,7 +17,7 @@ from rtl_opt_agent.graph.nodes import parameter_guard
 from rtl_opt_agent.eda.equiv_checker import EquivChecker
 from rtl_opt_agent.eda.yosys_runner import YosysRunner
 from rtl_opt_agent.state import SynthMetrics, EquivResult
-from rtl_opt_agent.llm_client import LLMResponse
+from rtl_opt_agent.llm_client import LLMResponse, GenerationUnavailable
 from dataclasses import replace
 
 
@@ -211,3 +211,54 @@ class PatternTests(TestCase):
                 self.assertEqual(state["public_id"],"case1" if public else "")
                 self.assertEqual(json.loads((Path(tmp)/"metrics.json").read_text(encoding="utf8"))["public_id"],
                                  state["public_id"])
+
+    def test_override_drives_new_lane(self):
+        cfg = load_config()
+        checker = EquivChecker(cfg,YosysRunner(cfg))
+        with TemporaryDirectory() as tmp:
+            src, opt = Path(tmp)/"ref.v",Path(tmp)/"opt.v"
+            rtl = ("module lanes #(parameter LANE_COUNT=1)(input [LANE_COUNT-1:0] x,"
+                   "output y); assign y=|x; endmodule")
+            src.write_text(rtl)
+            opt.write_text(rtl.replace("|x","x[0]"))
+            result = checker.verify(str(src),str(opt),"lanes",tmp,"combinational",
+                                    enable_formal=False,probe_parameters=True)
+            self.assertFalse(result.passed)
+            self.assertIn("LANE_COUNT=2",result.first_mismatch)
+
+    def test_regular_updates_only(self):
+        from rtl_opt_agent.graph.area import compress_updates
+        rtl = " ".join(f"if (a == {i}) begin b[{i}] <= c[{i}]; end" for i in range(6))
+        self.assertIn("INDEX=0..5",compress_updates(rtl))
+        broken = rtl.replace("c[3]","c[1]")
+        self.assertEqual(compress_updates(broken),broken)
+
+    def test_path_ranking_and_measured_retry(self):
+        from rtl_opt_agent.skills.patterns import plan_portfolio, paired_guidance, refinement_guidance
+        book = dict(features=["compare","gated","mux","compare_mux"],
+                    try_ids=[1,14,15,19,24],avoid=[])
+        plan_portfolio(book,{"operators": {"$mux":32}},"","mux×3 → eq。")
+        self.assertIn(24,book["try_ids"][:2])
+        self.assertEqual(len(paired_guidance(book,0)[0]),2)
+        trials = [dict(verified=i==19,frontier=i==19,rules=[i]) for i in book["try_ids"]]
+        self.assertEqual(refinement_guidance(book,trials,2)[0],[19])
+
+    def test_interrupted_refinement_keeps_winner(self):
+        graph = RTLOptimizationGraph(replace(load_config(),llm_api_key="mock"),verbose=False)
+        rtl = "module unit(input a, b, output z); assign z=a^b; endmodule"
+        candidate = rtl.replace("a^b","b^a")
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp)/"rtl.v"
+            p.write_text(rtl)
+            def metrics(path,*args,**kwargs):
+                return SynthMetrics(ok=True,area=100 if Path(path)==p else 92,abc_delay_ps=100)
+            def chat(**kwargs):
+                if kwargs["temperature"]==0.18:
+                    raise GenerationUnavailable("test outage")
+                return LLMResponse(candidate,"","mock",10,5,15,.1)
+            with patch.object(graph.nodes.yosys,"evaluate",side_effect=metrics), patch.object(
+                    graph.nodes.equiv,"verify",return_value=EquivResult(passed=True)), patch.object(
+                    graph.nodes.llm,"chat",side_effect=chat):
+                state = graph.run(str(p),tmp,tmp,max_iterations=2)
+            self.assertIn("unavailable",state["stop_reason"])
+            self.assertEqual(Path(state["optimized_path"]).read_text().strip(),candidate)

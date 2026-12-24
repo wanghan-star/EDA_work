@@ -16,7 +16,7 @@ def _unit_stride(values):
     )
 
 
-def compress_chain(src: str) -> str:
+def compress_chain(src: str, context=None) -> str:
     """Return prompt text only. Leave uncertain or irregular inputs on normal routing."""
     if any(x in src for x in ("//", "/*", chr(96), '"', "\\")):
         return ""
@@ -64,6 +64,11 @@ def compress_chain(src: str) -> str:
             variable = True
     if not variable:
         return ""
+    if context is not None:
+        n = hi-lo+1
+        if n & (n-1) or (lo and not ascending):
+            context["boundary"] = dict(lo=lo, hi=hi, default=int(default[1]),
+                                        high_first=ascending)
     return (before.rstrip() + f"\n【等价描述：此处的连续条件赋值】\n"
             f"对 k={lo}..{hi}，hit[k] = {''.join(template)}。"
             f"从所有命中的 k 中取{direction}的 k 直接赋给 {dst}。没有命中时 {dst}={default[1]}。"
@@ -86,3 +91,42 @@ STRATEGIES = {
                 "逐级增加一位，子树无命中时局部码无需正确，只在根部处理默认值。"
                 "若码从1开始则第0项恒不命中，最高码超出2的整次幂范围时单独优先处理。",
 }
+
+
+def boundary_strategy(spec, tag):
+    # Align groups on output-code bits. Handle partial groups and empty
+    # reductions explicitly instead of treating padding as valid data.
+    lo, hi, empty = spec["lo"], spec["hi"], spec["default"]
+    low_first = not spec["high_first"]
+    bits = max(hi,empty).bit_length()
+    width = 1 << bits
+    description = (f"用最终编码作下标，真实范围{lo}到{hi}，"
+                   f"共{width}个位置。范围外的命中必须绑零，硬件仅实现非空组。")
+    sentinel = (low_first and empty > hi) or (not low_first and empty < lo)
+    if sentinel:
+        description += (f"唯一例外是位置{empty}可放恒真最低优先哨兵。这样根部不需再选默认值。"
+                        "若需要判断是否真实命中，注意排除哨兵。")
+    else:
+        description += f"空时最终码必须是{empty}。"
+    if tag == "A_safe":
+        return ("检查每个状态输出是否始终等于已寄存编码与默认码的比较。若复位关系一致且保持条件完全相同，"
+                "由已寄存的输出组合解码标志，省去冗余触发器。原接口方向位宽不变，输出reg用组合块赋值。"
+                "若标志是脉冲则不能删。编码分成两段短链并行处理。")
+    if tag == "B_area":
+        return description + ("用8项分组，用组命中直接选局部码并拼组号。若状态输出是编码是否等于默认值，"
+                "在严格证明复位和停顿均一致时，直接用输出寄存值比较，省去标志触发器。")
+    if tag == "C_sta":
+        return ("以真实范围分成连续的约6项一组，段内有效位并行归约。每段编码优先链末端直接用"
+                "本段最低优先位置作为默认值，只有最低优先的组需要显式区分全未命中。"
+                "按各组有效位直接选最终码，末段可不等长。不要用动态移位。")
+    if tag == "D_structure":
+        return description + ("按最终编码对齐分组。末端若有恒真哨兵，整块有效，不再检查它的有效位。"
+                "每4项用二层两两合并，只计算两位局部码。每层选择码只在有效时有意义。"
+                "用generate，子树合并时只拼接一位方向位和选中的低位；状态输出从最终码比较得到。")
+    if tag == "E_review":
+        return ("对同一向量的相邻位不等检测，最高优先的跳变等价于从最高优先端找第一个不同于首位的比特。"
+                "反之，若每次都与同一端点位比较，可改成相邻比特异或后优先编码，减少高扇出。"
+                "这两种情况只改变命中向量，保持 k 的原映射，分成4组用短链硬编码。"
+                "如果是多信号仲裁，先把整体屏蔽条件归入命中向量，组内优先选择，分成4个独立组，"
+                "直接选出原编码常量，避免索引加一进位。")
+    return description + STRATEGIES[tag]

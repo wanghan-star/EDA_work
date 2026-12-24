@@ -91,7 +91,11 @@ class RTLOptimizationGraph:
             },
         )
 
-        sg.add_edge("generate_candidate", "verify_equivalence")
+        sg.add_conditional_edges(
+            "generate_candidate",
+            lambda state: "finalize_report" if state.get("done") else "verify_equivalence",
+            ["finalize_report", "verify_equivalence"],
+        )
         sg.add_conditional_edges(
             "verify_equivalence",
             _route_after_verify,

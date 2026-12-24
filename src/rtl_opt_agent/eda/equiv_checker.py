@@ -70,6 +70,7 @@ def _gen_smart_auto_tb(
     steps: int = 600,
     seed: int = AUTO_STIM_SEED,
     hold_cycles: int = 0,
+    early_dump: bool = False,
 ) -> str:
     """Generate a comprehensive protocol-aware deterministic testbench for hidden/unseen circuits.
 
@@ -171,7 +172,9 @@ def _gen_smart_auto_tb(
         else:
             L.append(f"    {n} = {w}'d0;")
 
-    # Hold reset for 3 cycles before starting VCD dump (eliminates pre-reset X ambiguity)
+    # On parameterized pipelines compare the first settled edge as well.
+    if early_dump and clk:
+        L.append("    $dumpvars(1, dut_i);")
     if clk:
         L.append("    repeat (3) begin")
         L.append(f"      #5; {clk} = 1'b1; #5; {clk} = 1'b0;")
@@ -179,7 +182,8 @@ def _gen_smart_auto_tb(
     else:
         L.append("    #10;")
 
-    L.append("    $dumpvars(1, dut_i);")
+    if not (early_dump and clk):
+        L.append("    $dumpvars(1, dut_i);")
 
     # Release reset
     for n, is_low in rsts:
@@ -694,7 +698,8 @@ class EquivChecker:
 
         # Preset benches can miss stalls, illegal opcodes, or mid-flight resets.
         if sim_ok:
-            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=1600, seed=0x13579BDF)
+            tb_src2 = _gen_smart_auto_tb(gp, top, gold_src, steps=1600, seed=0x13579BDF,
+                                             early_dump=probe_parameters)
             tb_path2 = os.path.join(workdir, "tb_smart_auto_s2.v")
             Path(tb_path2).write_text(tb_src2 + "\n", encoding="utf-8")
             vcd_g2 = os.path.join(workdir, "gold_s2.vcd")
@@ -727,11 +732,20 @@ class EquivChecker:
                 if not re.fullmatch(r"[A-Za-z_]\w*", name) or not re.fullmatch("[01]{1,32}", bits):
                     continue
                 value = 2 * int(bits, 2)
-                if 4 <= value <= 512 and value.bit_length() < len(bits):
+                if value == 2 and re.search(r"count|lanes|ports|channels|depth|width|size", name, re.I):
+                    probes.insert(0,(name, value, 0))
+                elif 4 <= value <= 512 and value.bit_length() < len(bits):
                     probes.append((name, value, 0))
-            for name, value, hold in probes:
+            probes.sort(key=lambda p: (not p[2], not re.search(r"count|lanes|ports|channels|depth",p[0],re.I),
+                                       p[0].startswith("CL_")))
+            for name, value, hold in list(dict.fromkeys(probes))[:3]:
                 count += 1
-                tb = _gen_smart_auto_tb(gp, top, gold_src, steps=512, hold_cycles=hold)
+                try:
+                    ports = self.yosys.extract_ports(gold_path, top, override=(name,value))
+                except RuntimeError:
+                    details.append(f"{name}={value}: reference unavailable")
+                    continue
+                tb = _gen_smart_auto_tb(ports, top, gold_src, steps=512, hold_cycles=hold)
                 tb = tb.replace(f"{top} dut_i(", f"{top} #(.{name}({value})) dut_i(")
                 probe = Path(workdir) / f"probe_{count}.v"
                 probe.write_text(tb, encoding="utf8")
@@ -739,7 +753,14 @@ class EquivChecker:
                 ov_path = os.path.join(workdir, f"probe_{count}_opt.vcd")
                 ok_g, _ = self._run_sim(str(probe), gold_path, gv_path, workdir, "param_gold")
                 if ok_g:
-                    ok_o, error = self._run_sim(str(probe), opt_path, ov_path, workdir, "param_opt")
+                    try:
+                        same = ports == self.yosys.extract_ports(opt_path, top, override=(name,value))
+                        if same:
+                            ok_o, error = self._run_sim(str(probe), opt_path, ov_path, workdir, "param_opt")
+                        else:
+                            ok_o, error = False, "port widths differ after parameter override"
+                    except RuntimeError as exc:
+                        ok_o, error = False, str(exc)
                     if ok_o:
                         ok_o, _, error = compare_vcd_waveforms(parse_vcd(gv_path), parse_vcd(ov_path),
                                                               out_names, in_names)
@@ -749,8 +770,6 @@ class EquivChecker:
                         details.insert(0, first_mismatch)
                         break
                 details.append(f"{name}={value}: " + ("MATCH" if ok_g else "reference unavailable"))
-                if count >= 3:
-                    break
         method = f"formal+sim_{tb_source}" if formal_status == "proven" else f"sim_{tb_source}"
         if not sim_ok:
             location = localize_mismatch(candidate_netlist, first_mismatch)
