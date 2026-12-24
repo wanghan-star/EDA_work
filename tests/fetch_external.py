@@ -42,8 +42,20 @@ NEW_INPUTS = {
 }
 
 
-def fetch(root, project_f=False, rtllm=False, group_l=False):
-    sources = [(name, repo, rev, f"rtl/{name}.v", blob) for name, (repo, rev, blob) in SOURCES.items()]
+GROUP_M = {
+    "ptp_tag_insert": ("alexforencich/verilog-ethernet",
+        "77320a9471d19c7dd383914bc049e02d9f4f1ffb", "f83c2138221d553e90facb71c46c536332079cf7"),
+    "eth_phy_10g_rx_watchdog": ("alexforencich/verilog-ethernet",
+        "77320a9471d19c7dd383914bc049e02d9f4f1ffb", "bbf1b6ad4efb64a0a14847923677a1f08a10d252"),
+    "axis_crosspoint": ("alexforencich/verilog-axis",
+        "48ff7a7e2ef782cf778d47910cf85835c64b1bce", "9b84caa2226b594785d81903724b07ebc8d8f22d"),
+    "pcie_tlp_fc_count": ("alexforencich/verilog-pcie",
+        "25156a9a162c41c60f11f41590c7d006d015ae5a", "565610e151395efe20f5c3908c28b1533f60aa91"),
+}
+
+
+def fetch(root, project_f=False, rtllm=False, group_l=False, group_m=False):
+    sources = [(name, repo, rev, f"rtl/{name}.v", blob) for name, (repo, rev, blob) in (GROUP_M if group_m else SOURCES).items()]
     if project_f:
         sources = [(Path(path).name, "projf/projf-explore", "dd212c2e5e0e0d8bdcf93ba077630dbfd49ae708",
                     f"lib/{path}.sv", blob) for path, blob in PROJECT_F.items()]
@@ -74,5 +86,6 @@ if __name__ == "__main__":
     group.add_argument("--project-f", action="store_true")
     group.add_argument("--rtllm", action="store_true")
     group.add_argument("--group-l", action="store_true")
+    group.add_argument("--group-m", action="store_true")
     args = parser.parse_args()
-    fetch(args.directory, args.project_f, args.rtllm, args.group_l)
+    fetch(args.directory, args.project_f, args.rtllm, args.group_l, args.group_m)

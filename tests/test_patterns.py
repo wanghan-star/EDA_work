@@ -36,6 +36,71 @@ class PatternTests(TestCase):
             self.assertFalse(result.passed)
             self.assertIn("STEP=10",result.first_mismatch)
 
+    def test_stable_timer_probe(self):
+        cfg = load_config()
+        checker = EquivChecker(cfg,YosysRunner(cfg))
+        with TemporaryDirectory() as tmp:
+            src, opt = Path(tmp)/"ref.v", Path(tmp)/"opt.v"
+            rtl = """module timer #(parameter PERIOD=40000/2.0)
+                (input clk, rst, enable, output reg ready);
+                localparam integer LIMIT = PERIOD; reg [15:0] ticks;
+                always @(posedge clk) begin
+                  if (rst || !enable) begin ready <= 0; ticks <= 0; end
+                  else begin ticks <= ticks+1; ready <= ticks >= LIMIT; end
+                end
+                endmodule"""
+            src.write_text(rtl)
+            opt.write_text(rtl.replace(">= LIMIT","> LIMIT"))
+            result = checker.verify(str(src),str(opt),"timer",tmp,"sequential",
+                                    enable_formal=False,probe_parameters=True)
+            self.assertFalse(result.passed)
+            self.assertIn("PERIOD=31",result.first_mismatch, result)
+
+    def test_netlist_cost_evidence(self):
+        from rtl_opt_agent.graph.area import area_evidence, resource_feedback, next_goal
+        base = SynthMetrics(ok=True, area=100, abc_delay_ps=100, cell_counts={"MUX": 7})
+        m = replace(base, area=80, abc_delay_ps=101, cell_counts={"MUX": 3})
+        trial = dict(tag="A",metrics=m,equiv=EquivResult(passed=True))
+        mux = dict(type="$mux",connections=dict(S=[1],Y=[2,3,4]))
+        add = dict(type="$add",connections=dict(A=[5,6,7],Y=[8,9,10]))
+        net = dict(cells=dict(a=mux,b=mux,c=add,d=add),netnames={"data":{"bits":[5,6,7]}})
+        notes = area_evidence(net,base)
+        self.assertIn("6 位数据", notes)
+        self.assertIn("data 参与 2", notes)
+        self.assertIn("MUX -4",resource_feedback(base,[trial]))
+        self.assertIn("超限",next_goal(base,trial))
+        trial["equiv"] = EquivResult(passed=False)
+        self.assertFalse(resource_feedback(base,[trial]))
+
+    def test_priority_direction_and_default(self):
+        from rtl_opt_agent.graph.area import priority_evidence
+        cells = {}
+        link = list("111")
+        for i in range(6):
+            out = list(range(3*i+2,3*i+5))
+            cells[i] = dict(type="$mux", connections=dict(
+                A=link, B=list(format(i,"03b")[::-1]), Y=out, S=[30+i]))
+            link = out
+        note = priority_evidence(dict(cells=cells))
+        self.assertIn("编码为 5，次高为 4", note)
+        self.assertIn("无命中值 7",note)
+        for cell in cells.values():
+            pins = cell["connections"]
+            pins["A"],pins["B"] = pins["B"],pins["A"]
+        self.assertEqual(priority_evidence(dict(cells=cells)),note.replace("0 和 7","7 和 0"))
+        cells[0]["connections"]["B"] = [1,2,3]
+        self.assertFalse(priority_evidence(dict(cells=cells)))
+        cells[0]["connections"]["B"] = list("110")
+        self.assertNotIn("哨兵",priority_evidence(dict(cells=cells)))
+        for i, cell in cells.items():
+            cell["connections"]["A"] = list(format(5-i, "03b")[::-1])
+        cells[0]["connections"]["B"] = list("011")
+        self.assertIn("h[6]",priority_evidence(dict(cells=cells)))
+        for i, cell in cells.items():
+            cell["connections"]["A"] = list(format(i+1, "03b")[::-1])
+        cells[0]["connections"]["B"] = list("000")
+        self.assertIn("h[0]",priority_evidence(dict(cells=cells)))
+
     def test_ignored_parameter(self):
         original = "parameter SCALE=4; assign y=x*SCALE;"
         fixed = 'parameter SCALE=4; assign y=x*4; // SCALE\n/* SCALE */'
@@ -115,7 +180,7 @@ class PatternTests(TestCase):
                 graph = RTLOptimizationGraph(cfg,verbose=False)
                 nodes = graph.nodes
                 def evaluate(path,*args,**kwargs):
-                    v = 100 if Path(path)==p else 70
+                    v = 100 if Path(path)==p else 55
                     return SynthMetrics(ok=True,area=v,abc_delay_ps=v)
                 with patch.object(nodes.yosys,"evaluate",side_effect=evaluate), patch.object(
                     nodes.equiv,"verify",return_value=EquivResult(passed=True)), patch.object(

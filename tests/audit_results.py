@@ -25,7 +25,7 @@ def require(condition, name, message):
         raise ValueError(f"{name}: {message}")
 
 
-def audit(suite, gold, folder, runner, verify):
+def audit(suite, gold, folder, runner, verify, probe_parameters=False):
     name = gold.parent.name
     data = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
     opt = folder / "optimized.v"
@@ -51,7 +51,8 @@ def audit(suite, gold, folder, runner, verify):
         tb = gold.parents[1] / "tb" / f"{name}_tb.v"
         result = EquivChecker(runner.cfg, runner).verify(
             str(gold), str(opt), top, str(ROOT / "work" / "audit" / suite / name),
-            data["circuit_type"], str(tb) if tb.exists() else "")
+            data["circuit_type"], str(tb) if tb.exists() else "",
+            probe_parameters=probe_parameters)
         require(result.passed, name, result.first_mismatch or result.error)
         if data["improved"]:
             method = result.method
@@ -83,6 +84,8 @@ def main():
                         metavar=("LABEL", "INPUT_DIR", "OUTPUT_DIR"))
     parser.add_argument("--csv", type=Path, required=True)
     parser.add_argument("--verify", action="store_true", help="repeat simulation, SAT and synthesis")
+    parser.add_argument("--probe-parameters", action="store_true",
+                        help="also test alternate parameter values, implies --verify")
     args = parser.parse_args()
     runner = YosysRunner(load_config())
     rows = []
@@ -91,7 +94,8 @@ def main():
         require(cases, label, "empty suite")
         for rtl in cases:
             folder = Path(outputs).resolve() / rtl.parent.name
-            row = audit(label, rtl, folder, runner, args.verify)
+            row = audit(label, rtl, folder, runner, args.verify or args.probe_parameters,
+                        args.probe_parameters)
             rows.append(row)
             print(label, row["case"], row["source"], row["verification"], flush=True)
     args.csv.parent.mkdir(parents=True, exist_ok=True)

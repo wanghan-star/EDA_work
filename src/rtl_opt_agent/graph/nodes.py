@@ -175,7 +175,10 @@ class RTLOptNodes:
                 raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
             book = dict(features=keys, **retrieve(keys, weights))
             book["area_evidence"] = area_evidence(netlist, base_metrics)
-            book["priority"] = priority_evidence(netlist)
+            # Experimental prompts displace three standard branches. Keep them
+            # opt-in until transfer tests show a consistent dual-metric gain.
+            if os.getenv("RTL_PRIORITY_EXPERIMENT") == "1":
+                book["priority"] = priority_evidence(netlist)
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
             "public_id": known, "rulebook": book, "elites": [],

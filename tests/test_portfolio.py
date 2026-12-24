@@ -259,7 +259,12 @@ class PortfolioTests(unittest.TestCase):
         for prompt in prompts[3:]:
             self.assertIn("面积 90.00", prompt)
         directives = [p.split("按原文判断适用条件。")[-1] for p in prompts if "按原文判断适用条件。" in p]
-        self.assertEqual(len(set(directives)), 4)
+        # The final branch now refines the smallest verified winner.
+        self.assertEqual(len(set(directives)), 3)
+        refinements = [p for p in prompts[3:] if "待修改候选" in p]
+        self.assertEqual(len(refinements), 1)
+        self.assertIn("重新跟踪候选最长依赖", refinements[0])
+        self.assertIn(rtl.strip(), refinements[0].split("待修改候选")[-1])
 
     def test_online_only_selects_from_current_responses(self):
         from dataclasses import replace
