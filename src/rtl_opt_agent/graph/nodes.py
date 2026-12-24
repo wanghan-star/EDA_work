@@ -15,7 +15,7 @@ from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
-from .area import area_evidence, resource_feedback, next_goal
+from .area import area_evidence, resource_feedback, next_goal, priority_evidence
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
 from ..skills.patterns import features, guidance, public_id, retrieve
@@ -175,6 +175,7 @@ class RTLOptNodes:
                 raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
             book = dict(features=keys, **retrieve(keys, weights))
             book["area_evidence"] = area_evidence(netlist, base_metrics)
+            book["priority"] = priority_evidence(netlist)
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
             "public_id": known, "rulebook": book, "elites": [],
@@ -456,6 +457,14 @@ class RTLOptNodes:
                 ids, advice = guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
                 if advice:
                     sections.append(advice)
+            priority = (state.get("rulebook") or {}).get("priority")
+            if priority and tag in ("C_sta", "D_structure", "E_review") and not parent:
+                variant = {"C_sta": "对半递归合并，平衡树深度。",
+                           "D_structure": "按四项一组共享组命中和局部码，消除重复比较。",
+                           "E_review": "试用前缀屏蔽低优先级，再按独热条件归并编码。"}[tag]
+                sections = [original, priority, feedback, variant,
+                            "仅处理上述选择逻辑。输出可综合的完整模块。"]
+                ids = []
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},

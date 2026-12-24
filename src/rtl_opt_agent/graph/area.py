@@ -69,3 +69,39 @@ def next_goal(base, trial):
         return (f"已有 {slack:.2f} ps 时序余量。找出不在关键路径上的重复逻辑或冗余状态，"
                 "尽量同时保留时序收益，避免为小幅加速复制宽运算。")
     return "保留面积收益，只对关键路径上最深的局部逻辑重新分组，比较控制和数据到达顺序。"
+
+
+def priority_evidence(module):
+    """Walk constant-alternative mux cascades from their highest priority end."""
+    def unsigned(bits):
+        if bits and set(bits) <= {"0", "1"}:
+            return int("".join(reversed(bits)), 2)
+        return None
+
+    muxes = {}
+    for cell in module.get("cells", {}).values():
+        if cell["type"] != "$mux":
+            continue
+        pins = cell["connections"]
+        code = unsigned(pins["B"])
+        if code is not None and len(pins["Y"]) > 1:
+            muxes[tuple(pins["Y"])] = (code, tuple(pins["A"]))
+    roots = muxes.keys() - {a for _, a in muxes.values()}
+    best = []
+    default = None
+    for root in sorted(roots, key=str):
+        codes, seen = [], set()
+        while root in muxes and root not in seen:
+            seen.add(root)
+            code, root = muxes[root]
+            codes.append(code)
+        if len(codes) > len(best) and unsigned(root) is not None:
+            best, default = codes, unsigned(root)
+    if len(best) < 6:
+        return ""
+    return (f"网表中存在 {len(best)} 层常量选择链。从输出往回追，最高优先条件成立时编码为 {best[0]}，"
+            f"次高为 {best[1]}，最低为 {best[-1]}，全部未命中时为 {default}。"
+            "回到源码找对应赋值，多个独立 if 后写覆盖先写。把每个条件按实际优先级分组，"
+            "各组并行计算是否命中与局部编码，再按组优先级选择。可按编码高低位拆分，"
+            "共享高位组使能，低位只在胜出组有效。先检查无命中、仅两端分别命中、同时命中四种情况。"
+            "保留原输出寄存器，勿将默认值混进有效编码。")
