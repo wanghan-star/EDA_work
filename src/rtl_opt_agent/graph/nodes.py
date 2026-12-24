@@ -459,8 +459,8 @@ class RTLOptNodes:
                     sections.append(advice)
             priority = (state.get("rulebook") or {}).get("priority")
             if priority and tag in ("C_sta", "D_structure", "E_review") and not parent:
-                variant = {"C_sta": "对半递归合并，平衡树深度。",
-                           "D_structure": "按四项一组共享组命中和局部码，消除重复比较。",
+                variant = {"C_sta": "按优先级编号分成相邻区间。各区间返回命中和最终码，左边有命中则直接选左边码，否则选右边。不在码上叠加偏移。",
+                           "D_structure": "每组内完全沿用原条件和原常量写短 if 链，组间用短选择链。最后一组不足时从低优先级端补永假条件。",
                            "E_review": "试用前缀屏蔽低优先级，再按独热条件归并编码。"}[tag]
                 sections = [original, priority, feedback, variant,
                             "仅处理上述选择逻辑。输出可综合的完整模块。"]

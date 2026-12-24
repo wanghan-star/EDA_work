@@ -83,9 +83,13 @@ def priority_evidence(module):
         if cell["type"] != "$mux":
             continue
         pins = cell["connections"]
-        code = unsigned(pins["B"])
-        if code is not None and len(pins["Y"]) > 1:
-            muxes[tuple(pins["Y"])] = (code, tuple(pins["A"]))
+        if len(pins["Y"]) <= 1:
+            continue
+        a, b = unsigned(pins["A"]), unsigned(pins["B"])
+        if b is not None:
+            muxes[tuple(pins["Y"])] = (b, tuple(pins["A"]))
+        elif a is not None:
+            muxes[tuple(pins["Y"])] = (a, tuple(pins["B"]))
     roots = muxes.keys() - {a for _, a in muxes.values()}
     best = []
     default = None
@@ -99,8 +103,20 @@ def priority_evidence(module):
             best, default = codes, unsigned(root)
     if len(best) < 6:
         return ""
+    # At the last mux both legs are constants. The select may be inverted
+    # by synthesis. Describe both alternatives instead of guessing its polarity.
+    tail = f"末级二选一为 {best[-1]} 和 {default}，以源码确定最低优先值及未命中默认值。"
+    step = best[1] - best[0]
+    if step and all(v == best[0]+i*step for i,v in enumerate(best[:-1])):
+        last = best[0] + step*(len(best)-1)
+        if last in (best[-1], default):
+            other = best[-1] if last == default else default
+            tail += (f"按优先级从高到低编号 k=0..{len(best)-1}，若源码确认等差关系，"
+                     f"编码为 {best[0]} + ({step})×k，无命中值 {other}。"
+                     "用 k 对命中条件重新排序，k=0 必须最优先。各叶子直接携带最终常量码，"
+                     "无需在运行时加减或反转编码。")
     return (f"网表中存在 {len(best)} 层常量选择链。从输出往回追，最高优先条件成立时编码为 {best[0]}，"
-            f"次高为 {best[1]}，最低为 {best[-1]}，全部未命中时为 {default}。"
+            f"次高为 {best[1]}。{tail}"
             "回到源码找对应赋值，多个独立 if 后写覆盖先写。把每个条件按实际优先级分组，"
             "各组并行计算是否命中与局部编码，再按组优先级选择。可按编码高低位拆分，"
             "共享高位组使能，低位只在胜出组有效。先检查无命中、仅两端分别命中、同时命中四种情况。"
