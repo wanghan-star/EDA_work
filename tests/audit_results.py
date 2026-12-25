@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from rtl_opt_agent.config import load_config
 from rtl_opt_agent.eda.yosys_runner import YosysRunner, detect_top_module
 from rtl_opt_agent.eda.equiv_checker import EquivChecker
+from rtl_opt_agent.graph.dse import check_record
 
 
 def digest(path):
@@ -35,6 +36,10 @@ def audit(suite, gold, folder, runner, verify, probe_parameters=False):
     require(digest(gold) == data["baseline_sha256"] and digest(opt) == data["selected_sha256"],
             name, "files changed after measurement")
     calls = data["generations"]
+    for record in calls:
+        if "dse" in record:
+            require(not data.get("public_id"), name, "unexpected public DSE")
+            check_record(record)
     require(calls and sum(g["tokens"] for g in calls) == data["total_tokens"] > 0,
             name, "missing or inconsistent token usage")
     require(data["total_llm_calls"] >= len(calls), name, "missing calls")

@@ -162,6 +162,12 @@ class SkillRegistry:
                     focus.append(text)
         return "\n".join(focus)
 
+    def process_notes(self, tag, circuit_type):
+        active = {"all", tag, circuit_type}
+        return "\n".join(note for sk in self.skills for tags, note in
+                         re.findall(r"^<!-- process ([a-zA-Z_|]+) --> (.+)$", sk.body, re.M)
+                         if active.intersection(tags.split("|")))
+
     @staticmethod
     def render_skills(skills: Sequence[Skill], flags: Sequence[str] = ()) -> str:
         if not skills:
@@ -169,9 +175,10 @@ class SkillRegistry:
         parts = []
         for sk in skills:
             lines = []
-            body = re.sub(r"<!-- snippet .*?<!-- end -->", "", sk.body, flags=re.S)
+            public_body = re.sub(r"^<!-- process [^\n]*$", "", sk.body, flags=re.M).strip()
+            body = re.sub(r"<!-- snippet .*?<!-- end -->", "", public_body, flags=re.S)
             for line in body.strip().splitlines():
-                if line.startswith(("<!-- focus ", "<!-- strategy ")):
+                if line.startswith(("<!-- focus ", "<!-- strategy ", "<!-- process ")):
                     continue
                 # Optional Markdown paragraph guard, with alternative feature flags.
                 guard = re.match(r"^<!-- when ([A-Z0-9_|]+) -->\s*(.*)$", line)

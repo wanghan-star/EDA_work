@@ -6,7 +6,6 @@ import os
 import hashlib
 from pathlib import Path
 import time
-import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -15,11 +14,11 @@ from ..eda import EquivChecker, YosysRunner, analyze_rtl_profile
 from ..eda.portfolio import synthesize_portfolio
 from ..eda.path_analysis import describe_cone, shape_profile
 from .search import recovery_prompt, recovery_target, summarize, frontier, stalled
-from . import priority as chain
-from .area import PORTFOLIO, compress_updates, bank_advice, area_evidence, resource_feedback, next_goal, priority_evidence
+from . import reasoning, dse, topology
+from .area import resource_feedback
 from ..llm_client import DeepSeekClient, GenerationUnavailable, extract_verilog_and_note
 from ..skills import SkillRegistry
-from ..skills.patterns import features, guidance, public_id, retrieve, plan_portfolio, paired_guidance, refinement_guidance
+from ..skills.patterns import public_id
 from ..state import AgentState, EquivResult, IterationRecord, SynthMetrics
 
 
@@ -156,6 +155,7 @@ class RTLOptNodes:
         circuit_type, flags, hints, brief = analyze_rtl_profile(
             rtl_src, top, ports, base_metrics
         )
+        known = public_id(rtl_src)
 
         self._log(
             f"Baseline `{top}` ({circuit_type}, {len(rtl_src.splitlines())} lines) | "
@@ -164,27 +164,9 @@ class RTLOptNodes:
         )
 
         shape = shape_profile(netlist)
-        known = public_id(rtl_src)
         book = {}
         if not known and not state["offline"]:
-            keys = features(netlist, shape, rtl_src)
-            if base_metrics.ltp >= 10:
-                keys.append("deep")
-            path = os.getenv("RTL_SKILL_WEIGHTS")
-            weights = json.loads(Path(path).read_text(encoding="utf8")) if path else {}
-            if not isinstance(weights, dict):
-                raise ValueError("RTL_SKILL_WEIGHTS must contain a JSON object")
-            book = dict(features=keys, **retrieve(keys, weights))
-            plan_portfolio(book, shape, rtl_src, describe_cone(netlist, base_metrics))
-            book["area_evidence"] = area_evidence(netlist, base_metrics)
-            # Experimental prompts displace three standard branches. Keep them
-            # opt-in until transfer tests show a consistent dual-metric gain.
-            if book["family"] == "bank" and compress_updates(rtl_src) == rtl_src:
-                book["family"] = ""
-            if os.getenv("RTL_PRIORITY_EXPERIMENT") == "1":
-                book["priority"] = priority_evidence(netlist)
-            elif priority_evidence(netlist) and (compact := chain.compress_chain(rtl_src, book)):
-                book["compact"] = compact
+            book = {"dependencies": reasoning.dependencies(netlist), "features": []}
         self._log(f"Search policy: {known or ('adaptive' if book else 'offline')}")
         return {
             "public_id": known, "rulebook": book, "elites": [],
@@ -265,8 +247,12 @@ class RTLOptNodes:
             if "DELAY_REGRESSION" not in flags:
                 flags.append("DELAY_REGRESSION")
 
-        if (state.get("rulebook") or {}).get("compact"):
-            return {"active_skill_names": ["priority_reduction"], "active_skills_text": "",
+        if state.get("rulebook"):
+            tags = ["A_safe","B_area","C_sta","D_structure","E_review"] if phase == "initial" else [phase]
+            names = [sk.name for sk in self.skills.skills if any(
+                set(t.split("|")).intersection(["all",state["circuit_type"],*tags])
+                for t in re.findall(r"^<!-- process ([a-zA-Z_|]+) -->", sk.body, re.M))]
+            return {"active_skill_names": names, "active_skills_text": "",
                     "branch_strategies": {}, "design_focus": ""}
         max_sk = {"repair": 2, "refine": 4}.get(phase, 3)
         chosen = self.skills.select(
@@ -372,146 +358,96 @@ class RTLOptNodes:
 
         def _run_branch(tag: str, focus_prompt: str, temp: float, feedback: str = "",
                         parent=None, deepen=False) -> Dict[str, Any]:
-            targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
-            original = f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```"
-            sections = [
-                f"## Active Optimization Skills\n{state['active_skills_text']}",
-                f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
-                f"## Task (Iteration 1 — {tag})\n{focus_prompt}\n"
-                f"Baseline Target: Area={base_m.area:.3f} um^2, STA Delay={base_m.abc_delay_ps:.1f} ps, LTP={base_m.ltp}.",
-                original,
-            ]
-            system = SYSTEM_PROMPT
-            if parent:
-                if parent["equiv"].passed:
-                    task = recovery_prompt(base_m, parent)
-                    if state.get("rulebook") and compute_objective_gain(base_m, parent["metrics"]) > 0:
-                        task = (state["path_guidance"] + "\n已验证候选已节省面积，保留其存储和运算位宽。"
-                                "原始路径仅供定位，重新跟踪候选最长依赖。长优先链分块并行求局部摘要后"
-                                "按原顺序合并，串行进位先压缩再做一次加法，晚到控制尽量只选最终结果。"
-                                "选择适用的一种，限制复制成本，争取面积不变且延迟更短。")
-                else:
-                    task = ("修复这份本轮候选。核对首次错误前的输入、复位/保持和位宽。"
-                            "只修复差异，保留其结构。\n" + parent["equiv"].feedback_text()[:900])
-                sections = [sections[-1], feedback, task,
-                            "待修改候选\n" + parent["rtl"], "仅返回修改后完整模块。"]
-            elif deepen and tag not in strategies:
-                sections = [original, feedback, plan["evidence"], plan["action"],
-                            "前三路未获得明显双指标收益。根据原文独立推导两个不同的硬件结构，"
-                            "比较寄存器位数、选择层数和最长进位链，只实现代价较低的一个。"
-                            "若缩窄有状态的量，先从初值、所有加载和递推分支证明可达范围闭合，"
-                            "包括负下界与正上界，再决定符号扩展。保留未复位寄存器和无效拍的可观察值。"
-                            "保持参数可配置和每个端口的声明。只输出完整 RTL。"]
-            elif tag in strategies:
-                system = ("你是数字电路工程师。保持端口、参数、每拍行为和复位语义。"
-                          "先逐拍推导输入、有效信号、寄存器、输出之间的依赖，再实施指定的一种优化。"
-                          "连续两个不同输入、停顿和恢复必须完全等价。禁止改变延迟。"
-                          "只返回一个完整可综合的 ```verilog 代码块，优先使用紧凑的循环。")
-                sections = [sections[-1], state["design_focus"], feedback,
-                            "本次只探索以下结构，按原文判断适用条件。\n" + strategies[tag]]
-            elif tag == "E_review" and state["circuit_type"] == "sequential" and state["design_focus"]:
-                system = ("你负责检查并实现一份 RTL 设计。读原始实现得到端口、复位、使能优先级、"
-                          "各输出保持条件和每拍依赖。根据下方适用的结构重新实现，内部可以重新编码。"
-                          "请在心里模拟复位、两个连续不同输入、停顿与恢复，核对每条非阻塞赋值读取的旧值。"
-                          "仅返回完整的一个 ```verilog 代码块，保留所有接口和参数。")
-                sections = ["## 结构与局部参考\n" + state["design_focus"], sections[-1],
-                            "逐拍检查后再输出。按提示的分组和局部关系实现，避免额外一级延迟。"]
-            elif targeted:
-                system = (
-                    "你是 RTL 实现工程师。按照所给算法翻译成完整 Verilog，严格保持原始参数、端口、"
-                    "每一拍行为和四态语义。禁止换算法、增加延迟、多重驱动、外部依赖。"
-                    "请用简短的可综合代码，直接输出一个完整的 ```verilog 代码块，不要解释。"
-                )
-                variant = ("使用简洁向量表达式与命名中间线。" if tag == "B_area"
-                           else "逐项核对位宽与寄存器更新时刻，优先用 generate 和连续赋值。")
-                sections = [sections[-1], "## 实现要求\n" + state["design_focus"], variant]
-                if tag == "C_sta":
-                    # Put the architecture constraints in the system role and keep the
-                    # reference in a separate message so examples cannot override them.
-                    system += "\n" + state["design_focus"]
-                    sections = [sections[0], variant + "用新的局部变量实现上述方法，保持端口行为。"]
-            elif tag == "D_structure" and state["design_focus"]:
-                sections.append("Mandatory architecture where applicable. Follow each equation, "
-                                "retain the original interface and derive the implementation yourself.\n"
-                                + state["design_focus"])
-            elif tag != "A_safe":
-                sections.append("Apply the matching Skill mechanisms explicitly in RTL. Avoid cosmetic "
-                                "changes or expecting synthesis to discover them. Test the exact zero, "
-                                "equality, carry, maximum input, invalid mode and reset branches mentally.")
-            if feedback and feedback not in sections:
-                sections.append(feedback)
-                sections.append("从原始 RTL 推导结构，跳过不符合的建议。"
-                                + ("尝试缩小跨拍保存的状态或合并互斥运算，优先改变数据表示。"
-                                   if tag == "D_structure" else
-                                   "沿报告中的依赖链检查控制和数据到达顺序，尝试局部重排，保持所有接口时序。"))
-            if not parent and (feedback or (tag == "C_sta" and not state["design_focus"])):
-                sections.append(state.get("path_guidance", ""))
-            if tag == "B_area" and not state["design_focus"]:
-                sections.extend([plan["evidence"], plan["action"]])
-            if tag == "D_structure" and rtl_token_limit(state["baseline_rtl"]) > 4096:
-                sections = [original, feedback, state.get("path_guidance", ""), plan["evidence"],
-                            "只选一个有实测依据的局部逻辑锥优化。先标出它的输入、输出和寄存器边界，"
-                            "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
-                            "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
-            if state.get("rulebook") and tag == "C_sta" and tag not in strategies:
-                sections = [original, state["path_guidance"], plan["evidence"],
-                            "按数据依赖重建最长组合路径。相同操作的线性递推先推导可结合的区间摘要，"
-                            "双路数据先并行处理再选择，比较后取值须保留相等时的优先级。"
-                            "以对数深度为目标，复用中间结果，不复制宽运算，不更改流水级。返回完整 RTL。"]
-            ids = []
-            if state.get("rulebook") and tag == "D_structure" and tag not in strategies:
-                sections = [original, state["rulebook"]["area_evidence"], plan["evidence"], feedback,
-                            state["path_guidance"],
-                            "独立推导一份节省面积的结构。先判断哪类资源能真正省下，"
-                            "再估算新增选择、译码和寄存成本。所有内部位宽必须覆盖可配置参数的边界。"
-                            "只改有收益的逻辑，其余保持原样，返回完整模块。"]
-            elif state.get("rulebook") and tag in ("C_sta","D_structure","E_review") and not parent:
-                ids, advice = paired_guidance(state["rulebook"], ("C_sta","D_structure","E_review").index(tag))
-                if advice:
-                    sections.append(advice)
-            priority = (state.get("rulebook") or {}).get("priority")
-            if priority and tag in ("C_sta", "D_structure", "E_review") and not parent:
-                variant = {"C_sta": "区间二分，每层仅选择低位子码。高位是高优先半区的命中或其反相，按实际方向决定，避免全宽选择。",
-                           "D_structure": "每四个相邻最终码一组，用同一组内小编码器生成两位局部码。并行计算组命中，按优先级挑选局部码和组号，直接拼接。",
-                           "E_review": "试用前缀屏蔽低优先级，再按独热条件归并编码。"}[tag]
-                sections = [original, priority, feedback, variant,
-                            "仅处理上述选择逻辑。输出可综合的完整模块。"]
-                ids = []
             book = state.get("rulebook") or {}
-            compact = book.get("compact")
-            family = book.get("family")
-            if family and not compact and not priority:
-                slot = [spec[0] for spec in branch_specs].index(tag)
-                parent, deepen, system = None, False, chain.SYSTEM
-                if family == "control":
-                    ids, advice = paired_guidance(book, slot)
-                    sections = [original, PORTFOLIO[family][slot], advice,
-                                state["path_guidance"][:370], feedback[:520]]
-                if family == "route":
-                    # Decode must be registered per destination. A one-bit reset
-                    # across all destinations would drop all but the first route.
-                    sections = [original, PORTFOLIO[family][slot],
-                                "每个目的端都有独立的选择向量。若用独热码，初始化和复位每个目的端各自最低位为1，"
-                                "其他位为0，不能只把整个拼接总线赋值为1。不要用if链实现独热选择，"
-                                "必须组合逻辑先对每个字段做按位与掩码再用阻塞赋值或归约，"
-                                "必须用 always_comb 确保零时刻求值，禁用 always @*。组合块独立循环变量且先清零，输出级仍在时钟沿寄存。"
-                                "不能直接复述原文。保留所有参数，省略注释。"]
-                    ids = []
-                if family == "bank":
-                    source = state["baseline_rtl"]
-                    sections = [compress_updates(source), bank_advice(source,slot),
-                                "禁止合并成单一动态读写表。用循环精简实现。", feedback[:260]]
-                    ids = []
-            elif book and not compact and not priority and tag == "D_structure" and tag not in strategies:
-                ids, advice = paired_guidance(book,1)
-                sections.append(advice)
-            if compact:
-                system, ids, parent, deepen = chain.SYSTEM, [], None, False
-                strategy = (chain.boundary_strategy(book["boundary"],tag)
-                            if "boundary" in book else chain.STRATEGIES[tag])
-                sections = [compact, strategy]
-                if feedback:
-                    sections.append(feedback[:420])
+            ids = []
+            limit = dse.budget() if book and tag in ("B_area", "C_sta") else 0
+            if book:
+                system = SYSTEM_PROMPT
+                sections = reasoning.prompt(self.skills, state, tag, parent, feedback)
+                if limit:
+                    sections.append(dse.instruction(tag))
+            else:
+                targeted = tag in ("B_area", "C_sta") and bool(state["design_focus"])
+                original = f"## Baseline RTL\n```verilog\n{state['baseline_rtl']}\n```"
+                sections = [
+                    f"## Active Optimization Skills\n{state['active_skills_text']}",
+                    f"## Circuit Diagnostic Profile\n{state['diagnostic_brief']}",
+                    f"## Task (Iteration 1 — {tag})\n{focus_prompt}\n"
+                    f"Baseline Target: Area={base_m.area:.3f} um^2, STA Delay={base_m.abc_delay_ps:.1f} ps, LTP={base_m.ltp}.",
+                    original,
+                ]
+                system = SYSTEM_PROMPT
+                if parent:
+                    if parent["equiv"].passed:
+                        task = recovery_prompt(base_m, parent)
+                        if state.get("rulebook") and compute_objective_gain(base_m, parent["metrics"]) > 0:
+                            task = (state["path_guidance"] + "\n已验证候选已节省面积，保留其存储和运算位宽。"
+                                    "原始路径仅供定位，重新跟踪候选最长依赖。长优先链分块并行求局部摘要后"
+                                    "按原顺序合并，串行进位先压缩再做一次加法，晚到控制尽量只选最终结果。"
+                                    "选择适用的一种，限制复制成本，争取面积不变且延迟更短。")
+                    else:
+                        task = ("修复这份本轮候选。核对首次错误前的输入、复位/保持和位宽。"
+                                "只修复差异，保留其结构。\n" + parent["equiv"].feedback_text()[:900])
+                    sections = [sections[-1], feedback, task,
+                                "待修改候选\n" + parent["rtl"], "仅返回修改后完整模块。"]
+                elif deepen and tag not in strategies:
+                    sections = [original, feedback, plan["evidence"], plan["action"],
+                                "前三路未获得明显双指标收益。根据原文独立推导两个不同的硬件结构，"
+                                "比较寄存器位数、选择层数和最长进位链，只实现代价较低的一个。"
+                                "若缩窄有状态的量，先从初值、所有加载和递推分支证明可达范围闭合，"
+                                "包括负下界与正上界，再决定符号扩展。保留未复位寄存器和无效拍的可观察值。"
+                                "保持参数可配置和每个端口的声明。只输出完整 RTL。"]
+                elif tag in strategies:
+                    system = ("你是数字电路工程师。保持端口、参数、每拍行为和复位语义。"
+                              "先逐拍推导输入、有效信号、寄存器、输出之间的依赖，再实施指定的一种优化。"
+                              "连续两个不同输入、停顿和恢复必须完全等价。禁止改变延迟。"
+                              "只返回一个完整可综合的 ```verilog 代码块，优先使用紧凑的循环。")
+                    sections = [sections[-1], state["design_focus"], feedback,
+                                "本次只探索以下结构，按原文判断适用条件。\n" + strategies[tag]]
+                elif tag == "E_review" and state["circuit_type"] == "sequential" and state["design_focus"]:
+                    system = ("你负责检查并实现一份 RTL 设计。读原始实现得到端口、复位、使能优先级、"
+                              "各输出保持条件和每拍依赖。根据下方适用的结构重新实现，内部可以重新编码。"
+                              "请在心里模拟复位、两个连续不同输入、停顿与恢复，核对每条非阻塞赋值读取的旧值。"
+                              "仅返回完整的一个 ```verilog 代码块，保留所有接口和参数。")
+                    sections = ["## 结构与局部参考\n" + state["design_focus"], sections[-1],
+                                "逐拍检查后再输出。按提示的分组和局部关系实现，避免额外一级延迟。"]
+                elif targeted:
+                    system = (
+                        "你是 RTL 实现工程师。按照所给算法翻译成完整 Verilog，严格保持原始参数、端口、"
+                        "每一拍行为和四态语义。禁止换算法、增加延迟、多重驱动、外部依赖。"
+                        "请用简短的可综合代码，直接输出一个完整的 ```verilog 代码块，不要解释。"
+                    )
+                    variant = ("使用简洁向量表达式与命名中间线。" if tag == "B_area"
+                               else "逐项核对位宽与寄存器更新时刻，优先用 generate 和连续赋值。")
+                    sections = [sections[-1], "## 实现要求\n" + state["design_focus"], variant]
+                    if tag == "C_sta":
+                        # Put the architecture constraints in the system role and keep the
+                        # reference in a separate message so examples cannot override them.
+                        system += "\n" + state["design_focus"]
+                        sections = [sections[0], variant + "用新的局部变量实现上述方法，保持端口行为。"]
+                elif tag == "D_structure" and state["design_focus"]:
+                    sections.append("Mandatory architecture where applicable. Follow each equation, "
+                                    "retain the original interface and derive the implementation yourself.\n"
+                                    + state["design_focus"])
+                elif tag != "A_safe":
+                    sections.append("Apply the matching Skill mechanisms explicitly in RTL. Avoid cosmetic "
+                                    "changes or expecting synthesis to discover them. Test the exact zero, "
+                                    "equality, carry, maximum input, invalid mode and reset branches mentally.")
+                if feedback and feedback not in sections:
+                    sections.append(feedback)
+                    sections.append("从原始 RTL 推导结构，跳过不符合的建议。"
+                                    + ("尝试缩小跨拍保存的状态或合并互斥运算，优先改变数据表示。"
+                                       if tag == "D_structure" else
+                                       "沿报告中的依赖链检查控制和数据到达顺序，尝试局部重排，保持所有接口时序。"))
+                if not parent and (feedback or (tag == "C_sta" and not state["design_focus"])):
+                    sections.append(state.get("path_guidance", ""))
+                if tag == "B_area" and not state["design_focus"]:
+                    sections.extend([plan["evidence"], plan["action"]])
+                if tag == "D_structure" and rtl_token_limit(state["baseline_rtl"]) > 4096:
+                    sections = [original, feedback, state.get("path_guidance", ""), plan["evidence"],
+                                "只选一个有实测依据的局部逻辑锥优化。先标出它的输入、输出和寄存器边界，"
+                                "保持锥外的控制、默认值与复位赋值不变。核对连续事务和停顿时每个输出，"
+                                "无效拍的数据也须一致。返回完整模块，可省略原注释，禁止省略未修改代码。"]
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n\n".join(sections)},
@@ -524,39 +460,54 @@ class RTLOptNodes:
                 temperature=temp,
                 max_tokens=rtl_token_limit(state["baseline_rtl"]),
             )
-            cand_path = os.path.join(state["workdir"], f"cand_iter1_{tag}.v")
-            with open(cand_path, "w", encoding="utf-8") as fh:
-                fh.write(cand_rtl + "\n")
+            branch = tag
 
-            eq_dir = os.path.join(state["workdir"], f"equiv_iter1_{tag}")
-            eq_res = parameter_guard(state.get("parameters"), state["baseline_rtl"], cand_rtl) or self.equiv.verify(
-                gold_path=state["baseline_path"],
-                opt_path=cand_path,
-                top=state["top_module"],
-                workdir=eq_dir,
-                probe_parameters=bool(state.get("parameters")),
-                circuit_type=state["circuit_type"],
-                tb_file=state.get("tb_file", ""),
-                enable_formal=state.get("enable_formal", True),
-            )
-            synth_m = SynthMetrics(ok=False)
-            if eq_res.passed:
-                synth_log = os.path.join(state["workdir"], f"synth_iter1_{tag}.log")
-                synth_m = self.yosys.evaluate(
-                    cand_path, state["top_module"], log_path=synth_log
+            def evaluate(tag, cand_rtl):
+                cand_path = os.path.join(state["workdir"], f"cand_iter1_{tag}.v")
+                with open(cand_path, "w", encoding="utf-8") as fh:
+                    fh.write(cand_rtl + "\n")
+
+                eq_dir = os.path.join(state["workdir"], f"equiv_iter1_{tag}")
+                netlist = {} if limit else None
+                eq_res = parameter_guard(state.get("parameters"), state["baseline_rtl"], cand_rtl) or self.equiv.verify(
+                    gold_path=state["baseline_path"],
+                    opt_path=cand_path,
+                    top=state["top_module"],
+                    workdir=eq_dir,
+                    probe_parameters=bool(state.get("parameters")),
+                    trace_state=bool(book),
+                    netlist_out=netlist,
+                    circuit_type=state["circuit_type"],
+                    tb_file=state.get("tb_file", ""),
+                    enable_formal=state.get("enable_formal", True),
                 )
-            return {
-                "tag": tag,
-                "rules": ids,
-                "replanned": deepen and not parent and tag not in strategies,
-                "parent": parent["tag"] if parent else "",
-                "rtl": cand_rtl,
-                "path": cand_path,
-                "note": note,
-                "resp": resp,
-                "equiv": eq_res,
-                "metrics": synth_m,
-            }
+                synth_m = SynthMetrics(ok=False)
+                return {
+                    "fingerprint": topology.fingerprint(netlist) if netlist and eq_res.passed else "",
+                    "tag": tag,
+                    "rules": ids,
+                    "replanned": deepen and not parent and branch not in strategies,
+                    "parent": parent["tag"] if parent else "",
+                    "rtl": cand_rtl,
+                    "path": cand_path,
+                    "note": note,
+                    "resp": resp,
+                    "equiv": eq_res,
+                    "metrics": synth_m,
+                }
+
+            def synthesize(t):
+                log = os.path.join(state["workdir"], f"synth_iter1_{t['tag']}.log")
+                t["metrics"] = self.yosys.evaluate(t["path"], state["top_module"], log_path=log)
+
+            result = dse.explore(cand_rtl, tag, limit, evaluate,
+                                 lambda m: compute_objective_gain(base_m, m), synthesize)
+            if "dse" in result:
+                info = result["dse"]
+                skipped = sum(bool(t["duplicate"]) for t in info["trials"])
+                self._log(f"{tag} DSE: tested {len(info['trials'])}/{info['size']}, "
+                          f"skipped {skipped} duplicate syntheses, selected {result['tag']}")
+            return result
 
         failed = []
         def collect(specs, futures):
@@ -585,6 +536,7 @@ class RTLOptNodes:
                 feedback = summarize(base_m, results)
                 if state.get("rulebook"):
                     feedback += "\n" + resource_feedback(base_m, results)
+                    feedback += dse.feedback(results)
                 parent = recovery_target(base_m, results)
                 if state.get("rulebook"):
                     winners = [r for r in frontier(results)
@@ -708,7 +660,7 @@ class RTLOptNodes:
                      replanned=r["replanned"], rules=r["rules"],
                      parent=r["parent"], verified=r["equiv"].passed,
                      area=r["metrics"].area, delay_ps=r["metrics"].abc_delay_ps,
-                     frontier=r["tag"] in frontier_tags) for r in results
+                     frontier=r["tag"] in frontier_tags, **({"dse": r["dse"]} if "dse" in r else {})) for r in results
             ],
             "candidate_rtl": winner["rtl"],
             "candidate_path": winner["path"],
@@ -751,21 +703,18 @@ class RTLOptNodes:
 
         parent_tag = (state.get("recovery") or {}).get("tag", "")
         ids = []
-        if phase == "refine" and state.get("elites"):
-            pool = state["elites"]
-            used = [r.get("parent") for r in state["generations"]]
-            parent = max(pool, key=lambda r: (-used.count(r["tag"]),
-                         compute_objective_gain(base_m, r["metrics"])))
-            parent_tag = parent["tag"]
-            ids, advice = refinement_guidance(state["rulebook"], state["generations"], iteration)
-            m = parent["metrics"]
-            sections = [state["active_skills_text"], "原始设计是唯一功能参照\n" + state["baseline_rtl"],
-                        f"上一代 {parent_tag} 面积 {m.area}，延迟 {m.abc_delay_ps} ps。"
-                        f"基线上限 {base_m.area} 和 {base_m.abc_delay_ps} ps。",
-                        parent["rtl"], m.critical_path_summary, state.get("last_feedback","")[:500],
-                        resource_feedback(base_m, [parent]), next_goal(base_m, parent),
-                        "只改变一个局部逻辑锥，保持边界寄存器、复位、停顿与参数行为。"
-                        "避免重复已测结构，输出完整模块。", advice]
+        if state.get("rulebook"):
+            parent = state.get("recovery")
+            feedback = state.get("last_feedback", "")
+            if parent:
+                feedback = parent["task"]
+            elif phase == "repair":
+                parent = dict(rtl=state["candidate_rtl"], tag=state["generations"][-1]["tag"])
+            elif state.get("elites"):
+                parent = max(state["elites"], key=lambda t: compute_objective_gain(base_m,t["metrics"]))
+                feedback = "\n".join(state.get("tried_notes", [])[-3:])
+            parent_tag = parent["tag"] if parent else ""
+            sections = reasoning.prompt(self.skills, state, phase, parent, feedback)
         elif phase == "repair" and state.get("recovery"):
             sections = [state["active_skills_text"], state["recovery"]["task"], "原始设计\n" + state["baseline_rtl"],
                         "待修改候选\n" + state["recovery"]["rtl"], "只返回修改后的完整模块。"]
@@ -854,7 +803,7 @@ class RTLOptNodes:
                 )
                 sections.append(f"{rtl_header}\n```verilog\n{best_rtl_for_llm}\n```")
 
-        if state.get("path_guidance") and not state.get("recovery"):
+        if not state.get("rulebook") and state.get("path_guidance") and not state.get("recovery"):
             sections.append("原始设计的依赖信息\n" + state["path_guidance"])
         if state["design_focus"] and not state.get("recovery") and not (phase=="refine" and parent_tag):
             sections.append("Audit the previous design against these Skill steps. Implement missing "
@@ -869,12 +818,8 @@ class RTLOptNodes:
             if locs:
                 sections.append("首先核查差异位的驱动，保持其他逻辑不变。候选行号与内容\n" +
                                 "\n".join(f"{i} {lines[i-1][:180]}" for i in locs if 0<i<=len(lines)))
-        compact = (state.get("rulebook") or {}).get("compact")
-        if compact:
-            sections = [part.replace(state["baseline_rtl"], compact) for part in sections
-                        if part != state["active_skills_text"]]
         messages = [
-            {"role": "system", "content": chain.SYSTEM if compact else SYSTEM_PROMPT},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "\n\n".join(sections)},
         ]
 
@@ -937,6 +882,7 @@ class RTLOptNodes:
             top=state["top_module"],
             workdir=eq_dir,
             probe_parameters=bool(state.get("parameters")),
+            trace_state=bool(state.get("rulebook")),
             circuit_type=state["circuit_type"],
             tb_file=state.get("tb_file", ""),
             enable_formal=state.get("enable_formal", True),
@@ -1196,6 +1142,9 @@ class RTLOptNodes:
 
         outdir = state["outdir"]
         os.makedirs(outdir, exist_ok=True)
+        for record in state.get("generations", []):
+            if "dse" in record:
+                dse.check_record(record)
         if not state["offline"] and state["best_iteration"]:
             digest = hashlib.sha256(state["best_rtl"].rstrip().encode("utf-8")).hexdigest()
             if not any(item["sha256"] == digest for item in state["generations"]):

@@ -414,6 +414,7 @@ def compare_vcd_waveforms(
     opt: Dict[str, List[Tuple[int, str]]],
     out_names: List[str],
     in_names: List[str],
+    trace_state: bool = False,
 ) -> Tuple[bool, List[str], str]:
     """Compare output VCD traces strictly (after delta-glitch canonicalization)."""
     details: List[str] = []
@@ -448,8 +449,20 @@ def compare_vcd_waveforms(
                 if a and b and set(a + b) <= {"0", "1"}:
                     diff = int(a, 2) ^ int(b, 2)
                     msg += f" | xor=0x{diff:x}"
-                if i:
+                if not trace_state and i:
                     msg += f" | previous={ge[i-1]}"
+                if trace_state and t_snap > 0:
+                    # Last transition may be many cycles old. Include the other
+                    # visible state just before this event, including held values.
+                    before = []
+                    for port in out_names:
+                        value = _value_at_time(gold.get(port, []), t_snap - 1)
+                        if len(value) <= 32:
+                            before.append(f"{port}={value}")
+                    if before:
+                        msg += " | gold_before(binary): " + ", ".join(before)[:170]
+                if trace_state and a and b and set(a + b) <= {"0", "1"} and diff:
+                    msg += f" | lowest differing bit={(diff & -diff).bit_length()-1}"
                 names = [n for n in in_names if gold.get(n)]
                 # Prefer controls and changing inputs when the bus is very wide.
                 recent = sorted({t for n in names for t, _ in gold[n] if t < t_snap})[-3:]
@@ -595,6 +608,8 @@ class EquivChecker:
         tb_file: str = "",
         enable_formal: bool = True,
         probe_parameters: bool = False,
+        trace_state: bool = False,
+        netlist_out: dict | None = None,
     ) -> EquivResult:
         os.makedirs(workdir, exist_ok=True)
         log_path = os.path.join(workdir, "equiv.log")
@@ -618,6 +633,8 @@ class EquivChecker:
             )
 
         problems = check_ports_match(gp, op)
+        if netlist_out is not None:
+            netlist_out.update(candidate_netlist)
         if problems:
             err = "Port interface mismatch:\n" + "\n".join(problems)
             Path(log_path).write_text(err + "\n", encoding="utf-8")
@@ -666,7 +683,7 @@ class EquivChecker:
 
         gv = parse_vcd(vcd_g)
         ov = parse_vcd(vcd_o)
-        sim_ok, details, first_mismatch = compare_vcd_waveforms(gv, ov, out_names, in_names)
+        sim_ok, details, first_mismatch = compare_vcd_waveforms(gv, ov, out_names, in_names, trace_state)
         sim_status = "pass" if sim_ok else "fail"
 
         # 3) SAT checks defined outputs. Strict four-state comparison still applies in simulation.
@@ -707,7 +724,7 @@ class EquivChecker:
             ok_g2, log_g2 = self._run_sim(tb_path2, gold_path, vcd_g2, workdir, "gold_s2")
             ok_o2, log_o2 = self._run_sim(tb_path2, opt_path, vcd_o2, workdir, "opt_s2")
             if ok_g2 and ok_o2:
-                ok2, details2, mm2 = compare_vcd_waveforms(parse_vcd(vcd_g2), parse_vcd(vcd_o2), out_names, in_names)
+                ok2, details2, mm2 = compare_vcd_waveforms(parse_vcd(vcd_g2), parse_vcd(vcd_o2), out_names, in_names, trace_state)
                 details.extend("Stress: " + line for line in details2)
                 if not ok2:
                     sim_ok = False
@@ -763,7 +780,7 @@ class EquivChecker:
                         ok_o, error = False, str(exc)
                     if ok_o:
                         ok_o, _, error = compare_vcd_waveforms(parse_vcd(gv_path), parse_vcd(ov_path),
-                                                              out_names, in_names)
+                                                              out_names, in_names, trace_state)
                     if not ok_o:
                         sim_ok, sim_status = False, "fail"
                         first_mismatch = f"[{name}={value}] {error[:540]}。参数变化时须同步推导内部位宽。"

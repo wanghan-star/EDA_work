@@ -14,3 +14,4 @@ In priority encoders use parallel local winners plus a priority tree across grou
 <!-- focus PRIORITY_SELECT --> For a priority data bus, derive group valid and group winners independently in pairs. Combine groups in priority order. Preserve the held value for no requests even with the global enable asserted.
 
 <!-- focus HAS_SUBMODULES|VARIABLE_SHIFT --> 若是单向桶形移位，每级只写一个整向量表达式，用常量位移运算。第一级先写移位数据与重复选择位的按位与，再或上未移位数据与重复反选位的按位与。后续每级用条件表达式。禁止手写各位索引和拼接。
+<!-- process A_safe|E_review --> 建立输出有效条件和优先顺序。逐项核对条件重叠、无命中、相等时数据与控制是否都相同。仅在证明互斥或冗余后简化。

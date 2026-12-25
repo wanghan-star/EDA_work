@@ -67,6 +67,20 @@ def write_case_report(state: AgentState, opt_path: str, total_elapsed: float) ->
     if state.get("search_plan"):
         plan = state["search_plan"]
         lines.extend(["", "## Structural search plan", "", plan["evidence"], plan["action"]])
+    for record in state.get("generations", []):
+        if "dse" in record:
+            d = record["dse"]
+            lines.extend(["", f"## Python DSE ({record['tag']})", "",
+                          f"Tested {len(d['trials'])} of {d['size']} combinations, "
+                          f"synthesized {sum(t['synthesized'] for t in d['trials'])}. "
+                          f"Branch representative is point {d['selected']}.", "",
+                          "| Point | Settings | Verification | Area | Delay (ps) |",
+                          "|---:|---|---|---:|---:|"])
+            for i, trial in enumerate(d["trials"]):
+                area = trial["area"] if trial["synthesized"] else "—"
+                delay = trial["delay_ps"] if trial["synthesized"] else "—"
+                status = f"Duplicate of {trial['duplicate']}" if trial.get("duplicate") else trial["passed"]
+                lines.append(f"| {i} | {trial.get('topology','native')} {trial['params']} | {status} | {area} | {delay} |")
     if state.get("local_trials"):
         lines.extend(["", "## Local candidate screening", "",
                       "| Candidate | Area (µm²) | Delay (ps) | Status |", "|---|---:|---:|---|"])
